@@ -9,13 +9,13 @@ catalog:
   react: 19.3.1
   react-dom: 19.3.1
   '@tanstack/react-router': 1.170.46
-  '@tanstack/react-query': 5.107.1
-  i18next: 27.1.1
-  react-i18next: 18.0.1
+  '@tanstack/react-query': 5.108.4
+  i18next: 27.2.10
+  react-i18next: 18.0.3
   openapi-fetch: 0.17.0
   zustand: 5.1.0
   clsx: 2.1.1
-  lucide-react: 1.72.0
+  lucide-react: 1.87.0
   '@radix-ui/react-dialog': 1.3.1
   '@radix-ui/react-toast': 1.3.1
   '@radix-ui/react-select': 2.4.1
@@ -33,8 +33,8 @@ catalog:
   workbox-expiration: 7.4.1
   workbox-cacheable-response: 7.4.1
   # build
-  vite: 8.3.8
-  '@vitejs/plugin-react': 6.3.0
+  vite: 8.4.1
+  '@vitejs/plugin-react': 6.3.1
   tailwindcss: 4.3.5
   '@tailwindcss/vite': 4.3.5
   vite-plugin-pwa: 2.0.0
@@ -44,26 +44,26 @@ catalog:
   typescript: npm:@typescript/typescript6@6.0.2
   '@typescript/native': npm:typescript@7.0.2
   openapi-typescript: 7.13.0
-  '@types/react': 19.3.0
+  '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
-  '@types/node': 26.6.6
+  '@types/node': 26.6.11
   # lint / format
   eslint: 9.39.5
   '@eslint/js': 9.39.5
-  typescript-eslint: 8.72.2
+  typescript-eslint: 8.74.0
   eslint-plugin-react-hooks: 7.1.1
   eslint-plugin-jsx-a11y: 6.10.2
-  eslint-plugin-react-refresh: 0.5.7
-  globals: 17.14.0
-  prettier: 3.10.1
+  eslint-plugin-react-refresh: 0.5.8
+  globals: 17.15.0
+  prettier: 3.10.2
   # test
-  vitest: 5.1.0
+  vitest: 5.1.2
   jsdom: 31.0.1
-  msw: 3.0.5
-  axe-core: 4.14.0
+  msw: 3.0.8
+  axe-core: 4.14.1
   '@testing-library/react': 16.3.3
   '@testing-library/dom': 10.4.2
-  '@testing-library/user-event': 14.6.10
+  '@testing-library/user-event': 14.6.14
   '@testing-library/jest-dom': 7.0.1
 
 onlyBuiltDependencies:
