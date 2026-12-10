@@ -5,6 +5,8 @@ export { createQueryClient } from './query';
 export { NotFoundScreen, ForbiddenScreen, WrongAppScreen, PlaceholderScreen } from './screens';
 export type { PlaceholderScreenProps } from './screens';
 export { PhoneOtpLoginScreen } from './PhoneOtpLogin';
+export { BotChallenge } from './BotChallenge';
+export type { BotChallengeProps } from './BotChallenge';
 export type { PhoneOtpLoginScreenProps } from './PhoneOtpLogin';
 export { AdminLoginScreen } from './AdminLogin';
 export type { AdminLoginScreenProps } from './AdminLogin';

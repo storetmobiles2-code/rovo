@@ -2038,7 +2038,20 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request a login OTP (SMS; India mobiles only) */
+        /**
+         * Request a login OTP (SMS; India mobiles only)
+         * @description The bot challenge is risk-based (doc 12 AUTH-D07, RV-034). It is asked for only when a risk
+         *     signal fires: the soft per-IP limit (20 per 10 min or 100 per day) or per-subnet limit (300
+         *     per day) is passed, a new device sends quickly, or global strict mode is on (the SMS budget
+         *     breaker at 4x normal volume, or an ops override). The server then answers 400
+         *     `CAPTCHA_FAILED` with `captchaRequired: true`, `captchaProvider`, `captchaSiteKey` and
+         *     `captchaAction`; the client shows the widget and repeats the request with `captchaToken`.
+         *     Each token is single use. If the provider is down, new devices get 503 and devices with a
+         *     recent session for the phone get at most one code per 10 minutes.
+         *
+         *     After 10 wrong codes in an hour or 20 in a day, OTP login for the phone is locked for one
+         *     hour (429 on request and verify) and the phone gets one SMS notice per 24 hours.
+         */
         post: operations["requestOtp"];
         delete?: never;
         options?: never;
@@ -4257,6 +4270,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description A dependency is unavailable; retryable. */
+        Problem503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         AcceptLanguage: string;
@@ -4368,6 +4390,7 @@ export type ResponseProblem409 = components['responses']['Problem409'];
 export type ResponseProblem412 = components['responses']['Problem412'];
 export type ResponseProblem422 = components['responses']['Problem422'];
 export type ResponseProblem429 = components['responses']['Problem429'];
+export type ResponseProblem503 = components['responses']['Problem503'];
 export type ParameterAcceptLanguage = components['parameters']['AcceptLanguage'];
 export type ParameterCityIdQuery = components['parameters']['CityIdQuery'];
 export type ParameterCursor = components['parameters']['Cursor'];
@@ -8857,9 +8880,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Bot challenge token; send it only after a `captchaRequired` answer. */
                     captchaToken?: string | null;
                     /** @enum {string} */
                     channel: "SMS";
+                    /** @description The client's random install id (the same one sent to verify); a device with a recent session is trusted more. */
+                    deviceInstallId?: string | null;
                     phone: components["schemas"]["Phone"];
                 };
             };
@@ -8878,9 +8904,25 @@ export interface operations {
                     };
                 };
             };
-            400: components["responses"]["Problem400"];
+            /** @description Invalid input, or the bot challenge is needed or did not pass (`CAPTCHA_FAILED`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        captchaAction?: "otp_request";
+                        /** @enum {string} */
+                        captchaProvider?: "fake" | "turnstile";
+                        captchaRequired?: boolean;
+                        captchaSiteKey?: string;
+                    };
+                };
+            };
             403: components["responses"]["Problem403"];
             429: components["responses"]["Problem429"];
+            503: components["responses"]["Problem503"];
         };
     };
     verifyOtp: {

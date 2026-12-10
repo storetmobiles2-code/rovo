@@ -11,8 +11,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	blobfake "github.com/storetmobiles2-code/rovo/backend/internal/adapters/blob"
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge"
+	botchallengefake "github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/fake"
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/turnstile"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/adminaudit"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/catalog"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/dispatch"
@@ -59,6 +63,8 @@ type App struct {
 type Options struct {
 	// Worker makes the River client work jobs; otherwise it is insert-only (the api process).
 	Worker bool
+	// Metrics receives the modules' Prometheus collectors. Nil gets a private registry (tests).
+	Metrics prometheus.Registerer
 }
 
 // New builds the dependency container and all fifteen modules. It opens no listeners and starts
@@ -76,6 +82,9 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 	}
 
 	bus := realtime.NewBus(pool, logger)
+	if opts.Metrics == nil {
+		opts.Metrics = prometheus.NewRegistry()
+	}
 	deps := &platform.Deps{
 		Config:      cfg,
 		Logger:      logger,
@@ -90,17 +99,22 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		Fields:      fields,
 		Passwords:   auth.NewPasswordHasher(auth.DefaultArgon2, 4),
 		Idempotency: httpx.NewIdempotencyStore(clk),
+		Metrics:     opts.Metrics,
 		Services:    map[string]any{},
 	}
 
 	a := &App{Deps: deps, Outbox: &testhooks.Outbox{}, jobs: queue.NewRegistry(), work: opts.Worker}
 
 	sms := notifications.FakeSMS{Outbox: a.Outbox}
+	challenge, err := newBotChallenge(cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	// Modules are constructed against deps before the queue client exists; they must not enqueue
 	// from New. Order follows the dependency direction (identity/geo first, read models last).
 	a.Modules = []*platform.Module{
-		identity.New(deps, otpSender{sms: sms, outbox: a.Outbox}),
+		identity.New(deps, otpSender{sms: sms, outbox: a.Outbox}, challenge),
 		geo.New(deps),
 		users.New(deps),
 		catalog.New(deps),
@@ -220,4 +234,24 @@ func (o otpSender) SendOTP(ctx context.Context, phoneE164, code string, aud auth
 	}
 	_, err := o.sms.SendSMS(ctx, phoneE164, "otp_login", map[string]string{"code": code, "audience": string(aud)})
 	return err
+}
+
+// SendOTPLockNotice tells the phone's owner that OTP login is paused after repeated wrong codes
+// (doc 12 §2.2). The message carries no code and no link.
+func (o otpSender) SendOTPLockNotice(ctx context.Context, phoneE164 string, aud auth.Audience, until time.Time) error {
+	_, err := o.sms.SendSMS(ctx, phoneE164, "otp_locked", map[string]string{
+		"audience": string(aud), "until": until.UTC().Format(time.RFC3339)})
+	return err
+}
+
+// newBotChallenge builds the OTP bot challenge adapter named by ROVO_BOTCHALLENGE (config
+// validation already refuses fake in prod and turnstile without keys).
+func newBotChallenge(cfg *config.Config) (botchallenge.Verifier, error) {
+	switch cfg.BotChallenge {
+	case "", "fake":
+		return botchallengefake.Verifier{}, nil
+	case "turnstile":
+		return turnstile.New(cfg.TurnstileSiteKey, cfg.TurnstileSecretKey), nil
+	}
+	return nil, fmt.Errorf("app: unknown bot challenge %q", cfg.BotChallenge)
 }

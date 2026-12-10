@@ -1,7 +1,9 @@
 package identity
 
 import (
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,9 +24,10 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 }
 
 type otpRequestBody struct {
-	Phone        string  `json:"phone"`
-	Channel      string  `json:"channel"`
-	CaptchaToken *string `json:"captchaToken"`
+	Phone           string  `json:"phone"`
+	Channel         string  `json:"channel"`
+	CaptchaToken    *string `json:"captchaToken"`
+	DeviceInstallID *string `json:"deviceInstallId"`
 }
 
 type otpRequestResponse struct {
@@ -43,7 +46,14 @@ func (s *service) handleOTPRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, apperr.Validation(apperr.FieldError{Field: "channel", Code: "INVALID_CHANNEL", Detail: "must be SMS"}))
 		return
 	}
-	ch, err := s.StartOTP(r.Context(), StartOTPInput{Phone: body.Phone, Audience: httpx.AudienceFrom(r.Context()), IP: httpx.ClientIP(r)})
+	in := StartOTPInput{Phone: body.Phone, Audience: httpx.AudienceFrom(r.Context()), IP: httpx.ClientIP(r), Host: requestHost(r)}
+	if body.CaptchaToken != nil {
+		in.CaptchaToken = *body.CaptchaToken
+	}
+	if body.DeviceInstallID != nil {
+		in.DeviceInstallID = *body.DeviceInstallID
+	}
+	ch, err := s.StartOTP(r.Context(), in)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
@@ -144,4 +154,13 @@ func (s *service) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.NoContent(w)
+}
+
+// requestHost is the request's host without a port, lower-cased (the bot challenge checks it).
+func requestHost(r *http.Request) string {
+	h := r.Host
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	}
+	return strings.ToLower(h)
 }

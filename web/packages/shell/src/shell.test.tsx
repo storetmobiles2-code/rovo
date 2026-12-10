@@ -3,6 +3,7 @@ import { expectNoAxeViolations, renderWithProviders, screen, userEvent } from '@
 import { vi } from 'vitest';
 import { ForbiddenScreen, NotFoundScreen, PlaceholderScreen, WrongAppScreen } from './screens';
 import { __setRuntimeConfig, readRuntimeConfig } from './runtime-config';
+import { BotChallenge } from './BotChallenge';
 
 describe('shell screens', () => {
   it('NotFoundScreen renders 404 with an accessible home action', async () => {
@@ -60,5 +61,26 @@ describe('runtime config', () => {
     expect(readRuntimeConfig().apiBase).toBe('/y/v1');
     script.remove();
     __setRuntimeConfig(null);
+  });
+});
+
+describe('BotChallenge', () => {
+  const challenge = { provider: 'fake' as const, siteKey: 'fake', action: 'otp_request', phone: '+919876543210' };
+
+  it('passes the fake provider at once with a fresh token', () => {
+    const onToken = vi.fn();
+    renderWithProviders(<BotChallenge challenge={challenge} onToken={onToken} onCancel={() => {}} />);
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(onToken.mock.calls[0]?.[0]).toMatch(/^fake-/);
+  });
+
+  it('offers a retry after a rejected token and a way back to the number', async () => {
+    const onToken = vi.fn();
+    const onCancel = vi.fn();
+    renderWithProviders(<BotChallenge challenge={challenge} rejections={1} onToken={onToken} onCancel={onCancel} />);
+    await userEvent.click(await screen.findByTestId('login-captcha-retry'));
+    expect(onToken).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByTestId('login-captcha-cancel'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

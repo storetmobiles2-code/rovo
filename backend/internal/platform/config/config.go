@@ -45,20 +45,30 @@ type S3 struct {
 
 // Config is the validated process configuration.
 type Config struct {
-	Env                    Env
-	HTTPAddr               string
-	InternalAddr           string
-	DatabaseURL            string
-	AppHosts               map[string]auth.Audience
-	CustomerBaseURL        string
-	JWTSigningKey          ed25519.PrivateKey
-	QuoteSigningKey        []byte
-	FieldEncryptionKey     []byte
-	CookieSecure           bool
-	TrustedOriginSecret    string
-	PaymentProvider        string
-	FakePAWebhookSecret    string
-	SMSProvider            string
+	Env                 Env
+	HTTPAddr            string
+	InternalAddr        string
+	DatabaseURL         string
+	AppHosts            map[string]auth.Audience
+	CustomerBaseURL     string
+	JWTSigningKey       ed25519.PrivateKey
+	QuoteSigningKey     []byte
+	FieldEncryptionKey  []byte
+	CookieSecure        bool
+	TrustedOriginSecret string
+	PaymentProvider     string
+	FakePAWebhookSecret string
+	SMSProvider         string
+	// BotChallenge selects the OTP bot challenge adapter: "fake" (dev/test/CI) or "turnstile".
+	BotChallenge       string
+	TurnstileSiteKey   string
+	TurnstileSecretKey string
+	// OTPStrictMode forces the global OTP strict mode (bot challenge for everyone, per-IP hard
+	// limits) regardless of the SMS budget breaker; an ops lever during an attack.
+	OTPStrictMode bool
+	// OTPBreakerFloor is the minimum hourly send baseline the breaker compares against, so a quiet
+	// system does not enter strict mode on a handful of sends.
+	OTPBreakerFloor        int
 	PushVAPIDPublicKey     string
 	PushVAPIDPrivateKey    string
 	S3                     S3
@@ -94,6 +104,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		PaymentProvider:     strings.ToLower(get("ROVO_PAYMENT_PROVIDER", "fake")),
 		FakePAWebhookSecret: get("ROVO_FAKEPA_WEBHOOK_SECRET", ""),
 		SMSProvider:         strings.ToLower(get("ROVO_SMS_PROVIDER", "fake")),
+		BotChallenge:        strings.ToLower(get("ROVO_BOTCHALLENGE", "fake")),
+		TurnstileSiteKey:    get("ROVO_TURNSTILE_SITE_KEY", ""),
+		TurnstileSecretKey:  get("ROVO_TURNSTILE_SECRET_KEY", ""),
 		PushVAPIDPublicKey:  get("ROVO_PUSH_VAPID_PUBLIC_KEY", ""),
 		PushVAPIDPrivateKey: get("ROVO_PUSH_VAPID_PRIVATE_KEY", ""),
 		S3: S3{
@@ -172,6 +185,24 @@ func Load(getenv func(string) string) (*Config, error) {
 		errs = append(errs, fmt.Errorf("ROVO_PAYMENT_PROVIDER=%s: adapter not available in this build", c.PaymentProvider))
 	default:
 		errs = append(errs, fmt.Errorf("ROVO_PAYMENT_PROVIDER: unknown provider %q", c.PaymentProvider))
+	}
+	switch c.BotChallenge {
+	case "fake":
+		if c.Env == EnvProd {
+			errs = append(errs, errors.New("ROVO_BOTCHALLENGE=fake is not allowed in prod"))
+		}
+	case "turnstile":
+		if c.TurnstileSiteKey == "" || c.TurnstileSecretKey == "" {
+			errs = append(errs, errors.New("ROVO_TURNSTILE_SITE_KEY and ROVO_TURNSTILE_SECRET_KEY are required with ROVO_BOTCHALLENGE=turnstile"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ROVO_BOTCHALLENGE: unknown provider %q (want fake|turnstile)", c.BotChallenge))
+	}
+	if c.OTPStrictMode, err = parseBool(get("ROVO_OTP_STRICT_MODE", "false")); err != nil {
+		errs = append(errs, fmt.Errorf("ROVO_OTP_STRICT_MODE: %w", err))
+	}
+	if c.OTPBreakerFloor, err = strconv.Atoi(get("ROVO_OTP_BREAKER_FLOOR", "60")); err != nil || c.OTPBreakerFloor < 1 {
+		errs = append(errs, errors.New("ROVO_OTP_BREAKER_FLOOR must be a positive integer"))
 	}
 	if c.SMSProvider != "fake" {
 		errs = append(errs, fmt.Errorf("ROVO_SMS_PROVIDER: only \"fake\" is available in this build, got %q", c.SMSProvider))

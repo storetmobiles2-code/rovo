@@ -1,7 +1,8 @@
 // Package identity owns phone-OTP auth, admin email+argon2id+TOTP login, access/refresh token
 // issuance with reuse detection, sessions and RBAC subject resolution (charter §3, doc 12).
 //
-// Implemented: member phone-OTP login, admin password + TOTP login with setup links, step-up and
+// Implemented: member phone-OTP login with the OTP abuse defences (risk-based bot challenge, SMS
+// budget breaker, failed-verify lockout), admin password + TOTP login with setup links, step-up and
 // recovery codes, refresh rotation with reuse detection, logout and the server-side session check.
 package identity
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
@@ -35,6 +37,8 @@ type Service interface {
 	Verify(token string, aud auth.Audience) (*auth.Principal, error)
 	// SessionValid reports whether a server-side session is still active (httpx.SessionChecker).
 	SessionValid(sessionID uuid.UUID) bool
+	// EvaluateOTPBreaker recomputes the global SMS budget breaker (run every 5 min by a job).
+	EvaluateOTPBreaker(ctx context.Context) (BreakerState, error)
 
 	// AdminLogin checks an admin's email and password and returns an MFA token (12 §3.1).
 	AdminLogin(ctx context.Context, in AdminLoginInput) (AdminChallenge, error)
@@ -60,6 +64,9 @@ type Service interface {
 // (fake outbox locally and in CI; the DLT SMS provider in production).
 type OTPSender interface {
 	SendOTP(ctx context.Context, phoneE164, code string, aud auth.Audience) error
+	// SendOTPLockNotice tells the phone that OTP login is paused until the given time after
+	// repeated wrong codes (doc 12 §2.2). It carries no code and no link.
+	SendOTPLockNotice(ctx context.Context, phoneE164 string, aud auth.Audience, until time.Time) error
 }
 
 // StartOTPInput is a login OTP request.
@@ -67,6 +74,12 @@ type StartOTPInput struct {
 	Phone    string
 	Audience auth.Audience
 	IP       string // caller IP for rate limiting; may be empty
+	// Host is the app host the request came to, without a port; the bot challenge checks it.
+	Host string
+	// CaptchaToken is the bot challenge token, sent only after the server asked for one.
+	CaptchaToken string
+	// DeviceInstallID is the client's random install id, if sent; it feeds the risk signals.
+	DeviceInstallID string
 }
 
 // Challenge is an issued OTP challenge.
@@ -98,11 +111,13 @@ type Tokens struct {
 }
 
 type service struct {
-	deps   *app.Deps
-	tokens *auth.Issuer
-	sender OTPSender
-	otpKey []byte // HMAC pepper for OTP codes; derived, never stored in the DB
-	limKey []byte // HMAC key for phone-based rate-limit bucket names
+	deps      *app.Deps
+	tokens    *auth.Issuer
+	sender    OTPSender
+	challenge botchallenge.Verifier
+	metrics   *otpMetrics
+	otpKey    []byte // HMAC pepper for OTP codes; derived, never stored in the DB
+	limKey    []byte // HMAC key for phone-based rate-limit bucket names
 
 	adminKey  []byte // HMAC key for admin email throttle rows
 	rcKey     []byte // HMAC key for admin recovery codes
@@ -110,9 +125,10 @@ type service struct {
 	dummyHash string // argon2id hash verified for unknown admin emails (equal timing)
 }
 
-// New constructs the identity module. sender may be nil, in which case OTP requests fail closed.
-func New(deps *app.Deps, sender OTPSender) *app.Module {
-	s := &service{deps: deps, tokens: deps.Tokens, sender: sender}
+// New constructs the identity module. sender may be nil, in which case OTP requests fail closed;
+// challenge may be nil, in which case requests that need a bot challenge fail closed.
+func New(deps *app.Deps, sender OTPSender, challenge botchallenge.Verifier) *app.Module {
+	s := &service{deps: deps, tokens: deps.Tokens, sender: sender, challenge: challenge, metrics: newOTPMetrics(deps.Metrics)}
 	if deps.Config != nil {
 		s.otpKey = deps.Config.DeriveKey("otp-pepper")
 		s.limKey = deps.Config.DeriveKey("phone-hmac")

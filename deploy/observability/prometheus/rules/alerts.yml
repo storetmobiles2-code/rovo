@@ -197,3 +197,42 @@ groups:
         annotations:
           summary: "No successful database backup in 26 h"
           runbook_url: docs/runbooks/backup-restore.md
+
+  - name: rovo-auth
+    rules:
+      # SMS budget breaker (doc 12 §2.2): 2x the trailing-7-day hourly p95 of OTP sends.
+      - alert: OTPSmsBudgetAlert
+        expr: max(rovo_otp_breaker_mode) == 1
+        for: 5m
+        labels: { severity: P2, team: oncall }
+        annotations:
+          summary: "OTP sends passed 2x the trailing-7-day hourly p95"
+          description: "Possible SMS pumping. Strict mode turns on by itself at 4x. Check the send to verify ratio and the top IPs."
+          runbook_url: docs/runbooks/incident.md#otp-sms-budget
+      # At 4x the breaker turns on strict mode: bot challenge for everyone, per-IP hard limits.
+      - alert: OTPStrictModeOn
+        expr: max(rovo_otp_breaker_mode) == 2
+        for: 0m
+        labels: { severity: P1, team: oncall }
+        annotations:
+          summary: "OTP strict mode is on: every login needs the bot challenge"
+          description: "OTP sends passed 4x the trailing-7-day hourly p95. Check the SMS provider console spend and the challenge outcomes (rovo_otp_bot_challenge_total)."
+          runbook_url: docs/runbooks/incident.md#otp-sms-budget
+      # Send to verify conversion (E02-S03): pumped codes are never entered.
+      - alert: OTPConversionLow
+        expr: rovo:otp_send_verify_ratio:1h < 0.4 and sum(increase(rovo_otp_sent_total[1h])) >= 50
+        for: 15m
+        labels: { severity: P2, team: oncall }
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of login codes sent in the last hour were verified"
+          description: "Either SMS pumping (codes sent to numbers nobody uses) or SMS delivery failing. Compare with the provider's delivery reports."
+          runbook_url: docs/runbooks/incident.md#otp-conversion-low
+      # The bot challenge provider is down and new devices are being refused.
+      - alert: OTPBotChallengeUnavailable
+        expr: sum(increase(rovo_otp_bot_challenge_total{outcome=~"unavailable_.*"}[10m])) >= 5
+        for: 0m
+        labels: { severity: P2, team: oncall }
+        annotations:
+          summary: "The bot challenge provider gave no verdict {{ $value }} times in 10 minutes"
+          description: "New devices are refused (fail closed); known devices get 1 code per 10 minutes. Check Turnstile status and the secret key."
+          runbook_url: docs/runbooks/incident.md#otp-bot-challenge-unavailable

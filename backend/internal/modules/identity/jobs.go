@@ -34,7 +34,8 @@ func (w *adminInactivityWorker) Work(ctx context.Context, _ *queue.Job[AdminInac
 	return nil
 }
 
-func (s *service) registerJobs(reg *queue.Registry, _ *app.Deps) {
+func (s *service) registerJobs(reg *queue.Registry, deps *app.Deps) {
+	s.registerOTPJobs(reg, deps)
 	queue.AddWorker(reg, &adminInactivityWorker{s: s})
 	reg.AddPeriodic(24*time.Hour, AdminInactivityArgs{}, queue.InsertOpts{
 		Queue: queue.QueueDefault, UniqueByArgs: true, UniquePeriod: 24 * time.Hour,

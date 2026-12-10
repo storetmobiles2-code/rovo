@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type ApiError, qk, unwrap } from '@rovo/api-client';
+import { type ApiError, isApiError, qk, unwrap } from '@rovo/api-client';
 import { useApiClient } from '@rovo/api-client/react';
 import { normalizeIndianMobile, uuidv7 } from '@rovo/utils';
 
@@ -19,6 +19,27 @@ export function getDeviceInstallId(): string {
   }
 }
 
+/** The bot challenge the server asked for before it sends a code (doc 12 AUTH-D07, risk-based). */
+export interface CaptchaChallenge {
+  provider: 'fake' | 'turnstile';
+  siteKey: string;
+  action: string;
+  phone: string;
+}
+
+/** Reads a `captchaRequired` answer to an OTP request, or null when it is any other error. */
+export function captchaChallengeFrom(err: unknown, phone: string): CaptchaChallenge | null {
+  if (!isApiError(err) || err.code !== 'CAPTCHA_FAILED' || err.problem.captchaRequired !== true) return null;
+  const p = err.problem as Record<string, unknown>;
+  const provider = p.captchaProvider === 'turnstile' ? 'turnstile' : 'fake';
+  return {
+    provider,
+    siteKey: typeof p.captchaSiteKey === 'string' ? p.captchaSiteKey : '',
+    action: typeof p.captchaAction === 'string' ? p.captchaAction : 'otp_request',
+    phone,
+  };
+}
+
 export interface OtpChallengeState {
   challengeId: string;
   phone: string;
@@ -35,6 +56,14 @@ export interface UsePhoneOtpResult {
   verifying: boolean;
   requestError: ApiError | null;
   verifyError: ApiError | null;
+  /** Set when the server needs the bot challenge before sending a code. */
+  captcha: CaptchaChallenge | null;
+  /** How many tokens the server has rejected for the current challenge. */
+  captchaRejections: number;
+  /** Repeats the pending OTP request with the bot challenge token. */
+  submitCaptcha: (token: string) => Promise<void>;
+  /** Drops the pending bot challenge (back to the phone form). */
+  cancelCaptcha: () => void;
   /** Normalises to E.164 and requests an OTP. Rejects an invalid number without a request. */
   requestOtp: (phoneInput: string) => Promise<void>;
   resend: () => Promise<void>;
@@ -51,6 +80,8 @@ export function usePhoneOtp(): UsePhoneOtpResult {
   const queryClient = useQueryClient();
   const [challenge, setChallenge] = useState<OtpChallengeState | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
+  const [captchaRejections, setCaptchaRejections] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const startCountdown = useCallback((seconds: number) => {
@@ -66,16 +97,43 @@ export function usePhoneOtp(): UsePhoneOtpResult {
 
   useEffect(() => () => void (timerRef.current && clearInterval(timerRef.current)), []);
 
-  const request = useMutation<OtpChallengeState, ApiError, string>({
-    mutationFn: async (phone: string) => {
-      const data = await unwrap(client.api.POST('/auth/otp/request', { body: { phone, channel: 'SMS' } }));
+  const request = useMutation<OtpChallengeState, ApiError, { phone: string; captchaToken?: string }>({
+    mutationFn: async ({ phone, captchaToken }) => {
+      const data = await unwrap(
+        client.api.POST('/auth/otp/request', {
+          body: { phone, channel: 'SMS', deviceInstallId: getDeviceInstallId(), ...(captchaToken ? { captchaToken } : {}) },
+        }),
+      );
       return { ...data, phone };
     },
     onSuccess: (data) => {
+      setCaptcha(null);
+      setCaptchaRejections(0);
       setChallenge(data);
       startCountdown(data.resendAfterSeconds);
     },
+    onError: (err, { phone, captchaToken }) => {
+      const next = captchaChallengeFrom(err, phone);
+      // Keep the same object when only the token was rejected, so the widget does not restart by
+      // itself (a fake widget would otherwise resubmit in a loop); the user retries instead.
+      setCaptcha((prev) =>
+        next && prev && prev.phone === next.phone && prev.provider === next.provider && prev.siteKey === next.siteKey ? prev : next,
+      );
+      setCaptchaRejections((n) => (next && captchaToken ? n + 1 : next ? n : 0));
+    },
   });
+
+  // A captcha answer is a step, not a failure: callers see it through `captcha`, not a rejection.
+  const send = useCallback(
+    async (vars: { phone: string; captchaToken?: string }) => {
+      try {
+        await request.mutateAsync(vars);
+      } catch (err) {
+        if (!captchaChallengeFrom(err, vars.phone)) throw err;
+      }
+    },
+    [request],
+  );
 
   const verifyMutation = useMutation<boolean, ApiError, string>({
     mutationFn: async (code: string) => {
@@ -99,9 +157,9 @@ export function usePhoneOtp(): UsePhoneOtpResult {
         // Surface as a field error without hitting the network.
         throw Object.assign(new Error('invalidPhone'), { code: 'VALIDATION_FAILED', fieldErrors: [{ field: 'phone', code: 'invalidPhone' }] });
       }
-      await request.mutateAsync(e164);
+      await send({ phone: e164 });
     },
-    [request],
+    [send],
   );
 
   return {
@@ -110,15 +168,27 @@ export function usePhoneOtp(): UsePhoneOtpResult {
     resendIn,
     requesting: request.isPending,
     verifying: verifyMutation.isPending,
-    requestError: request.error ?? null,
+    requestError: captcha ? null : (request.error ?? null),
     verifyError: verifyMutation.error ?? null,
+    captcha,
+    captchaRejections,
+    submitCaptcha: async (token: string) => {
+      if (captcha) await send({ phone: captcha.phone, captchaToken: token });
+    },
+    cancelCaptcha: () => {
+      setCaptcha(null);
+      setCaptchaRejections(0);
+      request.reset();
+    },
     requestOtp,
     resend: async () => {
-      if (challenge && resendIn === 0) await request.mutateAsync(challenge.phone);
+      if (challenge && resendIn === 0) await send({ phone: challenge.phone });
     },
     verify: (code: string) => verifyMutation.mutateAsync(code),
     reset: () => {
       setChallenge(null);
+      setCaptcha(null);
+      setCaptchaRejections(0);
       setResendIn(0);
       request.reset();
       verifyMutation.reset();
