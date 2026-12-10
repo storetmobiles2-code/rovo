@@ -20,7 +20,7 @@ import (
 
 const (
 	adminPassword    = "violet-harbour-lantern-42"
-	newAdminPassword = "copper-meadow-whistle-77"
+	newAdminPassword = "copper-meadow-whistle-77" // gitleaks:allow (test-only)
 	wrongPassword    = "wrong-password-1234"
 )
 
