@@ -224,7 +224,8 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 		if err != nil || fail != nil {
 			return otpOutcome{fail: fail}, err
 		}
-		tok, err := s.startSession(ctx, tx, userID, in, now)
+		tok, err := s.startSession(ctx, tx, sessionStart{UserID: userID, Audience: in.Audience,
+			DeviceInstallID: in.DeviceInstallID, IP: in.IP, UserAgent: in.UserAgent, AMR: []string{"otp"}}, now)
 		if err != nil {
 			return otpOutcome{}, err
 		}

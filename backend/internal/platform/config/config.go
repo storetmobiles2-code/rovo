@@ -63,6 +63,7 @@ type Config struct {
 	PushVAPIDPrivateKey    string
 	S3                     S3
 	SMTPAddr               string
+	SMTPFrom               string
 	LogLevel               slog.Level
 	OTLPEndpoint           string
 	TesthooksAddr          string
@@ -105,6 +106,7 @@ func Load(getenv func(string) string) (*Config, error) {
 			PublicMediaBaseURL: get("ROVO_S3_PUBLIC_MEDIA_BASE_URL", ""),
 		},
 		SMTPAddr:               get("ROVO_SMTP_ADDR", ""),
+		SMTPFrom:               get("ROVO_SMTP_FROM", "Rovo <no-reply@rovo.local>"),
 		OTLPEndpoint:           get("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		TesthooksAddr:          get("ROVO_TESTHOOKS_ADDR", ""),
 		TesthooksSecret:        get("ROVO_TESTHOOKS_SECRET", ""),

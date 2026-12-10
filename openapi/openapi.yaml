@@ -338,6 +338,7 @@ components:
         - MFA_INVALID
         - INVALID_CREDENTIALS
         - STEP_UP_REQUIRED
+        - SETUP_LINK_INVALID
         - WEBHOOK_SIGNATURE_INVALID
         - FORBIDDEN
         - ACCOUNT_BLOCKED
@@ -415,6 +416,22 @@ components:
         - UPSTREAM_TIMEOUT
         - INTERNAL
         - NOT_IMPLEMENTED
+    AdminTOTPEnrolment:
+      type: object
+      required: [email, totpSecret, totpUri]
+      properties:
+        email: { type: string, format: email }
+        totpSecret: { type: string, description: Base32 secret for manual entry }
+        totpUri: { type: string, description: otpauth:// URI for the QR code }
+    AdminRecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items: { type: string, pattern: '^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$' }
     Problem:
       type: object
       description: RFC 9457 problem details with rovo extensions.
@@ -1450,6 +1467,11 @@ paths:
       operationId: adminLogin
       tags: [Auth]
       summary: Admin password login (step 1 of 2; returns an MFA token)
+      description: >-
+        Unknown emails and wrong passwords get the same 401 INVALID_CREDENTIALS. Failures are
+        throttled per email: a growing delay after 3, and a 15-minute lock after 10 in an hour
+        (429 with Retry-After). 403 MFA_REQUIRED means the setup link was never completed; 403
+        ACCOUNT_BLOCKED means the account is disabled. The MFA token lasts 5 minutes.
       security: []
       requestBody:
         required: true
@@ -1473,7 +1495,9 @@ paths:
                 properties:
                   mfaToken: { type: string }
                   mfaMethods: { type: array, items: { type: string, enum: [TOTP, RECOVERY_CODE] } }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
         '429': { $ref: '#/components/responses/Problem429' }
   /auth/admin/mfa:
     post:
@@ -1495,15 +1519,168 @@ paths:
                 recoveryCode: { type: [string, 'null'] }
       responses:
         '200':
-          description: Signed in (admin cookies, SameSite=Strict)
+          description: >-
+            Signed in (admin cookies, SameSite=Strict). A TOTP sign-in counts as a step-up for
+            5 minutes. After a recovery code, totpReenrolRequired is true and the console must
+            send the admin to authenticator re-enrolment.
           content:
             application/json:
               schema:
                 type: object
+                required: [user, accessExpiresAt, mustChangePassword, totpReenrolRequired]
                 properties:
                   user: { $ref: '#/components/schemas/Me' }
                   accessExpiresAt: { $ref: '#/components/schemas/Timestamp' }
+                  mustChangePassword: { type: boolean }
+                  totpReenrolRequired: { type: boolean }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
+        '429': { $ref: '#/components/responses/Problem429' }
+  /auth/admin/setup/start:
+    post:
+      operationId: adminSetupStart
+      tags: [Auth]
+      summary: Open a setup link (returns a new authenticator secret to scan)
+      description: >-
+        The token comes from the fragment of the emailed link (/setup#token=…). Opening the link
+        again replaces the pending secret. Links are single use and expire after 24 hours.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Pending authenticator
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTOTPEnrolment' }
+        '401': { $ref: '#/components/responses/Problem401' }
+  /auth/admin/setup/complete:
+    post:
+      operationId: adminSetupComplete
+      tags: [Auth]
+      summary: Set the password, confirm the authenticator and receive recovery codes
+      description: >-
+        Password policy: 12–128 characters after NFKC normalisation, not a common or breached
+        password, not containing the email's local part. Field error codes PASSWORD_TOO_SHORT,
+        PASSWORD_TOO_LONG, PASSWORD_COMMON, PASSWORD_CONTAINS_EMAIL and TOTP_INVALID. Ends every
+        existing session of the admin.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password, totp]
+              properties:
+                token: { type: string }
+                password: { type: string, maxLength: 512 }
+                totp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Account ready; show the recovery codes once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRecoveryCodes' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+  /auth/admin/step-up:
+    post:
+      operationId: adminStepUp
+      tags: [Auth]
+      summary: Confirm a fresh TOTP before a sensitive action (valid 5 minutes)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [totp]
+              properties:
+                totp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Stepped up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stepUpExpiresAt]
+                properties:
+                  stepUpExpiresAt: { $ref: '#/components/schemas/Timestamp' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '429': { $ref: '#/components/responses/Problem429' }
+  /auth/admin/password:
+    post:
+      operationId: adminChangePassword
+      tags: [Auth]
+      summary: Change the admin password (step-up required; ends other sessions)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 512 }
+                newPassword: { type: string, maxLength: 512 }
+      responses:
+        '204': { description: Changed }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '429': { $ref: '#/components/responses/Problem429' }
+  /auth/admin/totp/enrol:
+    post:
+      operationId: adminTotpEnrol
+      tags: [Auth]
+      summary: Start enrolling a new authenticator (step-up required unless re-enrolment is due)
+      responses:
+        '200':
+          description: Pending authenticator
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTOTPEnrolment' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+  /auth/admin/totp/confirm:
+    post:
+      operationId: adminTotpConfirm
+      tags: [Auth]
+      summary: Activate the new authenticator and replace the recovery codes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [totp]
+              properties:
+                totp: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Authenticator active; show the new recovery codes once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRecoveryCodes' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '409': { $ref: '#/components/responses/Problem409' }
   /me:
     get:
       operationId: getMe
