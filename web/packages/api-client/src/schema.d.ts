@@ -1876,7 +1876,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin password login (step 1 of 2; returns an MFA token) */
+        /**
+         * Admin password login (step 1 of 2; returns an MFA token)
+         * @description Unknown emails and wrong passwords get the same 401 INVALID_CREDENTIALS. Failures are throttled per email: a growing delay after 3, and a 15-minute lock after 10 in an hour (429 with Retry-After). 403 MFA_REQUIRED means the setup link was never completed; 403 ACCOUNT_BLOCKED means the account is disabled. The MFA token lasts 5 minutes.
+         */
         post: operations["adminLogin"];
         delete?: never;
         options?: never;
@@ -1895,6 +1898,114 @@ export interface paths {
         put?: never;
         /** Admin TOTP / recovery-code verification (step 2; sets cookies) */
         post: operations["adminMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the admin password (step-up required; ends other sessions) */
+        post: operations["adminChangePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the password, confirm the authenticator and receive recovery codes
+         * @description Password policy: 12–128 characters after NFKC normalisation, not a common or breached password, not containing the email's local part. Field error codes PASSWORD_TOO_SHORT, PASSWORD_TOO_LONG, PASSWORD_COMMON, PASSWORD_CONTAINS_EMAIL and TOTP_INVALID. Ends every existing session of the admin.
+         */
+        post: operations["adminSetupComplete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/setup/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a setup link (returns a new authenticator secret to scan)
+         * @description The token comes from the fragment of the emailed link (/setup#token=…). Opening the link again replaces the pending secret. Links are single use and expire after 24 hours.
+         */
+        post: operations["adminSetupStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/step-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a fresh TOTP before a sensitive action (valid 5 minutes) */
+        post: operations["adminStepUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate the new authenticator and replace the recovery codes */
+        post: operations["adminTotpConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/totp/enrol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start enrolling a new authenticator (step-up required unless re-enrolment is due) */
+        post: operations["adminTotpEnrol"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3492,6 +3603,17 @@ export interface components {
             pinCode: components["schemas"]["PinCode"];
             stateName?: string;
         };
+        AdminRecoveryCodes: {
+            recoveryCodes: string[];
+        };
+        AdminTOTPEnrolment: {
+            /** Format: email */
+            email: string;
+            /** @description Base32 secret for manual entry */
+            totpSecret: string;
+            /** @description otpauth:// URI for the QR code */
+            totpUri: string;
+        };
         ApprovalRequest: {
             actionType: string;
             amount?: components["schemas"]["Money"] | null;
@@ -3832,7 +3954,7 @@ export interface components {
          * @description Stable, machine-readable error code (§1.8). Clients branch only on this.
          * @enum {string}
          */
-        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
+        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
         Quote: {
             bill: components["schemas"]["Bill"];
             coupon?: {
@@ -4176,6 +4298,8 @@ export type SchemaAcceptOrderRequest = components['schemas']['AcceptOrderRequest
 export type SchemaAddon = components['schemas']['Addon'];
 export type SchemaAddonGroup = components['schemas']['AddonGroup'];
 export type SchemaAddress = components['schemas']['Address'];
+export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
+export type SchemaAdminTotpEnrolment = components['schemas']['AdminTOTPEnrolment'];
 export type SchemaApprovalRequest = components['schemas']['ApprovalRequest'];
 export type SchemaBill = components['schemas']['Bill'];
 export type SchemaBillComponent = components['schemas']['BillComponent'];
@@ -8493,7 +8617,9 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
             429: components["responses"]["Problem429"];
         };
     };
@@ -8514,19 +8640,192 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in (admin cookies, SameSite=Strict) */
+            /** @description Signed in (admin cookies, SameSite=Strict). A TOTP sign-in counts as a step-up for 5 minutes. After a recovery code, totpReenrolRequired is true and the console must send the admin to authenticator re-enrolment. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        accessExpiresAt?: components["schemas"]["Timestamp"];
-                        user?: components["schemas"]["Me"];
+                        accessExpiresAt: components["schemas"]["Timestamp"];
+                        mustChangePassword: boolean;
+                        totpReenrolRequired: boolean;
+                        user: components["schemas"]["Me"];
+                    };
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    adminChangePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                    newPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    adminSetupComplete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                    token: string;
+                    totp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account ready; show the recovery codes once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecoveryCodes"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+        };
+    };
+    adminSetupStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pending authenticator */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTOTPEnrolment"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+        };
+    };
+    adminStepUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    totp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stepped up */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        stepUpExpiresAt: components["schemas"]["Timestamp"];
                     };
                 };
             };
             401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    adminTotpConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    totp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Authenticator active; show the new recovery codes once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecoveryCodes"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    adminTotpEnrol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending authenticator */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTOTPEnrolment"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
         };
     };
     logout: {

@@ -64,6 +64,8 @@ func main() {
 		runErr = runMigrate(ctx, cfg, logger, os.Args[2:])
 	case "seed":
 		runErr = runSeed(ctx, cfg, logger)
+	case "admin":
+		runErr = runAdmin(ctx, cfg, os.Args[2:], os.Stdout)
 	case "api":
 		runErr = runServers(ctx, cfg, logger, true, false)
 	case "worker":
@@ -89,6 +91,9 @@ Commands:
   all                 run api and worker in one process (local/dev)
   migrate [up|down|status]   apply, roll back one step, or report migrations (default: up)
   seed                load the Mahabubnagar demo dataset (refused when ROVO_ENV=prod)
+  admin bootstrap --email E --name N
+                      create the first super admin and send them a 24-hour setup link
+                      (refused once an active super admin exists)
   version             print the build version`
 
 func runMigrate(ctx context.Context, cfg *config.Config, logger *slog.Logger, args []string) error {

@@ -23,13 +23,14 @@ Done and covered by integration tests (real PostGIS, full middleware chain via `
 
 - **Public middleware wired** on the api listener: audience-from-Host, CSRF (cross-origin + `X-Rovo-Client`), edge-origin check, principal extraction (`App.PublicMiddleware`).
 - **identity**: `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout` — HMAC-stored 6-digit codes, 5 attempts, resend cooldown 30/60/120/300 s, per-phone and per-IP send budgets, refresh rotation with reuse detection (15 s race window), server-side session check.
+- **identity (admin, E02-S07)**: `POST /auth/admin/login` → `/auth/admin/mfa` (TOTP with replay guard, or a single-use recovery code that forces authenticator re-enrolment), setup links (`/auth/admin/setup/start`, `/setup/complete`), step-up (`/auth/admin/step-up`, 5 min), password change and authenticator re-enrolment. Per-email throttle (delay after 3 failures, 15 min lock after 10 in an hour; unknown emails throttled the same), 15 min lock after 5 second-factor failures, 2 sessions per admin, `Clear-Site-Data` on admin logout, daily job disabling staff after 60 days without a sign-in, `rovo admin bootstrap --email --name` (refused once an active ADMIN_SUPER exists; prints the link in dev/test, emails it elsewhere). `adminaudit.Record` now writes `audit_logs`; admin sign-in events are audited. Migration 00013.
 - **users**: `GET /me`, `PATCH /me`.
 - **geo**: `GET /public/cities`, `/public/serviceability`, `/public/localities`; canonical haversine + road factor in `internal/platform/geo`; fee slab and ETA lookup from `fee_configs`.
 - **catalog (read side)**: `GET /public/cuisines`, `/public/restaurants` (filters, sort, signed cursor), `/public/restaurants/{id}`, `/public/restaurants/{id}/menu` (ETag), `/public/search`.
 
-Not done yet in M1: admin email+password+TOTP login, bot challenge (Turnstile) on OTP, failed-verify day limit and lockout SMS, partner/admin catalog write endpoints (onboarding, KYC, menu editing, hours), images (cards return `image: null`), `/config/client`, `/public/offers`, waitlist and leads, `GET /stream`, cart quote, audit log, OpenAPI contract tests against these handlers, and all frontend screens.
+Not done yet in M1: admin console screens for setup, step-up and re-enrolment, admin invites and role management (E02-S08), the full breached-password list, bot challenge (Turnstile) on OTP, failed-verify day limit and lockout SMS, partner/admin catalog write endpoints (onboarding, KYC, menu editing, hours), images (cards return `image: null`), `/config/client`, `/public/offers`, waitlist and leads, `GET /stream`, cart quote, the audit log viewer, OpenAPI contract tests against these handlers, and all frontend screens.
 
-Toolchain: Go bumped to **1.26.11** and `golang.org/x/net` to v0.62.0 (govulncheck was failing CI on Go 1.25.0 stdlib advisories); golangci-lint pinned to v2.15.0 to match.
+Toolchain: Go bumped to **1.26.12** and `golang.org/x/net` to v0.64.0 (govulncheck was failing CI on Go 1.25.0 stdlib advisories); golangci-lint pinned to v2.15.0 to match.
 
 ## Known small items (not blocking; fold into feature phase)
 

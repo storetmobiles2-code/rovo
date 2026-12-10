@@ -21,6 +21,7 @@ const (
 	CodeMFAInvalid              = "MFA_INVALID"
 	CodeInvalidCredentials      = "INVALID_CREDENTIALS"
 	CodeStepUpRequired          = "STEP_UP_REQUIRED"
+	CodeSetupLinkInvalid        = "SETUP_LINK_INVALID"
 	CodeWebhookSignatureInvalid = "WEBHOOK_SIGNATURE_INVALID"
 	// 403
 	CodeForbidden          = "FORBIDDEN"

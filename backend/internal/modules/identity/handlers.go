@@ -9,6 +9,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/users"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
 )
 
@@ -17,6 +18,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("POST /api/v1/auth/otp/verify", s.handleOTPVerify)
 	mux.Handle("POST /api/v1/auth/refresh", s.handleRefresh)
 	mux.Handle("POST /api/v1/auth/logout", s.handleLogout)
+	s.registerAdminRoutes(mux)
 }
 
 type otpRequestBody struct {
@@ -133,6 +135,10 @@ func (s *service) handleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.deps.Cookies.Clear(w, aud)
+	if aud == auth.AudienceAdmin {
+		// Wipe anything the admin console cached on this device (12 §3.4).
+		w.Header().Set("Clear-Site-Data", `"cache", "cookies", "storage"`)
+	}
 	if !found {
 		httpx.Error(w, r, apperr.Unauthenticated(apperr.CodeUnauthenticated, "Authentication required."))
 		return

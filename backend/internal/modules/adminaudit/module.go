@@ -9,6 +9,7 @@ package adminaudit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -214,8 +215,45 @@ func New(deps *app.Deps) *app.Module {
 	return &app.Module{Name: app.ServiceAdminAudit, Service: Service(s), Routes: s.registerRoutes, Jobs: s.registerJobs}
 }
 
-func (s *service) Record(context.Context, pgx.Tx, Entry) error {
-	return apperr.NotImplemented("adminaudit.Record")
+func (s *service) Record(ctx context.Context, tx pgx.Tx, e Entry) error {
+	if e.Action == "" || e.ResourceType == "" || e.ActorType == "" || e.Outcome == "" {
+		return apperr.Internal(errors.New("adminaudit: entry needs actor type, action, resource type and outcome"))
+	}
+	if e.OccurredAt.IsZero() {
+		e.OccurredAt = s.deps.Clock.Now()
+	}
+	if e.RetentionClass == "" {
+		e.RetentionClass = RetentionSecurity1Y
+	}
+	roles := e.ActorRoles
+	if roles == nil {
+		roles = []string{}
+	}
+	var changes any
+	if len(e.Changes) > 0 {
+		changes = e.Changes
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO audit_logs (id, occurred_at, actor_type, actor_id, actor_roles, session_id,
+		request_id, city_id, action, resource_type, resource_id, outcome, reason, approval_id, changes, retention_class)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		s.deps.IDs.NewID(), e.OccurredAt, string(e.ActorType), nilUUID(e.ActorID), roles, nilUUID(e.SessionID),
+		nilString(e.RequestID), nilUUID(e.CityID), e.Action, e.ResourceType, nilUUID(e.ResourceID), string(e.Outcome),
+		nilString(e.Reason), nilUUID(e.ApprovalID), changes, e.RetentionClass)
+	return err
+}
+
+func nilUUID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
+}
+
+func nilString(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 func (s *service) ListAudit(context.Context, AuditFilter) (AuditPage, error) {

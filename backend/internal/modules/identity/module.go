@@ -1,12 +1,13 @@
 // Package identity owns phone-OTP auth, admin email+argon2id+TOTP login, access/refresh token
 // issuance with reuse detection, sessions and RBAC subject resolution (charter §3, doc 12).
 //
-// Implemented: member phone-OTP login, refresh rotation with reuse detection, logout and the
-// server-side session check. Admin password+TOTP login is not implemented yet.
+// Implemented: member phone-OTP login, admin password + TOTP login with setup links, step-up and
+// recovery codes, refresh rotation with reuse detection, logout and the server-side session check.
 package identity
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,7 +15,6 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
-	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
 )
 
 // Service is the identity module's public API (charter §5). It also satisfies the httpx
@@ -35,6 +35,25 @@ type Service interface {
 	Verify(token string, aud auth.Audience) (*auth.Principal, error)
 	// SessionValid reports whether a server-side session is still active (httpx.SessionChecker).
 	SessionValid(sessionID uuid.UUID) bool
+
+	// AdminLogin checks an admin's email and password and returns an MFA token (12 §3.1).
+	AdminLogin(ctx context.Context, in AdminLoginInput) (AdminChallenge, error)
+	// AdminMFA completes admin login with a TOTP or a recovery code and opens the session.
+	AdminMFA(ctx context.Context, in AdminMFAInput) (AdminSession, error)
+	// StartAdminSetup opens a setup link and returns a new authenticator secret to scan.
+	StartAdminSetup(ctx context.Context, token string) (TOTPEnrolment, error)
+	// CompleteAdminSetup sets the password, confirms the authenticator and returns recovery codes.
+	CompleteAdminSetup(ctx context.Context, in AdminSetupInput) ([]string, error)
+	// AdminStepUp confirms a fresh TOTP for the session and returns when the step-up lapses.
+	AdminStepUp(ctx context.Context, p *auth.Principal, totp string) (time.Time, error)
+	// RequireStepUp returns 401 STEP_UP_REQUIRED unless the admin session stepped up recently.
+	RequireStepUp(ctx context.Context, p *auth.Principal) error
+	// ChangeAdminPassword replaces the password (step-up required) and ends other sessions.
+	ChangeAdminPassword(ctx context.Context, p *auth.Principal, current, next string) error
+	// StartTOTPEnrolment issues a new authenticator secret (step-up required unless re-enrolling).
+	StartTOTPEnrolment(ctx context.Context, p *auth.Principal) (TOTPEnrolment, error)
+	// ConfirmTOTPEnrolment activates the new authenticator and returns fresh recovery codes.
+	ConfirmTOTPEnrolment(ctx context.Context, p *auth.Principal, totp string) ([]string, error)
 }
 
 // OTPSender delivers a one-time code to a phone. The composition root supplies the adapter
@@ -84,6 +103,11 @@ type service struct {
 	sender OTPSender
 	otpKey []byte // HMAC pepper for OTP codes; derived, never stored in the DB
 	limKey []byte // HMAC key for phone-based rate-limit bucket names
+
+	adminKey  []byte // HMAC key for admin email throttle rows
+	rcKey     []byte // HMAC key for admin recovery codes
+	dummyOnce sync.Once
+	dummyHash string // argon2id hash verified for unknown admin emails (equal timing)
 }
 
 // New constructs the identity module. sender may be nil, in which case OTP requests fail closed.
@@ -92,6 +116,8 @@ func New(deps *app.Deps, sender OTPSender) *app.Module {
 	if deps.Config != nil {
 		s.otpKey = deps.Config.DeriveKey("otp-pepper")
 		s.limKey = deps.Config.DeriveKey("phone-hmac")
+		s.adminKey = deps.Config.DeriveKey("admin-email-hmac")
+		s.rcKey = deps.Config.DeriveKey("admin-recovery-code")
 	}
 	return &app.Module{Name: app.ServiceIdentity, Service: Service(s), Routes: s.registerRoutes, Jobs: s.registerJobs}
 }
@@ -114,8 +140,6 @@ func (s *service) SessionValid(sessionID uuid.UUID) bool {
 		FROM sessions WHERE id = $1`, sessionID, s.deps.Clock.Now()).Scan(&ok)
 	return err == nil && ok
 }
-
-func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}
 
 var _ httpx.Authenticator = (*service)(nil)
 var _ httpx.SessionChecker = (*service)(nil)

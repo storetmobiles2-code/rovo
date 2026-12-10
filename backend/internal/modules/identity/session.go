@@ -35,9 +35,13 @@ func policyFor(aud auth.Audience) sessionPolicy {
 	}
 }
 
+// adminMaxSessions is the concurrent-session cap per admin (12 §3.4); the oldest is evicted.
+const adminMaxSessions = 2
+
 // grant is one live user_roles row.
 type grant struct {
 	role         auth.Role
+	cityID       *uuid.UUID
 	restaurantID *uuid.UUID
 }
 
@@ -61,6 +65,8 @@ func claimsFor(aud auth.Audience, grants []grant) ([]auth.Role, string) {
 		case aud == auth.AudienceRider && g.role == auth.RoleRider:
 			add(g.role)
 			activeCtx = "rider"
+		case aud == auth.AudienceAdmin && g.role.IsAdmin():
+			add(g.role)
 		case aud == auth.AudienceRestaurant && (g.role == auth.RoleRestaurantOwner || g.role == auth.RoleRestaurantStaff):
 			// The first restaurant (oldest grant) is the default context; only its role is claimed.
 			if activeCtx == "" && g.restaurantID != nil {
@@ -72,8 +78,36 @@ func claimsFor(aud auth.Audience, grants []grant) ([]auth.Role, string) {
 	return roles, activeCtx
 }
 
+// cityScopesFor returns an admin token's city scopes: empty (all cities) when any admin grant is
+// global, otherwise the distinct cities of the admin grants.
+func cityScopesFor(aud auth.Audience, grants []grant) []uuid.UUID {
+	if aud != auth.AudienceAdmin {
+		return nil
+	}
+	var out []uuid.UUID
+	for _, g := range grants {
+		if !g.role.IsAdmin() {
+			continue
+		}
+		if g.cityID == nil {
+			return nil
+		}
+		dup := false
+		for _, c := range out {
+			if c == *g.cityID {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, *g.cityID)
+		}
+	}
+	return out
+}
+
 func loadGrants(ctx context.Context, q db.Querier, userID uuid.UUID) ([]grant, error) {
-	rows, err := q.Query(ctx, `SELECT role, restaurant_id FROM user_roles
+	rows, err := q.Query(ctx, `SELECT role, city_id, restaurant_id FROM user_roles
 		WHERE user_id = $1 AND revoked_at IS NULL ORDER BY granted_at, id`, userID)
 	if err != nil {
 		return nil, err
@@ -83,7 +117,7 @@ func loadGrants(ctx context.Context, q db.Querier, userID uuid.UUID) ([]grant, e
 	for rows.Next() {
 		var g grant
 		var role string
-		if err := rows.Scan(&role, &g.restaurantID); err != nil {
+		if err := rows.Scan(&role, &g.cityID, &g.restaurantID); err != nil {
 			return nil, err
 		}
 		g.role = auth.Role(role)
@@ -110,36 +144,59 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// startSession registers the device, inserts the session with its first refresh token and
-// issues the access token. It runs inside the OTP verification transaction.
-func (s *service) startSession(ctx context.Context, tx pgx.Tx, userID uuid.UUID, in VerifyOTPInput, now time.Time) (Tokens, error) {
-	var deviceID uuid.UUID
+// sessionStart describes a session to open after a successful sign-in.
+type sessionStart struct {
+	UserID          uuid.UUID
+	Audience        auth.Audience
+	DeviceInstallID string // empty for admin sessions, which register no device
+	IP              string
+	UserAgent       string
+	AMR             []string
+}
+
+// startSession registers the device (member apps), inserts the session with its first refresh
+// token and issues the access token. It runs inside the sign-in transaction.
+func (s *service) startSession(ctx context.Context, tx pgx.Tx, in sessionStart, now time.Time) (Tokens, error) {
+	var deviceID *uuid.UUID
 	ua := truncate(in.UserAgent, 300)
-	if err := tx.QueryRow(ctx, `INSERT INTO devices (id, install_id, user_id, platform, app, user_agent, first_seen_at, last_seen_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-		ON CONFLICT (install_id) DO UPDATE SET user_id = EXCLUDED.user_id, user_agent = EXCLUDED.user_agent,
-		  last_seen_at = EXCLUDED.last_seen_at
-		RETURNING id`,
-		s.deps.IDs.NewID(), in.DeviceInstallID, userID, devicePlatform(ua), string(in.Audience), nullIfEmpty(ua), now).
-		Scan(&deviceID); err != nil {
-		return Tokens{}, err
+	if in.DeviceInstallID != "" {
+		var id uuid.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO devices (id, install_id, user_id, platform, app, user_agent, first_seen_at, last_seen_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			ON CONFLICT (install_id) DO UPDATE SET user_id = EXCLUDED.user_id, user_agent = EXCLUDED.user_agent,
+			  last_seen_at = EXCLUDED.last_seen_at
+			RETURNING id`,
+			s.deps.IDs.NewID(), in.DeviceInstallID, in.UserID, devicePlatform(ua), string(in.Audience), nullIfEmpty(ua), now).
+			Scan(&id); err != nil {
+			return Tokens{}, err
+		}
+		deviceID = &id
 	}
-	grants, err := loadGrants(ctx, tx, userID)
+	grants, err := loadGrants(ctx, tx, in.UserID)
 	if err != nil {
 		return Tokens{}, err
 	}
 	roles, activeCtx := claimsFor(in.Audience, grants)
+	scopes := cityScopesFor(in.Audience, grants)
 	pol := policyFor(in.Audience)
+	if in.Audience == auth.AudienceAdmin {
+		// Keep at most adminMaxSessions live sessions including the new one: evict the oldest.
+		if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = $3, revoke_reason = 'SESSION_LIMIT'
+			WHERE id IN (SELECT id FROM sessions WHERE user_id = $1 AND audience = 'admin' AND revoked_at IS NULL
+			             AND absolute_expires_at > $3 ORDER BY created_at DESC OFFSET $2)`,
+			in.UserID, adminMaxSessions-1, now); err != nil {
+			return Tokens{}, err
+		}
+	}
 	sessionID := s.deps.IDs.NewID()
 	absolute := now.Add(pol.absolute)
 	idle := now.Add(pol.idle)
-	amr := []string{"otp"}
 	if _, err := tx.Exec(ctx, `INSERT INTO sessions
 		(id, user_id, audience, active_context, device_id, idle_timeout_s, absolute_timeout_s, amr,
 		 created_ip, last_ip, last_seen_at, idle_expires_at, absolute_expires_at, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::inet, $9::inet, $10, $11, $12, $10)`,
-		sessionID, userID, string(in.Audience), nullIfEmpty(activeCtx), deviceID,
-		int(pol.idle/time.Second), int(pol.absolute/time.Second), amr, nullIfEmpty(in.IP), now, idle, absolute); err != nil {
+		sessionID, in.UserID, string(in.Audience), nullIfEmpty(activeCtx), deviceID,
+		int(pol.idle/time.Second), int(pol.absolute/time.Second), in.AMR, nullIfEmpty(in.IP), now, idle, absolute); err != nil {
 		return Tokens{}, err
 	}
 	refresh, hash := auth.NewRefreshToken()
@@ -147,14 +204,15 @@ func (s *service) startSession(ctx context.Context, tx pgx.Tx, userID uuid.UUID,
 		VALUES ($1, $2, $3, $4, $5)`, s.deps.IDs.NewID(), sessionID, hash, now, idle); err != nil {
 		return Tokens{}, err
 	}
-	access, exp, err := s.tokens.Issue(auth.TokenInput{UserID: userID, SessionID: sessionID, Audience: in.Audience,
-		Roles: roles, Context: activeCtx, AMR: amr})
+	access, exp, err := s.tokens.Issue(auth.TokenInput{UserID: in.UserID, SessionID: sessionID, Audience: in.Audience,
+		Roles: roles, Context: activeCtx, CityScopes: scopes, AMR: in.AMR})
 	if err != nil {
 		return Tokens{}, err
 	}
 	return Tokens{
 		AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh, RefreshMaxAge: absolute.Sub(now),
-		Principal: &auth.Principal{UserID: userID, SessionID: sessionID, Audience: in.Audience, Roles: roles, Context: activeCtx, AMR: amr},
+		Principal: &auth.Principal{UserID: in.UserID, SessionID: sessionID, Audience: in.Audience, Roles: roles,
+			Context: activeCtx, CityScopes: scopes, AMR: in.AMR},
 	}, nil
 }
 
@@ -236,18 +294,20 @@ func (s *service) Refresh(ctx context.Context, refreshToken string, aud auth.Aud
 			return result{}, err
 		}
 		roles, activeCtx := claimsFor(aud, grants)
+		scopes := cityScopesFor(aud, grants)
 		if _, err := tx.Exec(ctx, `UPDATE sessions SET last_seen_at = $2, idle_expires_at = $3, active_context = $4,
 			last_ip = COALESCE($5::inet, last_ip) WHERE id = $1`, sessionID, now, newIdle, nullIfEmpty(activeCtx), nullIfEmpty(ip)); err != nil {
 			return result{}, err
 		}
 		access, exp, err := s.tokens.Issue(auth.TokenInput{UserID: userID, SessionID: sessionID, Audience: aud,
-			Roles: roles, Context: activeCtx, AMR: amr})
+			Roles: roles, Context: activeCtx, CityScopes: scopes, AMR: amr})
 		if err != nil {
 			return result{}, err
 		}
 		return result{tok: Tokens{
 			AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh, RefreshMaxAge: absExp.Sub(now),
-			Principal: &auth.Principal{UserID: userID, SessionID: sessionID, Audience: aud, Roles: roles, Context: activeCtx, AMR: amr},
+			Principal: &auth.Principal{UserID: userID, SessionID: sessionID, Audience: aud, Roles: roles, Context: activeCtx,
+				CityScopes: scopes, AMR: amr},
 		}}, nil
 	})
 	if err != nil {
