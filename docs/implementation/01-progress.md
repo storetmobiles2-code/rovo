@@ -30,7 +30,7 @@ Done and covered by integration tests (real PostGIS, full middleware chain via `
 
 Not done yet in M1: admin console screens for setup, step-up and re-enrolment, admin invites and role management (E02-S08), the full breached-password list, bot challenge (Turnstile) on OTP, failed-verify day limit and lockout SMS, partner/admin catalog write endpoints (onboarding, KYC, menu editing, hours), images (cards return `image: null`), `/config/client`, `/public/offers`, waitlist and leads, `GET /stream`, cart quote, the audit log viewer, OpenAPI contract tests against these handlers, and all frontend screens.
 
-Toolchain: Go bumped to **1.26.11** and `golang.org/x/net` to v0.62.0 (govulncheck was failing CI on Go 1.25.0 stdlib advisories); golangci-lint pinned to v2.15.0 to match.
+Toolchain: Go bumped to **1.26.12** and `golang.org/x/net` to v0.64.0 (govulncheck was failing CI on Go 1.25.0 stdlib advisories); golangci-lint pinned to v2.15.0 to match.
 
 ## Known small items (not blocking; fold into feature phase)
 

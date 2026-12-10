@@ -18,7 +18,11 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 )
 
-const adminPassword = "violet-harbour-lantern-42"
+const (
+	adminPassword    = "violet-harbour-lantern-42"
+	newAdminPassword = "copper-meadow-whistle-77"
+	wrongPassword    = "wrong-password-1234"
+)
 
 func totpAt(t *testing.T, secret string, offset time.Duration) string {
 	t.Helper()
@@ -322,7 +326,7 @@ func TestAdminStepUpAndPasswordChange(t *testing.T) {
 	if _, err := env.DB.Pool.Exec(ctx, `UPDATE sessions SET step_up_at = now() - interval '10 minutes'`); err != nil {
 		t.Fatal(err)
 	}
-	change := map[string]any{"currentPassword": adminPassword, "newPassword": "copper-meadow-whistle-77"}
+	change := map[string]any{"currentPassword": adminPassword, "newPassword": newAdminPassword}
 	if res := c.Do(http.MethodPost, "/api/v1/auth/admin/password", change); res.Code != http.StatusUnauthorized || code(res) != "STEP_UP_REQUIRED" {
 		t.Fatalf("change without step-up = %d %s, want 401 STEP_UP_REQUIRED", res.Code, res.Body)
 	}
@@ -334,7 +338,7 @@ func TestAdminStepUpAndPasswordChange(t *testing.T) {
 	if step.Code != http.StatusOK || step.JSON["stepUpExpiresAt"] == nil {
 		t.Fatalf("step-up = %d %s", step.Code, step.Body)
 	}
-	bad := map[string]any{"currentPassword": "wrong-password-1234", "newPassword": "copper-meadow-whistle-77"}
+	bad := map[string]any{"currentPassword": wrongPassword, "newPassword": newAdminPassword}
 	if res := c.Do(http.MethodPost, "/api/v1/auth/admin/password", bad); res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "PASSWORD_INCORRECT") {
 		t.Fatalf("wrong current password = %d %s", res.Code, res.Body)
 	}
@@ -347,7 +351,7 @@ func TestAdminStepUpAndPasswordChange(t *testing.T) {
 	if res := c.Do(http.MethodGet, "/api/v1/me", nil); res.Code != http.StatusOK {
 		t.Errorf("own session after password change = %d, want 200", res.Code)
 	}
-	if res := adminLogin(env.Client(apptest.AdminHost), email, "copper-meadow-whistle-77"); res.Code != http.StatusOK {
+	if res := adminLogin(env.Client(apptest.AdminHost), email, newAdminPassword); res.Code != http.StatusOK {
 		t.Errorf("login with new password = %d %s", res.Code, res.Body)
 	}
 }
