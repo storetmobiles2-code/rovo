@@ -19,6 +19,8 @@ import (
 
 	"log/slog"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
 	rovoapp "github.com/storetmobiles2-code/rovo/backend/internal/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/clock"
@@ -197,17 +199,19 @@ func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, ap
 	}
 	defer pool.Close()
 
-	application, err := rovoapp.New(cfg, logger, pool, rovoapp.Options{Worker: worker})
+	metrics := obs.NewMetrics()
+	application, err := rovoapp.New(cfg, logger, pool, rovoapp.Options{Worker: worker, Metrics: metrics.Registry})
 	if err != nil {
 		return err
 	}
 
 	checker := health.New(pool, version)
 
-	// Internal listener: health + (future) metrics. Always on.
+	// Internal listener: health and Prometheus metrics. Always on; never exposed publicly.
 	internal := httpx.NewMux()
 	internal.Handle("GET /healthz", checker.Live)
 	internal.Handle("GET /readyz", checker.Ready)
+	internal.Handle("GET /metrics", promhttp.HandlerFor(metrics.Registry, promhttp.HandlerOpts{}).ServeHTTP)
 	internalSrv := &http.Server{Addr: cfg.InternalAddr, Handler: internal, ReadHeaderTimeout: 5 * time.Second}
 
 	var publicSrv *http.Server

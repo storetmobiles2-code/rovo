@@ -51,3 +51,13 @@ groups:
           sum(increase(rovo_payments_total{result="success"}[15m]))
           /
           clamp_min(sum(increase(rovo_payments_total[15m])), 1)
+
+  - name: rovo-auth-recording
+    interval: 1m
+    rules:
+      # Share of sent login OTPs that were verified in the last hour (E02-S03). SMS pumping sends
+      # codes nobody enters, so this ratio drops first.
+      - record: rovo:otp_send_verify_ratio:1h
+        expr: |
+          sum(increase(rovo_otp_verified_total[1h]))
+            / clamp_min(sum(increase(rovo_otp_sent_total[1h])), 1)

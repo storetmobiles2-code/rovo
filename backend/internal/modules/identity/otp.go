@@ -24,7 +24,7 @@ const (
 	otpMaxAttempts    = 5
 	otpSendsPerHour   = 5
 	otpSendsPerDay    = 10
-	otpIPSendsPer10m  = 100 // 5× the soft limit of 20; the soft limit feeds the bot challenge later
+	otpIPSendsPer10m  = 5 * otpIPSoftPer10m // hard limit; the soft limit asks for the bot challenge
 	otpFailsPerHour   = 10
 	otpResendLookback = 15 * time.Minute
 )
@@ -78,7 +78,18 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 	if s.sender == nil {
 		return Challenge{}, apperr.Unavailable("", "SMS is not available right now.")
 	}
+	in.DeviceInstallID = strings.TrimSpace(in.DeviceInstallID)
+	if len(in.DeviceInstallID) > 100 {
+		in.DeviceInstallID = ""
+	}
 	now := s.deps.Clock.Now()
+
+	// A phone locked after too many wrong codes gets no new code until the lock ends.
+	if until, err := s.phoneLockedUntil(ctx, s.deps.Pool, in.Phone, now); err != nil {
+		return Challenge{}, err
+	} else if !until.IsZero() {
+		return Challenge{}, lockedError(until, now)
+	}
 
 	// Resend cooldown: escalates with the number of recent sends to this phone.
 	var prior int
@@ -94,21 +105,43 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 		}
 	}
 
-	// Send budgets. The limiter is durable and shared across replicas (R21).
-	budgets := []struct {
+	// Risk-based bot challenge (RV-034): only when a risk signal fires.
+	risk, err := s.assessOTPRisk(ctx, in, prior, now)
+	if err != nil {
+		return Challenge{}, err
+	}
+	failOpen := false
+	if risk.signal != "" {
+		if failOpen, err = s.checkBotChallenge(ctx, in, risk); err != nil {
+			return Challenge{}, err
+		}
+	}
+
+	// Send budgets. The limiter is durable and shared across replicas (R21). IP and subnet limits
+	// are hard at 5× the soft limit, or at the soft limit in strict mode.
+	type budget struct {
 		key    string
 		limit  int
 		window time.Duration
-	}{
+	}
+	ipPer10m, ipPerDay, netPerDay := otpIPSendsPer10m, otpIPHardPerDay, otpSubnetHardPerDay
+	if risk.strict {
+		ipPer10m, ipPerDay, netPerDay = otpIPSoftPer10m, otpIPSoftPerDay, otpSubnetSoftPerDay
+	}
+	budgets := []budget{
 		{s.phoneBucket("otp:send:h:", in.Phone), otpSendsPerHour, time.Hour},
 		{s.phoneBucket("otp:send:d:", in.Phone), otpSendsPerDay, 24 * time.Hour},
 	}
+	if failOpen {
+		budgets = append(budgets, budget{s.phoneBucket("otp:send:fo:", in.Phone), otpFailOpenPer10m, 10 * time.Minute})
+	}
 	if in.IP != "" {
-		budgets = append(budgets, struct {
-			key    string
-			limit  int
-			window time.Duration
-		}{"otp:send:ip:" + in.IP, otpIPSendsPer10m, 10 * time.Minute})
+		budgets = append(budgets,
+			budget{s.bucket("otp:send:ip10m:", in.IP), ipPer10m, 10 * time.Minute},
+			budget{s.bucket("otp:send:ipd:", in.IP), ipPerDay, 24 * time.Hour})
+		if sn := subnetOf(in.IP); sn != "" {
+			budgets = append(budgets, budget{s.bucket("otp:send:net:", sn), netPerDay, 24 * time.Hour})
+		}
 	}
 	for _, b := range budgets {
 		d, err := s.deps.RateLimit.Allow(ctx, b.key, b.limit, b.window)
@@ -117,6 +150,12 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 		}
 		if !d.Allowed {
 			return Challenge{}, apperr.TooManyRequests(apperr.CodeRateLimited, int(d.RetryAfter.Seconds())+1)
+		}
+	}
+	if in.DeviceInstallID != "" {
+		// Counted only to feed the new-device velocity signal; never a hard limit (the id is clearable).
+		if _, err := s.deps.RateLimit.Allow(ctx, s.bucket("otp:send:dev:", in.DeviceInstallID), otpDeviceSoftPerHour, time.Hour); err != nil {
+			return Challenge{}, err
 		}
 	}
 
@@ -146,6 +185,7 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 		s.deps.Logger.ErrorContext(ctx, "otp send failed", "challenge_id", ch.ID, "error", err.Error())
 		return Challenge{}, apperr.Unavailable("", "We could not send the code. Please try again.")
 	}
+	s.metrics.sent.WithLabelValues(string(in.Audience)).Inc()
 	return ch, nil
 }
 
@@ -154,6 +194,10 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 type otpOutcome struct {
 	fail *apperr.Error
 	tok  Tokens
+	// lockNotice asks for the lock SMS after the transaction commits.
+	lockNotice  bool
+	phone       string
+	lockedUntil time.Time
 }
 
 // VerifyOTP checks the code and, on success, creates or reuses the member and starts a session.
@@ -193,22 +237,44 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 		case verifiedAt != nil || invalidated != nil || !expiresAt.After(now):
 			return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPExpired, "This code has expired. Request a new one.")}, nil
 		}
-		failKey := s.phoneBucket("otp:fail:h:", phone)
-		if fails, err := s.deps.RateLimit.Peek(ctx, failKey, time.Hour); err != nil {
+		if until, err := s.phoneLockedUntil(ctx, tx, phone, now); err != nil {
 			return otpOutcome{}, err
-		} else if fails >= otpFailsPerHour {
-			return otpOutcome{fail: apperr.TooManyRequests(apperr.CodeRateLimited, 3600)}, nil
+		} else if !until.IsZero() {
+			return otpOutcome{fail: lockedError(until, now)}, nil
 		}
 
 		if !auth.EqualMAC(mac, s.codeMAC(in.ChallengeID, in.Code)) {
 			attempts++
+			s.metrics.verifyFailed.WithLabelValues(audience).Inc()
 			if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET attempts = $2,
 				invalidated_at = CASE WHEN $2 >= max_attempts THEN $3 ELSE invalidated_at END WHERE id = $1`,
 				in.ChallengeID, attempts, now); err != nil {
 				return otpOutcome{}, err
 			}
-			if _, err := s.deps.RateLimit.Allow(ctx, failKey, otpFailsPerHour, time.Hour); err != nil {
+			// Failed verifies per phone: 10/hour or 20/day lock OTP login for 1 h (doc 12 §2.2).
+			hour, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:h:", phone), otpFailsPerHour, time.Hour)
+			if err != nil {
 				return otpOutcome{}, err
+			}
+			day, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:d:", phone), otpFailsPerDay, 24*time.Hour)
+			if err != nil {
+				return otpOutcome{}, err
+			}
+			if hour.Remaining == 0 || day.Remaining == 0 {
+				notify, err := s.lockPhone(ctx, tx, phone, now)
+				if err != nil {
+					return otpOutcome{}, err
+				}
+				// The lock also kills the live challenge, so a new code is needed after it ends.
+				if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET invalidated_at = $2 WHERE id = $1 AND invalidated_at IS NULL`,
+					in.ChallengeID, now); err != nil {
+					return otpOutcome{}, err
+				}
+				s.metrics.locks.Inc()
+				s.deps.Logger.WarnContext(ctx, "otp login locked after repeated wrong codes", "log.stream", "security",
+					"challenge_id", in.ChallengeID)
+				return otpOutcome{fail: lockedError(now.Add(otpLockFor), now), lockNotice: notify, phone: phone,
+					lockedUntil: now.Add(otpLockFor)}, nil
 			}
 			if attempts >= maxAttempts {
 				return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPAttemptsExceeded, "Too many wrong attempts. Request a new code.")}, nil
@@ -235,9 +301,15 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 	if err != nil {
 		return Tokens{}, err
 	}
+	if out.lockNotice && s.sender != nil {
+		if err := s.sender.SendOTPLockNotice(ctx, out.phone, in.Audience, out.lockedUntil); err != nil {
+			s.deps.Logger.ErrorContext(ctx, "otp lock notice failed", "error", err.Error())
+		}
+	}
 	if out.fail != nil {
 		return Tokens{}, out.fail
 	}
+	s.metrics.verified.WithLabelValues(string(in.Audience)).Inc()
 	return out.tok, nil
 }
 

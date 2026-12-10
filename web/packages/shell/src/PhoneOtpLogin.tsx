@@ -3,6 +3,7 @@ import { usePhoneOtp } from '@rovo/auth';
 import { useTranslation } from '@rovo/i18n';
 import { isApiError } from '@rovo/api-client';
 import { Button, LanguageSwitcher, OtpInput, PhoneInput, useAutoFocus } from '@rovo/ui';
+import { BotChallenge } from './BotChallenge';
 import { BrandLogo } from './BrandLogo';
 
 export interface PhoneOtpLoginScreenProps {
@@ -23,7 +24,10 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
   const focusOtp = useAutoFocus<HTMLInputElement>();
 
   const phoneError = (err: unknown): string | undefined => {
-    if (isApiError(err) && err.fieldErrors[0]) return t('errors:field.invalidPhone');
+    if (isApiError(err)) {
+      if (err.fieldErrors[0]) return t('errors:field.invalidPhone');
+      return t([`errors:${err.code}`, 'errors:generic']);
+    }
     if (err && typeof err === 'object' && 'code' in err) return t('errors:field.invalidPhone');
     return undefined;
   };
@@ -51,7 +55,17 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
         <BrandLogo height={36} />
         {showLanguage && <LanguageSwitcher />}
       </div>
-      {otp.step === 'phone' ? (
+      {otp.captcha ? (
+        <BotChallenge
+          challenge={otp.captcha}
+          rejections={otp.captchaRejections}
+          onToken={(token) => {
+            setLocalError(null);
+            otp.submitCaptcha(token).catch((err: unknown) => setLocalError(phoneError(err) ?? t('errors:generic')));
+          }}
+          onCancel={otp.cancelCaptcha}
+        />
+      ) : otp.step === 'phone' ? (
         <form onSubmit={submitPhone} className="flex flex-col gap-4" data-testid="login-phone-form" noValidate>
           <h1 className="text-xl font-semibold text-fg">{t('auth:phone.title')}</h1>
           <PhoneInput

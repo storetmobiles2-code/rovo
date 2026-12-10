@@ -65,6 +65,44 @@ describe('usePhoneOtp', () => {
     expect(state.calls).not.toContain('otp.request');
   });
 
+  it('asks for the bot challenge, then sends the code once a token passes', async () => {
+    state.requireCaptcha = true;
+    const { result } = renderHook(() => usePhoneOtp(), { wrapper: wrapper() });
+    await act(async () => {
+      await result.current.requestOtp('98765 43210');
+    });
+    expect(result.current.step).toBe('phone');
+    expect(result.current.captcha).toMatchObject({ provider: 'fake', action: 'otp_request', phone: '+919876543210' });
+    expect(result.current.requestError).toBeNull();
+
+    const first = result.current.captcha;
+    await act(async () => {
+      await result.current.submitCaptcha('fail-1');
+    });
+    expect(result.current.captchaRejections).toBe(1);
+    expect(result.current.captcha).toBe(first);
+
+    await act(async () => {
+      await result.current.submitCaptcha('ok-1');
+    });
+    expect(result.current.captcha).toBeNull();
+    expect(result.current.captchaRejections).toBe(0);
+    expect(result.current.step).toBe('code');
+    expect(state.calls.filter((c) => c.startsWith('otp.'))).toEqual(['otp.request', 'otp.captcha.required', 'otp.request', 'otp.captcha.rejected', 'otp.request']);
+  });
+
+  it('drops the bot challenge when the user changes the number', async () => {
+    state.requireCaptcha = true;
+    const { result } = renderHook(() => usePhoneOtp(), { wrapper: wrapper() });
+    await act(async () => {
+      await result.current.requestOtp('98765 43210');
+    });
+    expect(result.current.captcha).not.toBeNull();
+    act(() => result.current.cancelCaptcha());
+    expect(result.current.captcha).toBeNull();
+    expect(result.current.step).toBe('phone');
+  });
+
   it('exposes a translatable code for a wrong OTP', async () => {
     const { result } = renderHook(() => usePhoneOtp(), { wrapper: wrapper() });
     await act(async () => {

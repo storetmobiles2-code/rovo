@@ -72,6 +72,8 @@ export interface FakeAuthState {
   refreshValid: boolean;
   /** When true, the next GET /me answers 401 TOKEN_EXPIRED once (exercises refresh-retry). */
   expireAccessOnce: boolean;
+  /** When true, OTP requests need a bot challenge token; tokens starting with "fail" are rejected. */
+  requireCaptcha: boolean;
   calls: string[];
 }
 
@@ -85,6 +87,7 @@ export function createAuthState(overrides: Partial<FakeAuthState> = {}): FakeAut
     adminPassword: 'correct horse battery staple',
     refreshValid: true,
     expireAccessOnce: false,
+    requireCaptcha: false,
     calls: [],
     ...overrides,
   };
@@ -101,9 +104,18 @@ export function authHandlers(state: FakeAuthState): RequestHandler[] {
   return [
     http.post(`${API}/auth/otp/request`, async ({ request }) => {
       log('otp.request');
-      const body = (await request.json()) as { phone?: string };
+      const body = (await request.json()) as { phone?: string; captchaToken?: string };
       if (!body.phone || !/^\+91[6-9]\d{9}$/.test(body.phone)) {
         return problem(422, 'VALIDATION_FAILED', { fieldErrors: [{ field: 'phone', code: 'invalidPhone' }] });
+      }
+      if (state.requireCaptcha && (!body.captchaToken || body.captchaToken.startsWith('fail'))) {
+        log(body.captchaToken ? 'otp.captcha.rejected' : 'otp.captcha.required');
+        return problem(400, 'CAPTCHA_FAILED', {
+          captchaRequired: true,
+          captchaProvider: 'fake',
+          captchaSiteKey: 'fake',
+          captchaAction: 'otp_request',
+        });
       }
       return HttpResponse.json(
         { challengeId: 'chl_1', resendAfterSeconds: 30, expiresAt: new Date(Date.now() + 300_000).toISOString() },

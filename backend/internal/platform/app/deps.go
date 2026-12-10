@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/blob"
@@ -39,6 +40,9 @@ type Deps struct {
 	Fields      *auth.FieldKeyring
 	Passwords   *auth.PasswordHasher
 	Idempotency *httpx.IdempotencyStore
+	// Metrics is where modules register their Prometheus collectors (served on the internal
+	// listener's /metrics). Never nil once the composition root has built Deps.
+	Metrics prometheus.Registerer
 
 	// Services holds the cross-module service interfaces. It is an opaque map keyed by a
 	// well-known string (see Service* constants) to avoid an import cycle between platform and

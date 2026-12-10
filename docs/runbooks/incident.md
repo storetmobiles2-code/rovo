@@ -245,6 +245,36 @@ No open SSE connections during service hours, while orders are flowing.
 3. Customers are not blocked (clients poll as a fallback), but restaurants' new
    order chime depends on this — warn ops.
 
+## otp-sms-budget
+
+`OTPSmsBudgetAlert` (2x) or `OTPStrictModeOn` (4x): login OTP sends are well above the
+trailing-7-day hourly p95. Usually SMS pumping (toll fraud).
+
+1. Check `rovo:otp_send_verify_ratio:1h`. A low ratio with high volume means codes are going to
+   numbers nobody uses: an attack, not a real spike (a launch or a promo keeps the ratio up).
+2. At 4x the breaker turns on strict mode by itself: every OTP request needs the bot challenge and
+   per-IP limits become hard. It turns off once volume falls under 2x (checked every 5 minutes).
+3. To force strict mode during an attack, set `ROVO_OTP_STRICT_MODE=true` and restart the api.
+4. Check the SMS provider console for spend and the daily hard budget, and the top source IPs in
+   the security log stream (`log.stream=security`).
+
+## otp-conversion-low
+
+`OTPConversionLow`: under 40% of codes sent in the last hour were verified (at least 50 sent).
+
+1. If volume is also high, follow [otp-sms-budget](#otp-sms-budget).
+2. If volume is normal, SMS delivery is probably failing: check the provider's delivery reports
+   and DLT template status before blaming users.
+
+## otp-bot-challenge-unavailable
+
+`OTPBotChallengeUnavailable`: the bot challenge provider (Turnstile siteverify) gave no verdict.
+New devices that need a challenge are refused (fail closed); devices with a recent session for the
+phone get one code per 10 minutes (fail open).
+
+1. Check Cloudflare status for Turnstile.
+2. A wrong `ROVO_TURNSTILE_SECRET_KEY` shows up here too (`invalid-input-secret` in the api logs).
+
 ## Backup alerts
 
 `A16_BackupMissing` → [backup-restore.md](backup-restore.md).
