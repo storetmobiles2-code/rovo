@@ -1176,7 +1176,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a restaurant (needs FSSAI doc, zone, commission plan) */
+        /**
+         * Approve a submitted application (needs FSSAI details, a zone and an owner)
+         * @description Super or ops admin. Grants the owner role, leaves the outlet closed for the owner to open. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         */
         post: operations["adminApproveRestaurant"];
         delete?: never;
         options?: never;
@@ -1262,7 +1265,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reinstate a suspended restaurant */
+        /**
+         * Reinstate a suspended restaurant
+         * @description Super or ops admin. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         */
         post: operations["adminRestaurantReinstate"];
         delete?: never;
         options?: never;
@@ -1330,7 +1336,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Suspend an active restaurant */
+        /**
+         * Suspend an active restaurant
+         * @description Super or ops admin. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         */
         post: operations["adminSuspendRestaurant"];
         delete?: never;
         options?: never;
@@ -2380,6 +2389,43 @@ export interface paths {
         put?: never;
         /** Start a restaurant onboarding application */
         post: operations["createRestaurantApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/restaurant-applications/{restaurantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a draft application, or one sent back with changes requested (owner) */
+        patch: operations["updateRestaurantApplication"];
+        trace?: never;
+    };
+    "/partner/restaurant-applications/{restaurantId}/agreement-otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a one-time code to the owner's phone to accept the partner agreement
+         * @description The code goes to the signed-in owner's own phone, never to the outlet phone. Same cooldown and hourly/daily budgets as login codes. Submit the code with the application.
+         */
+        post: operations["startAgreementOtp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3619,6 +3665,42 @@ export interface components {
         AdminRecoveryCodes: {
             recoveryCodes: string[];
         };
+        AdminRestaurant: {
+            acceptingOrders: boolean;
+            addressLine: string;
+            agreementVersion?: string | null;
+            /** Format: date-time */
+            approvedAt?: string | null;
+            cityId: components["schemas"]["Uuid"];
+            createdAt: components["schemas"]["Timestamp"];
+            cuisineCodes: string[];
+            /** @enum {string} */
+            dietType: "PURE_VEG" | "MIXED";
+            fssaiLicenseNo?: string | null;
+            /** Format: date */
+            fssaiValidUntil?: string | null;
+            id: components["schemas"]["Uuid"];
+            legalName?: string | null;
+            maxDeliveryRadiusM: number;
+            /** @description Live menu items */
+            menuItems: number;
+            name: string;
+            owner?: {
+                name?: string | null;
+                phone?: string | null;
+                userId: components["schemas"]["Uuid"];
+            } | null;
+            phone: components["schemas"]["Phone"];
+            pinCode: components["schemas"]["PinCode"];
+            reviewNote?: string | null;
+            slug: string;
+            status: components["schemas"]["RestaurantStatus"];
+            statusReason?: string | null;
+            /** Format: date-time */
+            submittedAt?: string | null;
+            version: number;
+            zoneId?: components["schemas"]["Uuid"] | null;
+        };
         AdminTOTPEnrolment: {
             /** Format: email */
             email: string;
@@ -3626,6 +3708,13 @@ export interface components {
             totpSecret: string;
             /** @description otpauth:// URI for the QR code */
             totpUri: string;
+        };
+        ApplicationCreated: {
+            /** @description True when the pin is outside every live zone; the outlet is placed in the nearest city */
+            outsideServiceArea: boolean;
+            restaurant: components["schemas"]["PartnerRestaurant"];
+            restaurantId: components["schemas"]["Uuid"];
+            status: components["schemas"]["RestaurantStatus"];
         };
         ApprovalRequest: {
             actionType: string;
@@ -3826,6 +3915,22 @@ export interface components {
             unavailableUntil?: string | null;
             variants?: components["schemas"]["ItemVariant"][];
             vegType: components["schemas"]["VegType"];
+            /** @description Partner menu only; send as If-Match "v<version>" to edit */
+            version?: number;
+        };
+        MenuItemPatch: {
+            addonGroupIds?: components["schemas"]["Uuid"][];
+            categoryId?: components["schemas"]["Uuid"];
+            description?: string | null;
+            imageFileId?: components["schemas"]["Uuid"] | null;
+            isRecommended?: boolean;
+            name?: string;
+            nameI18n?: components["schemas"]["I18nText"];
+            packaging?: components["schemas"]["Money"];
+            price?: components["schemas"]["Money"];
+            serves?: number | null;
+            spiceLevel?: number | null;
+            vegType?: components["schemas"]["VegType"];
         };
         Money: {
             /**
@@ -3844,6 +3949,13 @@ export interface components {
             /** Format: date-time */
             readAt?: string | null;
             title: string;
+        };
+        OperatingDay: {
+            dayOfWeek: number;
+            slots: {
+                closesAt: string;
+                opensAt: string;
+            }[];
         };
         Order: components["schemas"]["OrderSummary"] & {
             bill: components["schemas"]["Bill"];
@@ -3914,6 +4026,50 @@ export interface components {
             readyBy?: string | null;
             status: components["schemas"]["OrderStatus"];
             version: number;
+        };
+        /** @description An outlet as its owner or staff see it, at any stage from draft to live. */
+        PartnerRestaurant: {
+            acceptingOrders: boolean;
+            addressLine: string;
+            agreementVersion?: string | null;
+            avgPrepTimeMin: number;
+            cityId: components["schemas"]["Uuid"];
+            cuisineCodes: string[];
+            description?: string | null;
+            /** @enum {string} */
+            dietType: "PURE_VEG" | "MIXED";
+            fssaiLicenseNo?: string | null;
+            /** Format: date */
+            fssaiValidUntil?: string | null;
+            hours: components["schemas"]["OperatingDay"][];
+            id: components["schemas"]["Uuid"];
+            landmark?: string | null;
+            legalName?: string | null;
+            location: components["schemas"]["LatLng"];
+            menuVersion: number;
+            /** Format: int64 */
+            minOrderPaise: number;
+            myPermissions: string[];
+            /** @enum {string} */
+            myRole: "OWNER" | "MANAGER" | "STAFF";
+            name: string;
+            nameI18n?: components["schemas"]["I18nText"];
+            /** @enum {string} */
+            packagingMode: "PER_ITEM" | "PER_ORDER" | "NONE";
+            /** Format: date-time */
+            pausedUntil?: string | null;
+            pauseReason?: string | null;
+            phone: components["schemas"]["Phone"];
+            pinCode: components["schemas"]["PinCode"];
+            /** @description What the reviewer asked to change */
+            reviewNote?: string | null;
+            slug: string;
+            status: components["schemas"]["RestaurantStatus"];
+            statusReason?: string | null;
+            /** Format: date-time */
+            submittedAt?: string | null;
+            version: number;
+            zoneId?: components["schemas"]["Uuid"] | null;
         };
         /** @enum {string} */
         PaymentMethod: "ONLINE" | "COD";
@@ -4109,6 +4265,8 @@ export interface components {
             pinCode?: components["schemas"]["PinCode"];
             serviceability?: components["schemas"]["Serviceability"];
         };
+        /** @enum {string} */
+        RestaurantStatus: "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "ACTIVE" | "SUSPENDED" | "REJECTED" | "OFFBOARDED";
         RiderDelivery: {
             cod: {
                 amount?: components["schemas"]["Money"];
@@ -4321,7 +4479,9 @@ export type SchemaAddon = components['schemas']['Addon'];
 export type SchemaAddonGroup = components['schemas']['AddonGroup'];
 export type SchemaAddress = components['schemas']['Address'];
 export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
+export type SchemaAdminRestaurant = components['schemas']['AdminRestaurant'];
 export type SchemaAdminTotpEnrolment = components['schemas']['AdminTOTPEnrolment'];
+export type SchemaApplicationCreated = components['schemas']['ApplicationCreated'];
 export type SchemaApprovalRequest = components['schemas']['ApprovalRequest'];
 export type SchemaBill = components['schemas']['Bill'];
 export type SchemaBillComponent = components['schemas']['BillComponent'];
@@ -4349,13 +4509,16 @@ export type SchemaMe = components['schemas']['Me'];
 export type SchemaMenu = components['schemas']['Menu'];
 export type SchemaMenuCategory = components['schemas']['MenuCategory'];
 export type SchemaMenuItem = components['schemas']['MenuItem'];
+export type SchemaMenuItemPatch = components['schemas']['MenuItemPatch'];
 export type SchemaMoney = components['schemas']['Money'];
 export type SchemaNotification = components['schemas']['Notification'];
+export type SchemaOperatingDay = components['schemas']['OperatingDay'];
 export type SchemaOrder = components['schemas']['Order'];
 export type SchemaOrderStatus = components['schemas']['OrderStatus'];
 export type SchemaOrderSummary = components['schemas']['OrderSummary'];
 export type SchemaPage = components['schemas']['Page'];
 export type SchemaPartnerOrder = components['schemas']['PartnerOrder'];
+export type SchemaPartnerRestaurant = components['schemas']['PartnerRestaurant'];
 export type SchemaPaymentMethod = components['schemas']['PaymentMethod'];
 export type SchemaPaymentOption = components['schemas']['PaymentOption'];
 export type SchemaPaymentSession = components['schemas']['PaymentSession'];
@@ -4375,6 +4538,7 @@ export type SchemaReasonCodeRequest = components['schemas']['ReasonCodeRequest']
 export type SchemaRefund = components['schemas']['Refund'];
 export type SchemaRestaurantCard = components['schemas']['RestaurantCard'];
 export type SchemaRestaurantDetail = components['schemas']['RestaurantDetail'];
+export type SchemaRestaurantStatus = components['schemas']['RestaurantStatus'];
 export type SchemaRiderDelivery = components['schemas']['RiderDelivery'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaServiceability = components['schemas']['Serviceability'];
@@ -6869,6 +7033,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Comma-separated; defaults to SUBMITTED */
                 status?: string;
             };
             header?: never;
@@ -6884,7 +7050,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        items: components["schemas"]["AdminRestaurant"][];
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -6970,7 +7137,9 @@ export interface operations {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
+                /** @description Matches name, slug or phone */
                 q?: string;
+                /** @description Comma-separated statuses */
                 status?: string;
             };
             header?: never;
@@ -6986,9 +7155,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            [key: string]: unknown;
-                        }[];
+                        items: components["schemas"]["AdminRestaurant"][];
                         nextCursor: string | null;
                     };
                 };
@@ -7011,12 +7178,11 @@ export interface operations {
             /** @description Resource */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRestaurant"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7049,12 +7215,11 @@ export interface operations {
             /** @description Updated resource */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRestaurant"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7083,10 +7248,17 @@ export interface operations {
             /** @description Approved */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminRestaurant"];
+                };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -7298,15 +7470,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Reinstated */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRestaurant"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7339,13 +7510,17 @@ export interface operations {
             /** @description Rejected */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminRestaurant"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -7371,15 +7546,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Sent back to the owner */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRestaurant"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7452,13 +7626,17 @@ export interface operations {
             /** @description Suspended */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminRestaurant"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -9564,6 +9742,11 @@ export interface operations {
                     cuisineCodes: string[];
                     /** @enum {string} */
                     dietType: "PURE_VEG" | "MIXED";
+                    fssaiLicenseNo?: string | null;
+                    /** Format: date */
+                    fssaiValidUntil?: string | null;
+                    landmark?: string | null;
+                    legalName?: string | null;
                     localityId?: components["schemas"]["Uuid"] | null;
                     location: components["schemas"]["LatLng"];
                     name: string;
@@ -9576,18 +9759,103 @@ export interface operations {
             /** @description Draft application */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreated"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
+        };
+    };
+    updateRestaurantApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatchRequired"];
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                restaurantId: components["parameters"]["RestaurantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    address?: string;
+                    cuisineCodes?: string[];
+                    /** @enum {string} */
+                    dietType?: "PURE_VEG" | "MIXED";
+                    fssaiLicenseNo?: string | null;
+                    /** Format: date */
+                    fssaiValidUntil?: string | null;
+                    landmark?: string | null;
+                    legalName?: string | null;
+                    location?: components["schemas"]["LatLng"];
+                    name?: string;
+                    phone?: components["schemas"]["Phone"];
+                    pinCode?: components["schemas"]["PinCode"];
+                };
+            };
+        };
+        responses: {
+            /** @description Updated application */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerRestaurant"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            412: components["responses"]["Problem412"];
+            422: components["responses"]["Problem422"];
+        };
+    };
+    startAgreementOtp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                restaurantId: components["parameters"]["RestaurantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Code sent */
+            202: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        restaurantId?: components["schemas"]["Uuid"];
-                        status?: string;
+                        agreementVersion: string;
+                        challengeId: components["schemas"]["Uuid"];
+                        expiresAt: components["schemas"]["Timestamp"];
+                        resendAfterSeconds: number;
                     };
                 };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
-            422: components["responses"]["Problem422"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            429: components["responses"]["Problem429"];
         };
     };
     submitRestaurantApplication: {
@@ -9625,6 +9893,11 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -9643,7 +9916,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RestaurantDetail"][];
+                    "application/json": components["schemas"]["PartnerRestaurant"][];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -9668,7 +9941,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RestaurantDetail"];
+                    "application/json": components["schemas"]["PartnerRestaurant"];
                 };
             };
             404: components["responses"]["Problem404"];
@@ -9702,10 +9975,11 @@ export interface operations {
             /** @description Updated */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RestaurantDetail"];
+                    "application/json": components["schemas"]["PartnerRestaurant"];
                 };
             };
             412: components["responses"]["Problem412"];
@@ -9743,8 +10017,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AddonGroup"];
+                };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -9799,9 +10078,12 @@ export interface operations {
             /** @description Closed */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PartnerRestaurant"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
@@ -9901,8 +10183,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MenuCategory"];
+                };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
         };
     };
@@ -9940,12 +10227,16 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["MenuItem"];
                 };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -9992,22 +10283,25 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["MenuItemPatch"];
             };
         };
         responses: {
             /** @description Updated */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["MenuItem"];
                 };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
             412: components["responses"]["Problem412"];
+            422: components["responses"]["Problem422"];
         };
     };
     setMenuItemAvailability: {
@@ -10027,6 +10321,10 @@ export interface operations {
             content: {
                 "application/json": {
                     isAvailable: boolean;
+                    /**
+                     * Format: date-time
+                     * @description Only when out of stock; at most 7 days ahead
+                     */
                     until?: string | null;
                 };
             };
@@ -10037,7 +10335,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["MenuItem"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
@@ -10059,14 +10359,27 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Open */
+            /** @description Taking orders */
             200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerRestaurant"];
+                };
+            };
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            /** @description Not ready to go live. `code` is KYC_INCOMPLETE and `missing` lists what is left (FSSAI_EXPIRED, OPERATING_HOURS, MENU_MIN_ITEMS). */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
-            422: components["responses"]["Problem422"];
         };
     };
     setOperatingHours: {
@@ -10086,22 +10399,25 @@ export interface operations {
             content: {
                 "application/json": {
                     week: {
-                        dayOfWeek?: number;
-                        slots?: {
-                            closesAt?: string;
-                            opensAt?: string;
+                        dayOfWeek: number;
+                        slots: {
+                            closesAt: string;
+                            opensAt: string;
                         }[];
                     }[];
                 };
             };
         };
         responses: {
-            /** @description Replaced */
+            /** @description Replaced; the outlet with its new hours */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PartnerRestaurant"];
+                };
             };
             422: components["responses"]["Problem422"];
         };
@@ -10385,7 +10701,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {integer|null} */
                     durationMinutes?: 15 | 30 | 60 | null;
-                    reasonCode: string;
+                    /** @enum {string} */
+                    reasonCode: "TOO_MANY_ORDERS" | "STAFF_SHORTAGE" | "KITCHEN_ISSUE" | "OTHER";
                 };
             };
         };
@@ -10459,12 +10776,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Resumed */
+            /** @description Taking orders again */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PartnerRestaurant"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
