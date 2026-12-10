@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
@@ -58,6 +59,14 @@ type Service interface {
 	StartTOTPEnrolment(ctx context.Context, p *auth.Principal) (TOTPEnrolment, error)
 	// ConfirmTOTPEnrolment activates the new authenticator and returns fresh recovery codes.
 	ConfirmTOTPEnrolment(ctx context.Context, p *auth.Principal, totp string) ([]string, error)
+
+	// StartAgreementOTP sends a partner-agreement code to the signed-in member's phone.
+	StartAgreementOTP(ctx context.Context, userID uuid.UUID, aud auth.Audience, ip string) (Challenge, error)
+	// ConfirmAgreementOTP checks and uses up a partner-agreement code.
+	ConfirmAgreementOTP(ctx context.Context, userID, challengeID uuid.UUID, code string) error
+	// GrantRestaurantRole gives a member a restaurant owner or staff role inside the caller's
+	// transaction and returns the user_roles id.
+	GrantRestaurantRole(ctx context.Context, tx pgx.Tx, userID, restaurantID uuid.UUID, role auth.Role, grantedBy uuid.UUID) (uuid.UUID, error)
 }
 
 // OTPSender delivers a one-time code to a phone. The composition root supplies the adapter

@@ -23,6 +23,8 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/public/restaurants/{restaurantId}", s.handleRestaurant)
 	mux.Handle("GET /api/v1/public/restaurants/{restaurantId}/menu", s.handleMenu)
 	mux.Handle("GET /api/v1/public/search", s.handleSearch)
+	s.registerPartnerRoutes(mux)
+	s.registerAdminRoutes(mux)
 }
 
 const (

@@ -1,17 +1,17 @@
 # Graph Report - rovo  (2026-12-10)
 
 ## Corpus Check
-- 457 files · ~523,814 words
+- 465 files · ~541,091 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 22 file(s) not represented in the graph (top: (none) 10, .caddy 5, .ico 4)
 
 ## Summary
-- 5962 nodes · 12066 edges · 381 communities (311 shown, 70 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 430 edges (avg confidence: 0.86)
+- 6108 nodes · 13113 edges · 368 communities (298 shown, 70 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 492 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f0c5cb6d`
+- Built from commit: `9e616ea4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,10 +23,10 @@
 - Toast.tsx
 - 10 — Database Schema (logical + physical)
 - api-client/package.json
-- react.tsx
+- Ticket
 - auth/package.json
 - rider
-- go_pkg_time
+- app.go
 - Middleware
 - 12 — Authentication & Authorisation (Auth / RBAC)
 - 14 — Payment Architecture
@@ -35,17 +35,17 @@
 - 06 — Delivery Partner (Rider) Workflow
 - web/package.json
 - Env
-- data.go
+- Export
 - 18 — Mobile & PWA Strategy
 - i18n/package.json
 - customer/package.json
 - restaurant/package.json
 - rider/package.json
 - deps.go
-- geo/module.go
+- .Aggregate
 - 13 — Order & Delivery State Machines
 - i18n/src/index.ts
-- Notification
+- rider
 - 07 — Admin Console Workflow
 - 05 — Restaurant Partner Workflow
 - context.Context
@@ -56,11 +56,11 @@
 - 2. Backlog by epic
 - admin/package.json
 - dependencies
-- time.Time
-- net/http.Request
-- Audience
+- context.Context
+- Service
+- Principal
 - Client
-- Run
+- PasswordHasher
 - New
 - obs.go
 - 24 — Observability Strategy
@@ -82,9 +82,9 @@
 - devDependencies
 - devDependencies
 - devDependencies
-- admin/src/app.test.tsx
+- react.tsx
 - newIssuer
-- app.go
+- .SetSession
 - utils/package.json
 - minio-init
 - module.compute
@@ -123,15 +123,15 @@
 - dependencies
 - dependencies
 - environment
-- rovo — Session Handoff
+- Phase 2 — Implementation Progress
 - 1. Conventions
-- Error
+- .UpdateMe
 - 20 — Testing Strategy
 - Part A — Free tiers for local / CI / dev-preview / demo
 - 32 — Final Plan Summary (Phase 1 close-out)
 - devDependencies
 - 00003_catalog.sql
-- turnstile.go
+- db/db.go
 - aws_cloudfront_distribution.this
 - shell/package.json
 - 08 — System Architecture
@@ -144,7 +144,7 @@
 - 12. Regulatory requirements (LEG-*) [LEGAL]
 - 19 — Security Threat Model (STRIDE), Security Requirements & Incident Response
 - 7. Cloud infrastructure, database, cryptography, logging and supply chain
-- api-client/src/index.ts
+- Contributing to rovo
 - 14. Service-by-service comparison (India regions)
 - planning/README.md
 - exports
@@ -153,9 +153,9 @@
 - 7. Functional requirements — Delivery partner (RDR-*)
 - 1. UX principles (apply to all rovo apps: customer, restaurant, rider, admin — R14)
 - 15. Cost estimates (on-demand, excl. GST; ₹95/USD) — single source of cost (R46)
-- createEventStream
+- 7. Restaurants (A-20 … A-26)
 - money.go
-- Money
+- github.com/google/uuid.UUID
 - catalog
 - Runbook: Incident response
 - rovo brand assets
@@ -195,7 +195,7 @@
 - rovo infrastructure (OpenTofu)
 - ADR-P2-001: OpenAPI is the contract; no Go server code generation in the first slice
 - 4. Home / discovery (C-05)
-- index.tsx
+- 5. Authorisation model
 - cities
 - 21. CI gating, coverage, flaky tests, runtime budgets
 - 8. Authorisation tests
@@ -210,7 +210,7 @@
 - react
 - Approval
 - .golangci.yml
-- storage/main.tf
+- check-i18n.mjs
 - 22. Definition of Done, bug severity, triage SLAs, release gates
 - 3. PostgreSQL (PostGIS mandatory)
 - 9. Dev / preview / demo recommendation
@@ -224,7 +224,7 @@
 - github.com/jackc/pgx/v5/pgxpool.Pool
 - i18n/tsconfig.json
 - rateLimitSweepWorker
-- MAC
+- TestRequireClientHeader
 - customer/src/router.ts
 - 00009_ratings_support_notifications.sql
 - 00010_admin_platform.sql
@@ -254,22 +254,22 @@
 - 27 — Implementation Backlog (Phase 2)
 - orders
 - 6. Functional requirements — Restaurant partner (RES-*)
-- phone.ts
+- AccessLog
 - Provider
 - docker
 - minio
 - api
 - attributes
 - go
-- github.com/google/uuid.UUID
+- time.Time
 - worker
 - prod/.terraform.lock.hcl
 - staging/.terraform.lock.hcl
 - terraform/versions.tf
 - migrate
-- Dialog.tsx
-- .Validate
-- 3. Routing maps
+- rovo — Session Handoff
+- 3. Signup → onboarding → approval → go-live
+- WithTxOptions
 - grafana
 - caddy
 - postgis
@@ -282,7 +282,6 @@
 - body
 - smoke.sh
 - 10. End-to-end tests
-- password_policy.go
 - postgis
 - rules
 - healthcheck
@@ -290,7 +289,7 @@
 - mailpit
 - providers
 - datasources
-- Backend guide
+- CrossOriginProtection
 - outputs
 - healthcheck
 - minio-init
@@ -301,7 +300,7 @@
 - terraform
 - 00013_admin_auth.sql
 - Competitor "paved path" review — Zomato, Swiggy, Toing
-- 1. Conventions
+- 3. First open
 - 6. Real-time design
 - 20. Testability hooks required from backend and frontend
 - valkey
@@ -318,7 +317,7 @@
 - @radix-ui/react-slot
 - 11. COD flows
 - 19. Test environments and provider fakes
-- 13. Scope cut list and missing items
+- .CreateCheckout
 - @radix-ui/react-visually-hidden
 - @testing-library/user-event@catalog:
 - @types/react@catalog:
@@ -366,103 +365,98 @@
 - steps
 - workbox-routing@catalog:
 - workbox-window@catalog:
-- 2. Entity-relationship diagrams (by module)
+- OfferTimeoutArgs
 - vitest@catalog:
 - 2. Phone OTP authentication (members)
 - 15. Environment config, build and deploy outputs
 - 5. Property-based tests and fuzzing
 - 18. Test data management
 - 00014_otp_abuse.sql
-- 7. Consistency, idempotency and concurrency
-- uuidv7
-- 5. DDL — quote & pricing, promotions
-- TestRunSeedsAndIsIdempotent
-- Mount
-- 2. Containers (C4 level 2)
-- 4. Module boundary rules
-- 15. Seed data plan — Mahabubnagar
-- 3. DDL — geo, users, identity
-- 8. DDL — dispatch (riders, deliveries)
-- 5. Search (C-06)
-- 3. Components: the Go modular monolith (C4 level 3)
-- AuthConfig
-- DispatchRetryArgs
-- PostOrderSettlementArgs
-- PaymentTimeoutArgs
-- GenerateExportArgs
-- SLACheckArgs
+- AutoPreparingArgs
+- PromptArgs
+- RecomputeAggregateArgs
+- partnerEnv
+- .Publish
 
 ## God Nodes (most connected - your core abstractions)
-1. `Deps` - 85 edges
-2. `Service` - 82 edges
-3. `users` - 56 edges
-4. `catalog` - 55 edges
-5. `with` - 47 edges
-6. `cn()` - 46 edges
-7. `NotImplemented()` - 43 edges
-8. `New()` - 41 edges
-9. `x-app-env` - 34 edges
-10. `environment` - 34 edges
+1. `Service` - 91 edges
+2. `Service` - 89 edges
+3. `Deps` - 85 edges
+4. `users` - 56 edges
+5. `catalog` - 55 edges
+6. `Principal` - 51 edges
+7. `with` - 47 edges
+8. `cn()` - 46 edges
+9. `NotImplemented()` - 43 edges
+10. `New()` - 41 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Foundation — done & verified (2026-11-16)` --references--> `NotImplemented()`  [INFERRED]
-  docs/implementation/01-progress.md → backend/internal/platform/apperr/apperr.go
-- `0. Decision summary` --references--> `ApprovalRequest`  [INFERRED]
-  docs/planning/11-api-specification.md → backend/internal/modules/adminaudit/module.go
 - `2.1 Public catalog and config (`/public`, `/config`)` --references--> `RestaurantDetail`  [INFERRED]
   docs/planning/11-api-specification.md → backend/internal/modules/catalog/module.go
 - `2.3 Customer` --references--> `Order`  [INFERRED]
   docs/planning/11-api-specification.md → backend/internal/modules/ordering/module.go
+- `Foundation — done & verified (2026-11-16)` --references--> `NotImplemented()`  [INFERRED]
+  docs/implementation/01-progress.md → backend/internal/platform/apperr/apperr.go
 - `10.2 Time control in E2E` --references--> `Clock`  [INFERRED]
+  docs/planning/20-testing-strategy.md → backend/internal/platform/clock/clock.go
+- `18.6 Deterministic clocks and IDs` --references--> `Clock`  [INFERRED]
   docs/planning/20-testing-strategy.md → backend/internal/platform/clock/clock.go
 
 ## Import Cycles
 - 2-file cycle: `backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/admin_integration_test.go`
 - 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/catalog_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/geo/geo_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 3-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/handlers.go -> backend/internal/modules/geo/geo_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/module.go -> backend/internal/modules/geo/geo_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/geo/geo_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 - 4-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
-- 5-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
-- 5-file cycle: `backend/internal/app/app.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 5-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/identity_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 5-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
+- 5-file cycle: `backend/internal/app/app.go -> backend/internal/modules/catalog/partner.go -> backend/internal/modules/identity/otp_abuse_integration_test.go -> backend/internal/modules/identity/admin_integration_test.go -> backend/internal/app/apptest/apptest.go -> backend/internal/app/app.go`
 
-## Communities (381 total, 70 thin omitted)
+## Communities (368 total, 70 thin omitted)
 
 ### Community 0 - "schema.d.ts"
 Cohesion: 0.02
-Nodes (100): $defs, HeaderETag, HeaderIdempotentReplayed, HeaderLocation, HeaderRateLimit, HeaderRetryAfter, operations, ParameterAcceptLanguage (+92 more)
+Nodes (106): $defs, HeaderETag, HeaderIdempotentReplayed, HeaderLocation, HeaderRateLimit, HeaderRetryAfter, operations, ParameterAcceptLanguage (+98 more)
 
 ### Community 1 - "ui/src/index.ts"
-Cohesion: 0.05
-Nodes (80): RootLayout(), TABS, RootLayout(), TABS, RootLayout(), TABS, renderWithProviders(), cn() (+72 more)
+Cohesion: 0.06
+Nodes (79): Props, State, cn(), BillBreakdown(), BillBreakdownLine, BillBreakdownProps, ButtonProps, ButtonSize (+71 more)
 
 ### Community 2 - "testing.T"
 Cohesion: 0.17
 Nodes (17): findItem(), paise(), setup(), TestAvailabilityStates(), TestCuisines(), TestDiscoverFiltersAndSort(), TestDiscoverOutsideServiceArea(), TestDiscoverPagination() (+9 more)
 
 ### Community 3 - "money.ts"
-Cohesion: 0.08
-Nodes (41): RFC-9562, useFormatters(), MoneyProps, Countdown(), AddressLike, clean(), formatAddress(), BillLineLike (+33 more)
+Cohesion: 0.09
+Nodes (42): RFC-9562, ADR-005: PostgreSQL 18 + PostGIS; pgx + sqlc; goose migrations, ADR-019: UUIDv7 primary keys, 0. Decision summary, 20. Sources (accessed 2026-10-04), useIdempotencyKey(), getDeviceInstallId(), useFormatters() (+34 more)
 
 ### Community 4 - "Toast.tsx"
-Cohesion: 0.11
-Nodes (17): updateSW, updateSW, updateSW, Props, State, dismissToast(), emit(), items (+9 more)
+Cohesion: 0.08
+Nodes (25): App(), router, App(), updateSW, router, App(), updateSW, router (+17 more)
 
 ### Community 5 - "10 — Database Schema (logical + physical)"
-Cohesion: 0.12
-Nodes (16): 10 — Database Schema (logical + physical), 10. DDL — ratings, support, notifications, 11. DDL — admin, platform, 12. PII classification (DPDP Act 2023 & encryption decisions), 13.1 Erasure map (DPDP, M15, RV-031) [LEGAL], 13. Data retention policy (per table), 14. Retention jobs and partitioning triggers (C8), 16. Migration strategy (goose, zero-downtime) (+8 more)
+Cohesion: 0.04
+Nodes (47): 10 — Database Schema (logical + physical), 10. DDL — ratings, support, notifications, 11. DDL — admin, platform, 12. PII classification (DPDP Act 2023 & encryption decisions), 13.1 Erasure map (DPDP, M15, RV-031) [LEGAL], 13. Data retention policy (per table), 14. Retention jobs and partitioning triggers (C8), 15.1 Reference seeds (all environments) (+39 more)
 
 ### Community 6 - "api-client/package.json"
 Cohesion: 0.05
 Nodes (50): openapi-fetch, openapi-typescript, dependencies, openapi-fetch@catalog:, @rovo/utils@workspace:*, description, devDependencies, jsdom@catalog: (+42 more)
 
-### Community 7 - "react.tsx"
-Cohesion: 0.18
-Nodes (17): ApiClientContext, healthListeners, realtimeHealth, refetchActive(), useApiClient(), useEventStream(), UseEventStreamOptions, useIdempotencyKey() (+9 more)
+### Community 7 - "Ticket"
+Cohesion: 0.15
+Nodes (8): New(), Category, Message, OpenRequest, Resolution, Service, Status, Ticket
 
 ### Community 8 - "auth/package.json"
 Cohesion: 0.06
@@ -470,27 +464,27 @@ Nodes (46): dependencies, @rovo/api-client@workspace:*, @rovo/utils@workspace:*,
 
 ### Community 9 - "rider"
 Cohesion: 0.07
-Nodes (30): 14. Screen inventory (`rider` app), 0. Summary of decisions, 10. Internationalisation (`packages/i18n`), 11. Images, 12. Performance budgets, 16. What we are not doing in V1 (and why), 17 — Frontend Architecture, 17. Requirements on other docs (summary) (+22 more)
+Nodes (27): 0. Summary of decisions, 11. Images, 12. Performance budgets, 16. What we are not doing in V1 (and why), 17 — Frontend Architecture, 17. Requirements on other docs (summary), 1.1 What the customer app actually needs, 1.2 Options compared (+19 more)
 
-### Community 10 - "go_pkg_time"
+### Community 10 - "app.go"
 Cohesion: 0.07
-Nodes (9): Connect(), IsCheckViolation(), isCode(), IsExclusionViolation(), IsUniqueViolation(), PgError(), NewSequence(), TestSequenceDeterministic() (+1 more)
+Nodes (10): New(), TestVerify(), WithEndpoint(), WithHTTPClient(), Verifier, Verifier, Config, Option (+2 more)
 
 ### Community 11 - "Middleware"
-Cohesion: 0.08
-Nodes (26): ParseAppHosts(), Authenticate(), mapTokenError(), TestOriginVerify(), TestRequireClientHeader(), TestResolveAudienceAndHelpers(), AccessLog(), BodyLimit() (+18 more)
+Cohesion: 0.27
+Nodes (10): Authenticate(), mapTokenError(), TestOriginVerify(), BodyLimit(), OriginVerify(), Recover(), RequestContext(), RequireClientHeader() (+2 more)
 
 ### Community 12 - "12 — Authentication & Authorisation (Auth / RBAC)"
-Cohesion: 0.07
-Nodes (29): 0. Decision summary, 10. Sources (accessed 2026-10-04), 11. Challenges to baseline (summary; full list in report), 12 — Authentication & Authorisation (Auth / RBAC), 1.1 Entities, 1.2 Roles and scopes, 1.3 Can a person be both customer and rider on one phone? (decision), 1.4 Phone-number recycling (India-specific risk) (+21 more)
+Cohesion: 0.09
+Nodes (21): 0. Decision summary, 10. Sources (accessed 2026-10-04), 11. Challenges to baseline (summary; full list in report), 12 — Authentication & Authorisation (Auth / RBAC), 1.1 Entities, 1.2 Roles and scopes, 1.3 Can a person be both customer and rider on one phone? (decision), 1.4 Phone-number recycling (India-specific risk) (+13 more)
 
 ### Community 13 - "14 — Payment Architecture"
 Cohesion: 0.10
 Nodes (21): 13. Commission and fee computation (quote engine), 14. COD risk controls, 14 — Payment Architecture, 15. Refunds, 17. Settlement cycle and payouts, 18. Failure and timeout handling (payments-specific), 19. Security and privacy, 1. Principles (+13 more)
 
 ### Community 14 - "NewDB"
-Cohesion: 0.14
-Nodes (21): NewBus(), TestBusTransactionalNotify(), NewHub(), TestCapFrame(), TestHubDropsSlowConsumer(), TestHubRoutesByTopic(), adminExec(), ensureTemplate() (+13 more)
+Cohesion: 0.23
+Nodes (15): adminExec(), ensureTemplate(), migrationsHash(), NewDB(), NewEmptyDB(), withDatabase(), NewMigratedDB(), SeedCity() (+7 more)
 
 ### Community 15 - "16 — Delivery Zone & Geography Architecture"
 Cohesion: 0.05
@@ -498,19 +492,19 @@ Nodes (36): 0. Decision summary, 10.1 Mahabubnagar sample zone (fixture, NOT the
 
 ### Community 16 - "06 — Delivery Partner (Rider) Workflow"
 Cohesion: 0.06
-Nodes (34): 06 — Delivery Partner (Rider) Workflow, 10.1 Earnings (D-20, D-21), 10.2 Cash-in-hand and deposit (D-22, D-23), 10.3 Delivery history (D-24), 10. Earnings, cash-in-hand, deposits, history, 11. Safety and SOS (D-30), 12. Delivery status ↔ order status map, 13. Edge cases (+26 more)
+Nodes (35): 06 — Delivery Partner (Rider) Workflow, 10.1 Earnings (D-20, D-21), 10.2 Cash-in-hand and deposit (D-22, D-23), 10.3 Delivery history (D-24), 10. Earnings, cash-in-hand, deposits, history, 11. Safety and SOS (D-30), 12. Delivery status ↔ order status map, 13. Edge cases (+27 more)
 
 ### Community 17 - "web/package.json"
 Cohesion: 0.06
 Nodes (37): eslint, prettier, description, devDependencies, eslint@catalog:, @eslint/js@catalog:, prettier@catalog:, @rovo/config@workspace:* (+29 more)
 
 ### Community 18 - "Env"
-Cohesion: 0.19
-Nodes (16): Client, Env, Response, adminLogin(), adminMFA(), code(), resetReplayGuard(), setUpAdmin() (+8 more)
+Cohesion: 0.15
+Nodes (21): Client, Env, Response, submit(), adminLogin(), adminMFA(), code(), resetReplayGuard() (+13 more)
 
-### Community 19 - "data.go"
-Cohesion: 0.19
-Nodes (13): hasTelugu(), TestDatasetShape(), TestValidateSlabs(), ValidateSlabs(), addon, addonGroup, category, coupon (+5 more)
+### Community 19 - "Export"
+Cohesion: 0.18
+Nodes (9): New(), Dashboard, Export, ExportRequest, ExportStatus, Period, ReportType, RestaurantSummary (+1 more)
 
 ### Community 20 - "18 — Mobile & PWA Strategy"
 Cohesion: 0.06
@@ -533,52 +527,52 @@ Cohesion: 0.17
 Nodes (11): description, @rovo/testing@workspace:*, vite@catalog:, workbox-precaching@catalog:, @rovo/testing, vite, workbox-precaching, name (+3 more)
 
 ### Community 25 - "deps.go"
-Cohesion: 0.14
-Nodes (18): ExecuteApprovalArgs, ExpireApprovalsArgs, IsCode(), TestDecodeJSON(), TestRequestHash(), RequestHash(), hasJSONContentType(), trimSpace() (+10 more)
+Cohesion: 0.12
+Nodes (25): ExecuteApprovalArgs, ExpireApprovalsArgs, IsCode(), TestDecodeJSON(), TestRequestHash(), RequestHash(), hasJSONContentType(), trimSpace() (+17 more)
 
-### Community 26 - "geo/module.go"
-Cohesion: 0.26
-Nodes (5): minuteOfDay(), ETAParams, FeeConfig, Slab, SpeedBand
+### Community 26 - ".Aggregate"
+Cohesion: 0.18
+Nodes (7): New(), Aggregate, Review, ReviewPage, Service, SubmitRequest, TargetType
 
 ### Community 27 - "13 — Order & Delivery State Machines"
 Cohesion: 0.06
 Nodes (32): 0. Decision summary, 10. Open items, 11. Challenges / deviations recorded, 13 — Order & Delivery State Machines, 1.1 Order transition table, 1.2 Admin "on behalf" commands, 1. Order state machine, 2.1 Delivery transition table (+24 more)
 
 ### Community 28 - "i18n/src/index.ts"
-Cohesion: 0.11
-Nodes (26): Catalog, lazyCatalogBackend, loadCatalog(), loaders, Language, LANGUAGE_STORAGE_KEY, Namespace, NAMESPACES (+18 more)
+Cohesion: 0.10
+Nodes (27): Catalog, lazyCatalogBackend, loadCatalog(), loaders, Language, LANGUAGE_STORAGE_KEY, Namespace, NAMESPACES (+19 more)
 
-### Community 29 - "Notification"
-Cohesion: 0.36
-Nodes (4): Channel, InboxPage, Notification, Service
+### Community 29 - "rider"
+Cohesion: 0.14
+Nodes (13): ADR-009: Frontend: Vite React SPA/PWA (not Next.js), Appendix: challenges to the baseline (summary for the Lead Architect), 10. Internationalisation (`packages/i18n`), 6. Auth handling (web), 3.1 Hostnames and edge routing (R14, R27), 3.2 DNS & TLS, 3.3 SSE through the edge (R10), 3. Production topology (+5 more)
 
 ### Community 30 - "07 — Admin Console Workflow"
-Cohesion: 0.06
-Nodes (31): 07 — Admin Console Workflow, 10. Coupons (A-50, A-51), 11.1 Lifecycle, 11.2 Priority and SLAs (defaults, configurable), 11.3 Ticket workspace (A-71), 11. Disputes and tickets (A-70, A-71), 12.1 Weekly payout run, 12. Commissions and settlements (A-80 … A-83) (+23 more)
+Cohesion: 0.08
+Nodes (23): 07 — Admin Console Workflow, 10. Coupons (A-50, A-51), 11.1 Lifecycle, 11.2 Priority and SLAs (defaults, configurable), 11.3 Ticket workspace (A-71), 11. Disputes and tickets (A-70, A-71), 12.1 Weekly payout run, 12. Commissions and settlements (A-80 … A-83) (+15 more)
 
 ### Community 31 - "05 — Restaurant Partner Workflow"
-Cohesion: 0.06
-Nodes (30): 05 — Restaurant Partner Workflow, 10. Screen inventory (`restaurant` app), 11. Requirements for Backend / Frontend and challenges to the baseline, 1.1 Indicative Telugu labels (key actions) `[ASSUMPTION — native-speaker review required]`, 1. Design constraints specific to restaurants, 2. Roles and permissions (restaurant side), 3.1 Flow overview, 3.2 Lead form (P-01, public, no account needed) (+22 more)
+Cohesion: 0.08
+Nodes (23): 05 — Restaurant Partner Workflow, 10. Screen inventory (`restaurant` app), 11. Requirements for Backend / Frontend and challenges to the baseline, 1.1 Indicative Telugu labels (key actions) `[ASSUMPTION — native-speaker review required]`, 1. Design constraints specific to restaurants, 2. Roles and permissions (restaurant side), 4.1 Start of day — "Start taking orders" (P-20), 4.2 Outlet status: Open / Busy (paused) / Closed (P-21) (+15 more)
 
 ### Community 32 - "context.Context"
-Cohesion: 0.21
-Nodes (7): i18n(), ID(), localityIDs(), nullIfEmpty(), nullIfZero(), TestIDIsStable(), runner
+Cohesion: 0.11
+Nodes (21): TOTPEnrolment, NewTOTPSecret(), i18n(), ID(), localityIDs(), nullIfEmpty(), nullIfZero(), TestIDIsStable() (+13 more)
 
 ### Community 33 - "ui/package.json"
 Cohesion: 0.20
 Nodes (9): @radix-ui/react-select, @radix-ui/react-select@catalog:, description, exports, name, private, sideEffects, type (+1 more)
 
 ### Community 34 - "Bus"
-Cohesion: 0.07
+Cohesion: 0.08
 Nodes (12): Store, New(), ref(), Store, Start(), PresignedPut, PutRequest, Bus (+4 more)
 
 ### Community 35 - "22 — Deployment Architecture"
-Cohesion: 0.08
-Nodes (28): 10. Local development (Docker Compose), 11. Dev / demo environment (local only, R24), 12. Infrastructure as Code layout (OpenTofu; Terraform-compatible), 13. Resource allocation summary, 14. Scaling path, 15. Cost (single source: `25` §15, R46), 16. Security baseline checklist (deployment-level; threat model in `19`), 1. Environments (+20 more)
+Cohesion: 0.09
+Nodes (24): 10. Local development (Docker Compose), 11. Dev / demo environment (local only, R24), 12. Infrastructure as Code layout (OpenTofu; Terraform-compatible), 13. Resource allocation summary, 14. Scaling path, 15. Cost (single source: `25` §15, R46), 16. Security baseline checklist (deployment-level; threat model in `19`), 1. Environments (+16 more)
 
 ### Community 36 - "09 — Architecture Decision Records"
-Cohesion: 0.07
-Nodes (28): 09 — Architecture Decision Records, ADR-001: Modular monolith instead of microservices, ADR-002: Go for the backend; HTTP routing with net/http ServeMux, ADR-003: REST/JSON with OpenAPI spec-first and generated code, ADR-004: No gRPC in V1, ADR-006: Asynchronous processing with River as the transactional outbox, ADR-007: Redis at launch? **No.** Managed Redis later, by configuration, ADR-008: Real-time via Server-Sent Events (+20 more)
+Cohesion: 0.08
+Nodes (26): 09 — Architecture Decision Records, ADR-001: Modular monolith instead of microservices, ADR-002: Go for the backend; HTTP routing with net/http ServeMux, ADR-003: REST/JSON with OpenAPI spec-first and generated code, ADR-004: No gRPC in V1, ADR-006: Asynchronous processing with River as the transactional outbox, ADR-007: Redis at launch? **No.** Managed Redis later, by configuration, ADR-008: Real-time via Server-Sent Events (+18 more)
 
 ### Community 37 - "2. Backlog by epic"
 Cohesion: 0.07
@@ -592,33 +586,33 @@ Nodes (9): @rovo/auth@workspace:*, @tanstack/react-router@catalog:, description,
 Cohesion: 0.13
 Nodes (15): dependencies, lucide-react@catalog:, @rovo/api-client@workspace:*, @rovo/auth@workspace:*, @rovo/i18n@workspace:*, @rovo/ui@workspace:*, @rovo/utils@workspace:*, @tanstack/react-query@catalog: (+7 more)
 
-### Community 40 - "time.Time"
+### Community 40 - "context.Context"
 Cohesion: 0.06
-Nodes (30): Cookies, TestCookies(), maxAge(), sameSite(), TestPreviousISOWeek(), AccountingDate(), PreviousISOWeek(), StartOfDay() (+22 more)
+Nodes (26): cuisineIDs(), goLiveGaps(), missingKYC(), throttleWait(), cooldownFor(), breakerModeValue(), loadGrants(), Unprocessable() (+18 more)
 
-### Community 41 - "net/http.Request"
+### Community 41 - "Service"
 Cohesion: 0.06
-Nodes (30): fieldErr(), restaurantID(), Locale(), PointFromQuery(), deref(), requestHost(), BadRequest(), Validation() (+22 more)
+Nodes (32): adminID(), adminOnly(), noteOf(), writeAdmin(), restaurantID(), ifMatch(), partnerOnly(), pathID() (+24 more)
 
-### Community 42 - "Audience"
-Cohesion: 0.08
-Nodes (22): otpSender, Audience, Issuer, Role, TokenInput, cityScopesFor(), claimsFor(), devicePlatform() (+14 more)
+### Community 42 - "Principal"
+Cohesion: 0.07
+Nodes (20): Issuer, Principal, checkNote(), checkReason(), nilIfBlank(), nilIfEmpty(), reviewer(), jsonRaw() (+12 more)
 
 ### Community 43 - "Client"
-Cohesion: 0.30
+Cohesion: 0.21
 Nodes (3): Client, InsertOpts, InsertParam
 
-### Community 44 - "Run"
-Cohesion: 0.14
-Nodes (13): Argon2Params, FieldKeyring, PasswordHasher, TestFieldCrypto(), TestPasswordHash(), NewFieldKeyring(), NewPasswordHasher(), parsePHC() (+5 more)
+### Community 44 - "PasswordHasher"
+Cohesion: 0.52
+Nodes (3): Argon2Params, PasswordHasher, parsePHC()
 
 ### Community 45 - "New"
-Cohesion: 0.08
-Nodes (25): adminHost(), runAdmin(), sendSetupEmail(), main(), runMigrate(), runSeed(), TestAllModulesWire(), testConfig() (+17 more)
+Cohesion: 0.06
+Nodes (45): FieldKeyring, adminHost(), runAdmin(), sendSetupEmail(), main(), runMigrate(), runSeed(), runServers() (+37 more)
 
 ### Community 46 - "obs.go"
-Cohesion: 0.14
-Nodes (3): SetupTracing(), ctxKey, Tracing
+Cohesion: 0.09
+Nodes (10): Options, nextBreakerMode(), newOTPMetrics(), register(), TestNextBreakerMode(), TestOTPMetricsShareARegistry(), SetupTracing(), WithRequestID() (+2 more)
 
 ### Community 47 - "24 — Observability Strategy"
 Cohesion: 0.07
@@ -629,8 +623,8 @@ Cohesion: 0.09
 Nodes (22): 1. Planning assumptions (state them, then challenge them at M0 exit), 28 — Milestones & Dependencies (Phase 2), 2. Milestones and exit criteria, 3.1 Summary, 3.2 Gantt (indicative), 3.3 Team-size variants, 3. Calendar and capacity, 4.1 The path (+14 more)
 
 ### Community 49 - "31 — Review Report (Red Team)"
-Cohesion: 0.11
-Nodes (17): 0. Executive summary: top 10 issues, 11. V1 scope creep and essential gaps, 12. Disagreements requiring Lead decision, 14. Cross-doc inconsistency register, 15. Sources spot-checked (accessed 2026-10-04), 1. Architecture choices (over- or under-engineered?), 2.1 Per-order unit economics (Reviewer model, `[ASSUMPTION]` inputs), 2.2 Findings (+9 more)
+Cohesion: 0.09
+Nodes (22): 0. Executive summary: top 10 issues, 10. Vendor lock-in and the portability ADR, 11. V1 scope creep and essential gaps, 12. Disagreements requiring Lead decision, 13.1 Scope cut list (defer to V1.1+ unless noted), 13.2 Missing items (add), 13.3 Cross-document consistency findings, 13. Scope cut list and missing items (+14 more)
 
 ### Community 50 - "gen-brand-assets.py"
 Cohesion: 0.17
@@ -645,7 +639,7 @@ Cohesion: 0.05
 Nodes (38): compilerOptions, allowImportingTsExtensions, esModuleInterop, exactOptionalPropertyTypes, forceConsistentCasingInFileNames, isolatedModules, lib, module (+30 more)
 
 ### Community 53 - "29 — Production Readiness Checklist (Go-Live)"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (21): 0. How to use, 10. Resilience tests, 11. Mobile / PWA device matrix, 12. Accessibility & i18n, 13. Support processes, 14. Rollback plan, 15. Go/No-Go decision procedure, 16.1 Launch day (public launch, target Monday 2027-11-08) (+13 more)
 
 ### Community 54 - "devDependencies"
@@ -657,11 +651,11 @@ Cohesion: 0.10
 Nodes (20): 02 — V1 Scope, 1.1 Capability map (P0 = launch blocker), 1.2 P1 items committed to V1 (built before launch), 1.3 Golden-flow coverage check, 1. In scope for V1, 2.1 Mandatory deferrals (baseline §1), 2.2 Additional scope-creep decisions, 2.3 Accepted scope cuts from the review (31 §13.1, baseline §9) — all deferred to V1.1+ (+12 more)
 
 ### Community 56 - "15 — Notification Architecture"
-Cohesion: 0.08
+Cohesion: 0.07
 Nodes (26): 0. Summary, 10. Provider abstraction (Go sketch), 11. Delivery receipts and observability, 12. Failure modes, 13. Open questions, 15 — Notification Architecture, 1. Channels, 2.1 Customer (+18 more)
 
 ### Community 57 - "21 — CI/CD Strategy"
-Cohesion: 0.07
+Cohesion: 0.08
 Nodes (26): 10. Release process, 11. Dependency updates, 12. Branch protection (repository rulesets), 13. CI time budget, 1. Principles, 21 — CI/CD Strategy, 2. Workflow map, 3.1 Go backend (`backend/**`, `openapi/**`) (+18 more)
 
 ### Community 58 - "23 — Backup & Disaster Recovery"
@@ -673,12 +667,12 @@ Cohesion: 0.10
 Nodes (20): 30 — Risks, Assumptions, Decisions & Open Questions (RAID), (a) Risk register, Architecture Decision Records (doc 09), (b) Assumptions register (significant `[ASSUMPTION]`s from docs 01–26), (c) Decisions log, (d) Unresolved decisions / open questions (deduplicated), (e) Remaining cross-document conflicts (for reconciliation by doc owners), Financial (+12 more)
 
 ### Community 60 - "client.ts"
-Cohesion: 0.09
-Nodes (22): absolute(), acceptLanguage(), API_BASE_URL, ApiClientOptions, createApiClient(), headers(), FetchResultLike, idempotencyHeaders() (+14 more)
+Cohesion: 0.06
+Nodes (30): absolute(), acceptLanguage(), API_BASE_URL, ApiClientOptions, headers(), FetchResultLike, idempotencyHeaders(), RovoClient (+22 more)
 
 ### Community 61 - "apptest.go"
-Cohesion: 0.17
-Nodes (5): Claims, principalKey, Scopes, TOTPEnrolment, NewTOTPSecret()
+Cohesion: 0.16
+Nodes (8): Claims, principalKey, Scopes, newRecoveryCode(), normaliseRecoveryCode(), TestRecoveryCodes(), hasTelugu(), TestDatasetShape()
 
 ### Community 62 - "compute/main.tf"
 Cohesion: 0.07
@@ -696,17 +690,17 @@ Nodes (17): devDependencies, @rovo/config@workspace:*, @testing-library/user-eve
 Cohesion: 0.12
 Nodes (17): devDependencies, @rovo/config@workspace:*, @testing-library/user-event@catalog:, @types/react-dom@catalog:, typescript@catalog:, @typescript/native@catalog:, workbox-core@catalog:, workbox-expiration@catalog: (+9 more)
 
-### Community 66 - "admin/src/app.test.tsx"
-Cohesion: 0.14
-Nodes (26): renderAt(), server, renderAt(), server, createAppRouter(), renderAt(), server, createAppRouter() (+18 more)
+### Community 66 - "react.tsx"
+Cohesion: 0.05
+Nodes (73): renderAt(), server, createAdminRouter(), renderAt(), server, createAppRouter(), renderAt(), server (+65 more)
 
 ### Community 67 - "newIssuer"
-Cohesion: 0.21
-Nodes (12): Keyset, newIssuer(), TestJWTRejectsForgeries(), TestJWTRoundTrip(), TestKeyRotationVerifiesPrevious(), NewIssuer(), KID(), NewKeyset() (+4 more)
+Cohesion: 0.23
+Nodes (11): Keyset, newIssuer(), TestJWTRejectsForgeries(), TestJWTRoundTrip(), TestKeyRotationVerifiesPrevious(), NewIssuer(), KID(), NewKeyset() (+3 more)
 
-### Community 68 - "app.go"
-Cohesion: 0.08
-Nodes (5): newRecoveryCode(), normaliseRecoveryCode(), TestRecoveryCodes(), nextBreakerMode(), TestNextBreakerMode()
+### Community 68 - ".SetSession"
+Cohesion: 0.35
+Nodes (4): Cookies, TestCookies(), maxAge(), sameSite()
 
 ### Community 69 - "utils/package.json"
 Cohesion: 0.12
@@ -717,24 +711,24 @@ Cohesion: 0.22
 Nodes (9): minio, condition, depends_on, entrypoint, image, networks, restart, volumes (+1 more)
 
 ### Community 71 - "module.compute"
-Cohesion: 0.08
-Nodes (50): Terraform module: deploy/terraform/envs/prod, local.app_environment, local.app_hosts, local.name_prefix, local.tags, module.compute, module.database, module.edge (+42 more)
+Cohesion: 0.06
+Nodes (65): Terraform module: deploy/terraform/envs/prod, local.app_environment, local.app_hosts, local.name_prefix, local.tags, module.compute, module.database, module.edge (+57 more)
 
 ### Community 72 - "11. Business rules (BR-*)"
 Cohesion: 0.12
 Nodes (17): 11.10 BR-COUP — Coupons and stacking, 11.11 BR-CONT — Contact & privacy rules (V1 without masked calling), 11.12 BR-OTP — Delivery OTP, 11.13 BR-RES — Restaurant operating rules, 11.14 BR-PAYOUT — Payout cycles, 11.15 BR-MENU — Menu & dietary rules, 11.15a BR-COST — Running cost as a business line item, 11.1 BR-FEE — Customer-facing fees and pricing (+9 more)
 
 ### Community 73 - "auth/src/index.ts"
-Cohesion: 0.06
-Nodes (44): Loading(), LoginRedirect(), Protected(), RequireScreenRole(), ConsoleFrame(), ICONS, isActive(), NAV (+36 more)
+Cohesion: 0.11
+Nodes (35): Loading(), LoginRedirect(), Protected(), RequireScreenRole(), LoginScreen(), AdminScreenSkeleton(), layoutRoute, loginRoute (+27 more)
 
 ### Community 74 - "03 — User Personas"
 Cohesion: 0.12
 Nodes (15): 03 — User Personas, Anti-personas (we do not design V1 for), Cross-persona summary, Device & connectivity matrix (feeds doc 18 device lab and doc 20 test matrix), P1 — Sravani, the budget-conscious student, P2 — Ravi & Lakshmi, the working family ordering dinner, P3 — Narasimha Reddy, elderly, Telugu-first, less tech-savvy, P4 — Venkatesh, small family restaurant owner, shared phone (+7 more)
 
 ### Community 75 - "3.2 Module catalogue"
-Cohesion: 0.12
-Nodes (16): 3.2 Module catalogue, admin & audit, catalog (restaurants, menus), dispatch (delivery), geo (cities, zones, localities, serviceability), identity (auth), ledger & settlement, notifications (+8 more)
+Cohesion: 0.11
+Nodes (19): 3.1 Module map and dependency direction, 3.2 Module catalogue, 3.3 Event catalogue conventions, 3. Components: the Go modular monolith (C4 level 3), admin & audit, catalog (restaurants, menus), dispatch (delivery), geo (cities, zones, localities, serviceability) (+11 more)
 
 ### Community 76 - "lib.sh"
 Cohesion: 0.19
@@ -757,12 +751,12 @@ Cohesion: 0.10
 Nodes (26): eslint-plugin-jsx-a11y, eslint-plugin-react-refresh, @fontsource/noto-sans-telugu, tailwindcss, @tailwindcss/vite, @vitejs/plugin-react, workbox-build, dependencies (+18 more)
 
 ### Community 81 - "check-i18n.mjs"
-Cohesion: 0.10
-Nodes (14): html, bin, out, pkg, placeholder, real, checkCatalogs(), flatten() (+6 more)
+Cohesion: 0.13
+Nodes (9): html, bin, out, pkg, placeholder, real, BUDGETS, rows (+1 more)
 
 ### Community 82 - "Publisher"
-Cohesion: 0.13
-Nodes (14): NewPublisher(), NewRegistry(), ADR-P2-002: pgx with hand-written parameterised SQL instead of sqlc, Consequences, Context, Decision, Revisit when, Actor (+6 more)
+Cohesion: 0.24
+Nodes (7): NewPublisher(), NewRegistry(), Notifier, Publisher, Registry, Subscriber, Enqueuer
 
 ### Community 83 - "8. Privacy and regulatory (DPDP, IT Act, CERT-In, RBI/PCI, Aadhaar) — `[LEGAL]` throughout"
 Cohesion: 0.14
@@ -773,12 +767,12 @@ Cohesion: 0.14
 Nodes (14): 9.10 Privacy and compliance, 9.11 Incident readiness, 9.12 Cloud platform (added for 00 §4a), 9.13 Added in v1.1, 9.1 Authentication (OTP and admin), 9.2 Sessions, tokens, CSRF, CORS, SSE, 9.3 Authorisation, 9.4 Web and content security (+6 more)
 
 ### Community 85 - "Service"
-Cohesion: 0.05
-Nodes (40): Outcome, Principal, invalidCredentials(), normaliseEmail(), rolesOf(), throttleWait(), BootstrapAdmin(), cooldownFor() (+32 more)
+Cohesion: 0.03
+Nodes (72): Error, FieldError, Audience, Role, TokenInput, invalidCredentials(), lockedFor(), mfaInvalid() (+64 more)
 
 ### Community 86 - "shell/src/index.ts"
-Cohesion: 0.06
-Nodes (31): App(), router, App(), router, App(), router, App(), router (+23 more)
+Cohesion: 0.10
+Nodes (27): LoginScreen(), LoginScreen(), LoginScreen(), CaptchaChallenge, AdminLoginScreen(), submitTotp(), verifyTotp(), AdminLoginScreenProps (+19 more)
 
 ### Community 87 - "eslint.js"
 Cohesion: 0.20
@@ -809,20 +803,20 @@ Cohesion: 0.25
 Nodes (4): defineRovoApp(), RovoAppName, RovoAppOptions, RovoPwaOptions
 
 ### Community 94 - "Deps"
-Cohesion: 0.06
-Nodes (39): App, Deps, Module, Register, RegisterJobs, New(), registerPlatformJobs(), New() (+31 more)
+Cohesion: 0.03
+Nodes (58): service, App, Deps, Module, Register, RegisterJobs, registerPlatformJobs(), New() (+50 more)
 
 ### Community 95 - "module.compute"
-Cohesion: 0.08
-Nodes (53): Terraform module: deploy/terraform/envs/staging, local.app_environment, local.app_hosts, local.name_prefix, local.tags, module.compute, module.database, module.edge (+45 more)
+Cohesion: 0.07
+Nodes (60): Terraform module: deploy/terraform/envs/staging, local.app_environment, local.app_hosts, local.name_prefix, local.tags, module.compute, module.database, module.edge (+52 more)
 
 ### Community 96 - "00 — Planning Baseline (Lead Architect Brief)"
-Cohesion: 0.10
-Nodes (20): 00 — Planning Baseline (Lead Architect Brief), 1. Product framing, 2. Canonical vocabulary (use these exact names), 3. Cross-cutting conventions, 4. Provisional architecture decisions (agents may challenge), 4a. Environment & hosting strategy (USER DIRECTIVE, 2026-10-04 — overrides P17), 5. Indicative commercial defaults (all configurable per city/zone/restaurant; validate with local market), 6. Deliverable map and owners (+12 more)
+Cohesion: 0.13
+Nodes (15): 00 — Planning Baseline (Lead Architect Brief), 1. Product framing, 2. Canonical vocabulary (use these exact names), 3. Cross-cutting conventions, 4. Provisional architecture decisions (agents may challenge), 4a. Environment & hosting strategy (USER DIRECTIVE, 2026-10-04 — overrides P17), 5. Indicative commercial defaults (all configurable per city/zone/restaurant; validate with local market), 6. Deliverable map and owners (+7 more)
 
 ### Community 97 - "04 — Customer Journey (End-to-End UX)"
-Cohesion: 0.17
-Nodes (11): 04 — Customer Journey (End-to-End UX), 10. Cancellation rules (UX), 11. Delivered → rating (C-17), 12. Order history and reorder (C-18, C-19), 14. Notification touchpoints, 15. Edge cases and resilience, 16. Screen inventory (customer app), 17. Requirements for Backend / Frontend / other docs (+3 more)
+Cohesion: 0.13
+Nodes (14): 04 — Customer Journey (End-to-End UX), 10. Cancellation rules (UX), 11. Delivered → rating (C-17), 12. Order history and reorder (C-18, C-19), 14. Notification touchpoints, 15. Edge cases and resilience, 16. Screen inventory (customer app), 17. Requirements for Backend / Frontend / other docs (+6 more)
 
 ### Community 98 - "tokens.ts"
 Cohesion: 0.31
@@ -860,17 +854,17 @@ Nodes (21): dependencies, lucide-react@catalog:, react@catalog:, react-dom@catal
 Cohesion: 0.16
 Nodes (35): environment, OTEL_EXPORTER_OTLP_ENDPOINT, ROVO_ADMIN_BOOTSTRAP_PASSWORD, ROVO_APP_HOSTS, ROVO_BOTCHALLENGE, ROVO_COOKIE_SECURE, ROVO_CUSTOMER_BASE_URL, ROVO_DATABASE_URL (+27 more)
 
-### Community 107 - "rovo — Session Handoff"
-Cohesion: 0.14
-Nodes (12): Foundation — done & verified (2026-11-16), Known small items (not blocking; fold into feature phase), M1 — started (2026-11-16, branch `feat/m1-identity-geo-catalog`), Next: feature phase (see `docs/planning/28` milestones, `27` backlog), Phase 2 — Implementation Progress, Environment setup for a new session (the container is ephemeral), Guardrails (do not relearn the hard way), Honest state as of this handoff (+4 more)
+### Community 107 - "Phase 2 — Implementation Progress"
+Cohesion: 0.29
+Nodes (5): Foundation — done & verified (2026-11-16), Known small items (not blocking; fold into feature phase), M1 — started (2026-11-16, branch `feat/m1-identity-geo-catalog`), Next: feature phase (see `docs/planning/28` milestones, `27` backlog), Phase 2 — Implementation Progress
 
 ### Community 108 - "1. Conventions"
 Cohesion: 0.05
-Nodes (37): 0. Decision summary, 11 — API Specification (REST, OpenAPI 3.1), 1.10 Rate limiting, 1.11 Localization, 1.12 Auth (detail in 12), 1.13 Versioning and deprecation, 1.14 Caching, 1.1 Hosts, audiences, prefixes (+29 more)
+Nodes (36): 11 — API Specification (REST, OpenAPI 3.1), 1.10 Rate limiting, 1.11 Localization, 1.12 Auth (detail in 12), 1.13 Versioning and deprecation, 1.14 Caching, 1.1 Hosts, audiences, prefixes, 1.2 Resource naming (+28 more)
 
-### Community 109 - "Error"
-Cohesion: 0.07
-Nodes (30): Error, FieldError, adminHostOnly(), lockedFor(), mfaInvalid(), setupLinkInvalid(), lockedError(), sessionEnded() (+22 more)
+### Community 109 - ".UpdateMe"
+Cohesion: 0.17
+Nodes (9): deref(), MaskPhone(), New(), adminMFAResponse, Address, Me, MePatch, RoleGrant (+1 more)
 
 ### Community 110 - "20 — Testing Strategy"
 Cohesion: 0.14
@@ -881,20 +875,20 @@ Cohesion: 0.18
 Nodes (11): 11. Sources (all accessed 2026-10-04), 12. Why free tiers are not acceptable for production (risk summary), 1. Requirements recap (from baseline), 2.1 Comparison table, 2.2 Low-cost paid VM reference (preview fallback only), 2. Backend compute, 4. Redis / cache (P6 check), 5. Object storage (+3 more)
 
 ### Community 112 - "32 — Final Plan Summary (Phase 1 close-out)"
-Cohesion: 0.17
-Nodes (12): 32 — Final Plan Summary (Phase 1 close-out), A. Recommended Architecture, B. Recommended Hosting Stack, C. V1 Feature List, D. Database Design Summary, E. API Summary, F. Security Model, G. Testing Strategy (+4 more)
+Cohesion: 0.18
+Nodes (11): 32 — Final Plan Summary (Phase 1 close-out), A. Recommended Architecture, B. Recommended Hosting Stack, C. V1 Feature List, D. Database Design Summary, E. API Summary, G. Testing Strategy, H. Deployment Strategy (+3 more)
 
 ### Community 113 - "devDependencies"
 Cohesion: 0.13
 Nodes (15): devDependencies, @rovo/config@workspace:*, @rovo/testing@workspace:*, @testing-library/jest-dom@catalog:, @testing-library/react@catalog:, typescript@catalog:, @typescript/native@catalog:, vitest@catalog: (+7 more)
 
 ### Community 114 - "00003_catalog.sql"
-Cohesion: 0.11
-Nodes (37): addon_groups, addons, cuisines, item_variants, ix_addons__group, ix_item_variants__item, ix_leads__queue, ix_menu_item_addon_groups__group (+29 more)
+Cohesion: 0.10
+Nodes (38): addon_groups, addons, cuisines, item_variants, ix_addons__group, ix_item_variants__item, ix_leads__queue, ix_menu_item_addon_groups__group (+30 more)
 
-### Community 115 - "turnstile.go"
-Cohesion: 0.13
-Nodes (10): New(), TestVerify(), WithEndpoint(), WithHTTPClient(), newBotChallenge(), Verifier, Verifier, Option (+2 more)
+### Community 115 - "db/db.go"
+Cohesion: 0.25
+Nodes (6): Connect(), IsCheckViolation(), isCode(), IsExclusionViolation(), IsUniqueViolation(), PgError()
 
 ### Community 116 - "aws_cloudfront_distribution.this"
 Cohesion: 0.12
@@ -905,8 +899,8 @@ Cohesion: 0.22
 Nodes (8): description, exports, ./runtime-config, name, private, sideEffects, type, version
 
 ### Community 118 - "08 — System Architecture"
-Cohesion: 0.20
-Nodes (9): 08 — System Architecture, 0. Summary (one screen), 10. Multi-city expansion path, 11. Failure modes and graceful degradation, 12. What we are explicitly *not* doing in V1 (and why), 13. Version baseline (verified 2026-10-04), 14. Open items raised by this document, 1. System context (C4 level 1) (+1 more)
+Cohesion: 0.11
+Nodes (18): 08 — System Architecture, 0. Summary (one screen), 10. Multi-city expansion path, 11. Failure modes and graceful degradation, 12. What we are explicitly *not* doing in V1 (and why), 13. Version baseline (verified 2026-10-04), 14. Open items raised by this document, 1. System context (C4 level 1) (+10 more)
 
 ### Community 119 - "00008_ledger.sql"
 Cohesion: 0.12
@@ -925,8 +919,8 @@ Cohesion: 0.10
 Nodes (37): admin_credentials, admin_recovery_codes, customer_addresses, customer_profiles, devices, enforce_user_role_rules(), erasure_requests, ix_customer_addresses__user (+29 more)
 
 ### Community 123 - "index.tsx"
-Cohesion: 0.10
-Nodes (10): RefreshResult, EVENT_SOURCE_CLOSED, EventSourceLike, EventStream, EventStreamOptions, StreamEventLike, StreamHandler, StreamStatus (+2 more)
+Cohesion: 0.08
+Nodes (26): 5.1 Endpoint and events (aligned with R10, doc 08 §Real-time and doc 12 §4.7), 5.2 Client (`createEventStream` in `packages/api-client`), 5. Real-time integration (SSE), RefreshResult, backoffDelay(), createEventStream(), clearRetry(), connect() (+18 more)
 
 ### Community 124 - "10. Non-functional requirements (NFR-*)"
 Cohesion: 0.22
@@ -937,24 +931,24 @@ Cohesion: 0.22
 Nodes (9): 12.1 Food safety — FSSAI, 12.2 GST and income-tax, 12.3 Privacy — DPDP Act 2023 and DPDP Rules 2025, 12.4 Telecom — TRAI DLT, 12.5 Consumer protection — Consumer Protection Act 2019, E-Commerce Rules 2020, Dark Patterns Guidelines 2023, 12.6 Payments — RBI, 12.7 Gig & platform workers, 12.8 Other (+1 more)
 
 ### Community 126 - "19 — Security Threat Model (STRIDE), Security Requirements & Incident Response"
-Cohesion: 0.20
-Nodes (9): 11. Top risks after mitigation (for 30), 12. Sources (all accessed 2026-10-04), 13. Challenges to baseline, 19 — Security Threat Model (STRIDE), Security Requirements & Incident Response, 1. Scope, method and assumptions, 2. Assets and data classification, 3. Threat agents, 4.1 Trust boundaries and entry points (+1 more)
+Cohesion: 0.22
+Nodes (8): 11. Top risks after mitigation (for 30), 13. Challenges to baseline, 19 — Security Threat Model (STRIDE), Security Requirements & Incident Response, 1. Scope, method and assumptions, 2. Assets and data classification, 3. Threat agents, 4.1 Trust boundaries and entry points, 4. Data-flow diagram and trust boundaries
 
 ### Community 127 - "7. Cloud infrastructure, database, cryptography, logging and supply chain"
 Cohesion: 0.22
 Nodes (9): 7.1 Database roles and hardening (managed PostgreSQL), 7.2 Accounts, network and operator access, 7.3 Encryption and key management (KMS envelope encryption), 7.4 Backups (summary; owned by 23), 7.5 Secrets management, 7.6 Logging, audit and PII redaction, 7.7 Supply chain and CI/CD (for 21), 7.8 Open-source-specific measures (+1 more)
 
-### Community 128 - "api-client/src/index.ts"
-Cohesion: 0.07
-Nodes (27): unwrap(), ApiError, errorCode(), fallbackCode(), FieldError, isRecord(), ProblemDetails, STATUS_CODES (+19 more)
+### Community 128 - "Contributing to rovo"
+Cohesion: 0.20
+Nodes (10): Coding standards, Commits and pull requests, Contributing to rovo, Licensing & DCO, Module boundary rules (backend), Quick start, Repository layout, Security (+2 more)
 
 ### Community 129 - "14. Service-by-service comparison (India regions)"
 Cohesion: 0.22
 Nodes (9): 14.1 Region availability & DR pairing, 14.2 Managed containers (always-on worker + SSE), 14.3 Managed PostgreSQL + PostGIS, 14.4 Cache (only when P6 triggers), 14.5 Object storage, CDN, WAF, secrets, KMS, LB, NAT, 14.6 Observability (native vs Grafana Cloud), 14.7 Startup credits (all fetched 2026-10-04), 14.8 Portability / lock-in (+1 more)
 
 ### Community 130 - "planning/README.md"
-Cohesion: 0.10
-Nodes (11): 1. Read first, in this order (this is your spec), 2. Hard constraints, 33 — Phase 2 Implementation Prompt, 3. Architecture to build (summary; details in the docs), 4. Domain rules you must implement exactly, 5. How to work, 6. Definition of done for V1 development (end of M5, local), 7. Decisions that need humans (do not block on them; use the stated default) (+3 more)
+Cohesion: 0.12
+Nodes (10): 1. Read first, in this order (this is your spec), 2. Hard constraints, 33 — Phase 2 Implementation Prompt, 4. Domain rules you must implement exactly, 5. How to work, 6. Definition of done for V1 development (end of M5, local), 7. Decisions that need humans (do not block on them; use the stated default), 8. Reporting (+2 more)
 
 ### Community 131 - "exports"
 Cohesion: 0.22
@@ -980,17 +974,17 @@ Nodes (8): 1.1 Mobile-first at 360 px, 1.2 Low bandwidth and low-end devices, 1.
 Cohesion: 0.25
 Nodes (8): 15.1 AWS production profiles (R32 / M17), 15.2 AWS: 10× growth (≈ 5,000–20,000 orders/day, ~1,000 riders, ~15k SSE connections), 15.3 GCP alternative (asia-south1), 15.4 Azure (Central India), for completeness, 15.5 Other cost lines: non-AWS, one-time, and cut items (RV-014), 15.6 Per-order cloud cost by phase (R45 volumes), 15.7 CDN request-volume model and request reduction (M13, R27), 15. Cost estimates (on-demand, excl. GST; ₹95/USD) — single source of cost (R46)
 
-### Community 137 - "createEventStream"
-Cohesion: 0.28
-Nodes (17): 5.1 Endpoint and events (aligned with R10, doc 08 §Real-time and doc 12 §4.7), 5.2 Client (`createEventStream` in `packages/api-client`), 5. Real-time integration (SSE), backoffDelay(), createEventStream(), clearRetry(), connect(), expire() (+9 more)
+### Community 137 - "7. Restaurants (A-20 … A-26)"
+Cohesion: 0.25
+Nodes (8): 7.1 Approval queue (A-20), 7.2 KYC review (A-21), 7.3 Restaurant detail (A-22), 7.4 Suspend / reinstate (A-24), 7.5 Commission settings with effective dates (A-25), 7.5a Counter-device provisioning (A-28, M3), 7.6 Payout destination change (A-26), 7. Restaurants (A-20 … A-26)
 
 ### Community 138 - "money.go"
-Cohesion: 0.19
-Nodes (15): Format(), groupIndian(), InclusiveTax(), INR(), MulDiv(), RoundToRupee(), Rupees(), SplitHalves() (+7 more)
+Cohesion: 0.12
+Nodes (17): minuteOfDay(), Format(), groupIndian(), InclusiveTax(), MulDiv(), RoundToRupee(), Rupees(), SplitHalves() (+9 more)
 
-### Community 139 - "Money"
-Cohesion: 0.16
-Nodes (10): scanItem(), Addon, AddonGroup, ItemVariant, MenuItem, scanner, Money, Refund (+2 more)
+### Community 139 - "github.com/google/uuid.UUID"
+Cohesion: 0.05
+Nodes (60): scanAdmin(), fieldErr(), checkVersion(), applyItem(), bumpMenu(), checkItemLinks(), checkMoney(), cleanI18n() (+52 more)
 
 ### Community 140 - "catalog"
 Cohesion: 0.04
@@ -1025,8 +1019,8 @@ Cohesion: 0.29
 Nodes (7): 10.1 Load assumptions [ASSUMPTION — superseded by doc 20 §12.1 / R45], 10.2 Compute, 10.3 Database size growth, 10.4 Object storage, 10.5 Backups, 10.6 Bandwidth, logs, metrics, traces, CI, 10. Capacity model (reference only — the load model is owned by doc 20)
 
 ### Community 148 - "Metrics"
-Cohesion: 0.15
-Nodes (8): Options, newOTPMetrics(), register(), TestOTPMetricsShareARegistry(), NewMetrics(), statusClass(), otpMetrics, Metrics
+Cohesion: 0.29
+Nodes (3): NewMetrics(), otpMetrics, Metrics
 
 ### Community 149 - "customer/tsconfig.json"
 Cohesion: 0.29
@@ -1041,8 +1035,8 @@ Cohesion: 0.29
 Nodes (6): compilerOptions, lib, types, extends, include, @rovo/config/tsconfig/react.json
 
 ### Community 152 - "testing.T"
-Cohesion: 0.13
-Nodes (35): TestVerify(), New(), exec(), TestCitiesAndLocalities(), TestServiceability(), TestThrottleWait(), otpRequest(), TestBlockedAccountCannotLogIn() (+27 more)
+Cohesion: 0.11
+Nodes (37): TestVerify(), New(), exec(), TestCitiesAndLocalities(), TestServiceability(), TestThrottleWait(), otpRequest(), TestBlockedAccountCannotLogIn() (+29 more)
 
 ### Community 153 - "PostGIS image for local dev and CI"
 Cohesion: 0.33
@@ -1148,13 +1142,13 @@ Nodes (6): ADR-P2-001: OpenAPI is the contract; no Go server code generation in 
 Cohesion: 0.40
 Nodes (5): 4.1 Layout (top → bottom at 360 px), 4.2 Sort options, 4.3 Filters, 4.4 Restaurant availability states in lists, 4. Home / discovery (C-05)
 
-### Community 179 - "index.tsx"
-Cohesion: 0.20
-Nodes (6): ApiClient, createTestProviders(), Providers(), createTestQueryClient(), DEFAULT_AXE, ProviderOptions
+### Community 179 - "5. Authorisation model"
+Cohesion: 0.25
+Nodes (8): 5.1 Principles, 5.2 Permission catalogue and role matrix, 5.3 Resource-level (ABAC) rules (L2 policy functions), 5.4 Where checks live (summary), 5.5 Maker-checker (four-eyes), 5.6 Impersonation (decision AUTH-D11), 5.7 Audit logging, 5. Authorisation model
 
 ### Community 180 - "cities"
 Cohesion: 0.17
-Nodes (25): ix_pa_settlement_lines__entity, ix_pa_settlement_lines__unmatched, ix_payment_events__payment, ix_payments__order, ix_payments__pending, ix_recon_exceptions__queue, ix_refunds__open, ix_refunds__order (+17 more)
+Nodes (26): cities, ix_pa_settlement_lines__entity, ix_pa_settlement_lines__unmatched, ix_payment_events__payment, ix_payments__order, ix_payments__pending, ix_recon_exceptions__queue, ix_refunds__open (+18 more)
 
 ### Community 181 - "21. CI gating, coverage, flaky tests, runtime budgets"
 Cohesion: 0.40
@@ -1175,6 +1169,10 @@ Nodes (37): name, permissions, runs-on, steps, strategy, concurrency, cancel-in-
 ### Community 185 - "7. CI/CD, DNS/CDN/WAF, monitoring, email"
 Cohesion: 0.40
 Nodes (5): 7.1 CI/CD and registry, 7.2 DNS / CDN / WAF / Zero-Trust (Cloudflare Free), 7.3 Observability & alerting, 7.4 Transactional email (brief, Solution Architect owns `15`), 7. CI/CD, DNS/CDN/WAF, monitoring, email
+
+### Community 186 - "ref_vitest"
+Cohesion: 0.11
+Nodes (8): BillLineLike, visibleBillLines(), E164, formatIndianMobile(), isValidIndianMobile(), maskIndianMobile(), normalizeIndianMobile(), toNationalMobile()
 
 ### Community 187 - ".prettierrc.json"
 Cohesion: 0.40
@@ -1197,16 +1195,16 @@ Cohesion: 0.29
 Nodes (7): react@catalog:, react-dom@catalog:, react, react-dom, peerDependencies, react@^19.0.0, react-dom@^19.0.0
 
 ### Community 192 - "Approval"
-Cohesion: 0.10
-Nodes (16): ActionType, ActorType, Approval, ApprovalRequest, ApprovalStatus, AuditFilter, AuditPage, ConfigScope (+8 more)
+Cohesion: 0.08
+Nodes (18): ActionType, ActorType, Approval, ApprovalRequest, ApprovalStatus, AuditFilter, AuditPage, ConfigScope (+10 more)
 
 ### Community 193 - ".golangci.yml"
 Cohesion: 0.33
 Nodes (5): linters, settings, staticcheck, checks, version
 
-### Community 194 - "storage/main.tf"
-Cohesion: 0.15
-Nodes (22): aws_s3_bucket_lifecycle_configuration.kyc, aws_s3_bucket_lifecycle_configuration.logs, aws_s3_bucket_lifecycle_configuration.media, aws_s3_bucket_lifecycle_configuration.web, aws_s3_bucket_policy.this, aws_s3_bucket_public_access_block.this, aws_s3_bucket_server_side_encryption_configuration.this, aws_s3_bucket.this (+14 more)
+### Community 194 - "check-i18n.mjs"
+Cohesion: 0.36
+Nodes (5): checkCatalogs(), flatten(), load(), root, TARGETS
 
 ### Community 195 - "22. Definition of Done, bug severity, triage SLAs, release gates"
 Cohesion: 0.50
@@ -1245,8 +1243,8 @@ Cohesion: 0.22
 Nodes (9): devDependencies, @types/node@catalog:, typescript@catalog:, @typescript/native@catalog:, vitest@catalog:, @types/node, typescript, @typescript/native (+1 more)
 
 ### Community 205 - "github.com/jackc/pgx/v5/pgxpool.Pool"
-Cohesion: 0.22
-Nodes (8): runServers(), serverRole(), NewPool(), New(), New(), Options, Checker, Config
+Cohesion: 0.12
+Nodes (8): New(), New(), NewBus(), TestBusTransactionalNotify(), Checker, Runner, Status, Config
 
 ### Community 206 - "i18n/tsconfig.json"
 Cohesion: 0.50
@@ -1256,13 +1254,13 @@ Nodes (3): extends, include, @rovo/config/tsconfig/react.json
 Cohesion: 0.18
 Nodes (6): RateLimitSweepArgs, rateLimitSweepWorker, AdminInactivityArgs, adminInactivityWorker, OTPBreakerArgs, otpBreakerWorker
 
-### Community 208 - "MAC"
-Cohesion: 0.14
-Nodes (7): adminPendingTOTPAAD(), adminTOTPAAD(), TestMAC(), EqualMAC(), MAC(), ValidateTOTP(), adminCreds
+### Community 208 - "TestRequireClientHeader"
+Cohesion: 0.33
+Nodes (5): ParseAppHosts(), TestRequireClientHeader(), TestResolveAudienceAndHelpers(), Chain(), Audiences
 
 ### Community 209 - "customer/src/router.ts"
-Cohesion: 0.04
-Nodes (72): NotFound(), createAdminRouter(), Loading(), LoginRedirect(), Protected(), LoginScreen(), NotFound(), guarded() (+64 more)
+Cohesion: 0.03
+Nodes (84): ConsoleFrame(), ICONS, isActive(), NAV, NavScreen, RootLayout(), NotFound(), Loading() (+76 more)
 
 ### Community 210 - "00009_ratings_support_notifications.sql"
 Cohesion: 0.14
@@ -1285,12 +1283,12 @@ Cohesion: 0.67
 Nodes (3): scripts, test, typecheck
 
 ### Community 217 - "Outbox"
-Cohesion: 0.23
-Nodes (6): FakePush, FakeSMS, PushPayload, PushSubscription, Message, Outbox
+Cohesion: 0.16
+Nodes (9): otpSender, FakePush, FakeSMS, PushPayload, PushSubscription, SMSSender, Controls, Message (+1 more)
 
 ### Community 218 - "Point"
-Cohesion: 0.08
-Nodes (35): hhmm(), isoWeekday(), openAt(), TestOpenAt(), containsFold(), containsSubstr(), hoursView(), sortCards() (+27 more)
+Cohesion: 0.07
+Nodes (32): hhmm(), isoWeekday(), openAt(), TestOpenAt(), containsFold(), containsSubstr(), hoursView(), sortCards() (+24 more)
 
 ### Community 219 - "jobs"
 Cohesion: 0.09
@@ -1313,8 +1311,8 @@ Cohesion: 0.67
 Nodes (3): scripts, test, typecheck
 
 ### Community 225 - "rovo"
-Cohesion: 0.06
-Nodes (31): Code of Conduct, Enforcement, Our pledge, Scope, Coding standards, Commits and pull requests, Contributing to rovo, Licensing & DCO (+23 more)
+Cohesion: 0.09
+Nodes (21): Code of Conduct, Enforcement, Our pledge, Scope, Contributing, Documentation, Highlights, License & trademark (+13 more)
 
 ### Community 228 - "updates"
 Cohesion: 0.09
@@ -1325,12 +1323,12 @@ Cohesion: 0.22
 Nodes (9): 6.1 Database provisioning and isolation, 6.2 sqlc queries and repositories, 6.3 Migrations, 6.4 PostGIS serviceability with Mahabubnagar fixtures, 6.5 River jobs and timers (fake clock), 6.6 Concurrency and race tests, 6.7 Per-subscriber jobs (River as outbox, R22/R42) and invariants, 6.8 SSE (+1 more)
 
 ### Community 232 - "00004_pricing_promotions.sql"
-Cohesion: 0.23
-Nodes (15): cities, coupon_redemptions, coupon_targets, coupons, fee_configs, ix_coupon_redemptions__user, ix_coupon_targets__target, ix_coupons__live (+7 more)
+Cohesion: 0.24
+Nodes (14): coupon_redemptions, coupon_targets, coupons, fee_configs, ix_coupon_redemptions__user, ix_coupon_targets__target, ix_coupons__live, ix_coupons__owner (+6 more)
 
 ### Community 233 - "Sequence"
-Cohesion: 0.20
-Nodes (5): RandomCrockford(), TestDefault(), Default, Generator, Sequence
+Cohesion: 0.17
+Nodes (7): NewSequence(), RandomCrockford(), TestDefault(), TestSequenceDeterministic(), Default, Generator, Sequence
 
 ### Community 234 - "name"
 Cohesion: 0.31
@@ -1348,13 +1346,13 @@ Nodes (16): assert_order_bill_balanced(), ix_order_charges__order, ix_order_stat
 Cohesion: 0.20
 Nodes (10): 6.1 RES-ONB — Onboarding and approval, 6.2 RES-PROF — Profile, 6.3 RES-HOUR — Operating hours, holidays, temporary pause, 6.4 RES-MENU — Menu management, 6.5 RES-AVAIL — Item availability, 6.6 RES-ORD — Order management, 6.7 RES-PREP — Preparation status and prep time, 6.8 RES-ANLY — Basic analytics (+2 more)
 
-### Community 238 - "phone.ts"
-Cohesion: 0.57
-Nodes (6): E164, formatIndianMobile(), isValidIndianMobile(), maskIndianMobile(), normalizeIndianMobile(), toNationalMobile()
+### Community 238 - "AccessLog"
+Cohesion: 0.33
+Nodes (5): AccessLog(), routePattern(), L(), statusClass(), RequestObserver
 
 ### Community 239 - "Provider"
-Cohesion: 0.17
-Nodes (9): NewFakePA(), ADR-012: Payment aggregator choice and abstraction, 0. Summary, 2. Naming conventions, 10. Vendor lock-in and the portability ADR, CheckoutRequest, CheckoutResponse, FakePA (+1 more)
+Cohesion: 0.18
+Nodes (7): NewFakePA(), ADR-012: Payment aggregator choice and abstraction, 0. Summary, 2. Naming conventions, FakePA, Provider, ProviderEvent
 
 ### Community 240 - "docker"
 Cohesion: 0.33
@@ -1376,9 +1374,9 @@ Nodes (15): description, label, options, placeholder, render, value, body, attri
 Cohesion: 0.12
 Nodes (16): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, ROVO_TEST_DATABASE_URL, env, if, needs, permissions (+8 more)
 
-### Community 246 - "github.com/google/uuid.UUID"
-Cohesion: 0.04
-Nodes (48): nullUUID(), NotImplemented(), Delivery, Service, Locality, otpVerifyBody, AccountCode, AccountRef (+40 more)
+### Community 246 - "time.Time"
+Cohesion: 0.06
+Nodes (28): adminPendingTOTPAAD(), adminTOTPAAD(), New(), ValidateTOTP(), TestPreviousISOWeek(), AccountingDate(), PreviousISOWeek(), StartOfDay() (+20 more)
 
 ### Community 247 - "worker"
 Cohesion: 0.13
@@ -1388,17 +1386,13 @@ Nodes (15): migrate, condition, worker, cap_drop, command, depends_on, expose, i
 Cohesion: 0.13
 Nodes (15): postgis, disable, cap_drop, command, depends_on, healthcheck, image, networks (+7 more)
 
-### Community 257 - "Dialog.tsx"
-Cohesion: 0.39
-Nodes (8): BaseDialogProps, BottomSheet(), CloseButton(), Description(), Dialog(), DialogClose, Sheet(), SheetProps
+### Community 257 - "rovo — Session Handoff"
+Cohesion: 0.29
+Nodes (7): Environment setup for a new session (the container is ephemeral), Guardrails (do not relearn the hard way), Honest state as of this handoff, Open decisions for the product owner (log in `docs/planning/30-...md`), Read first (authoritative, in order), rovo — Session Handoff, The remaining path (milestone order, from doc 28)
 
-### Community 258 - ".Validate"
-Cohesion: 0.60
-Nodes (3): CouponContext, CouponResult, Service
-
-### Community 259 - "3. Routing maps"
-Cohesion: 0.40
-Nodes (5): 3.1 Customer (`apps/customer`, origin `app.<domain>`; apex redirects here [OPEN]), 3.2 Restaurant (`apps/restaurant`, origin `restaurant.<domain>`, UI name "rovo Partner"), 3.3 Rider (`apps/rider`, origin `rider.<domain>`, UI name "rovo Delivery Partner"), 3.4 Admin (`apps/admin`, origin `admin.<domain>`), 3. Routing maps
+### Community 258 - "3. Signup → onboarding → approval → go-live"
+Cohesion: 0.29
+Nodes (7): 3.1 Flow overview, 3.2 Lead form (P-01, public, no account needed), 3.3 Onboarding wizard (P-02 … P-09), 3.4 Application status (P-10), 3.5 Go-live checklist (P-11), 3.6 Login and sessions, 3. Signup → onboarding → approval → go-live
 
 ### Community 260 - "grafana"
 Cohesion: 0.14
@@ -1448,10 +1442,6 @@ Nodes (24): concurrency, cancel-in-progress, group, env, GO_VERSION_FILE, POSTGI
 Cohesion: 0.40
 Nodes (5): 10.1 Stack and conventions, 10.2 Time control in E2E, 10.3 Golden flow (multi-actor, 4 browser contexts), 10.4 Failure scenarios, 10. End-to-end tests
 
-### Community 272 - "password_policy.go"
-Cohesion: 0.32
-Nodes (4): TestCheckAdminPassword(), checkAdminPassword(), normalisePassword(), repetitive()
-
 ### Community 273 - "postgis"
 Cohesion: 0.17
 Nodes (12): POSTGRES_DB, POSTGRES_INITDB_ARGS, POSTGRES_PASSWORD, POSTGRES_USER, TZ, command, environment, image (+4 more)
@@ -1480,9 +1470,9 @@ Nodes (9): apiVersion, path, providers, allowUiUpdates, disableDeletion, folder,
 Cohesion: 0.20
 Nodes (9): apiVersion, datasources, access, editable, isDefault, name, type, uid (+1 more)
 
-### Community 280 - "Backend guide"
-Cohesion: 0.29
-Nodes (6): 1. Run it, 5. Adding a job, 6. Seed data, 7. Checks, 8. Not built yet, Backend guide
+### Community 280 - "CrossOriginProtection"
+Cohesion: 0.40
+Nodes (5): CrossOriginProtection(), isSafe(), 12. Sources (all accessed 2026-10-04), F. Security Model, 3. Architecture to build (summary; details in the docs)
 
 ### Community 281 - "outputs"
 Cohesion: 0.20
@@ -1524,9 +1514,9 @@ Nodes (3): admin_login_throttle, admin_mfa_challenges, ix_admin_mfa_challenges__
 Cohesion: 0.29
 Nodes (6): Competitor "paved path" review — Zomato, Swiggy, Toing, Confirmed: our dispatch timing matches Swiggy's published model, Findings to act on, Sources (accessed 2026-11-12), Unverified / limits, Verdict
 
-### Community 291 - "1. Conventions"
-Cohesion: 0.29
-Nodes (7): 1.1 Naming, 1.2 Standard columns and triggers, 1.3 Database roles (managed-service friendly: no superuser required), 1.4 Soft delete vs. status policy, 1.5 Module ownership (08 §3), 1.6 Name reconciliation with sibling drafts, 1. Conventions
+### Community 291 - "3. First open"
+Cohesion: 0.40
+Nodes (5): 3.1 Language pick (C-01), 3.2 Location (C-02, C-03), 3.3 Serviceability check, 3.4 "Not serviceable yet" state + waitlist (C-04), 3. First open
 
 ### Community 292 - "6. Real-time design"
 Cohesion: 0.50
@@ -1588,10 +1578,6 @@ Nodes (4): 11.1 Sequence, 11.2 Rules, 11.3 Customer pays COD by UPI at the door 
 Cohesion: 0.50
 Nodes (4): 19.1 Environments (baseline §4a), 19.2 Provider fakes (wire-level, shipped as small Go services in the repo), 19.3 Post-deploy smoke and synthetic checks, 19. Test environments and provider fakes
 
-### Community 308 - "13. Scope cut list and missing items"
-Cohesion: 0.50
-Nodes (4): 13.1 Scope cut list (defer to V1.1+ unless noted), 13.2 Missing items (add), 13.3 Cross-document consistency findings, 13. Scope cut list and missing items
-
 ### Community 313 - "16. Reconciliation"
 Cohesion: 0.67
 Nodes (3): 16.1 Daily PA reconciliation job (`payments.recon_daily`, for D-1; catch-up semantics, M11), 16.2 Internal integrity checks (nightly), 16. Reconciliation
@@ -1603,10 +1589,6 @@ Nodes (4): if, needs, runs-on, ci-ok
 ### Community 353 - "steps"
 Cohesion: 0.50
 Nodes (4): GITHUB_TOKEN, steps, continue-on-error, env
-
-### Community 356 - "2. Entity-relationship diagrams (by module)"
-Cohesion: 0.29
-Nodes (7): 2.1 Geo, identity, users, 2.2 Catalog (restaurants and menus), 2.3 Quote, pricing, promotions, ordering, 2.4 Payments, dispatch, 2.5 Ledger, payouts, engagement, support, notifications, platform, 2.6 PA settlement & reconciliation, privacy and growth (added in v1.1), 2. Entity-relationship diagrams (by module)
 
 ### Community 358 - "2. Phone OTP authentication (members)"
 Cohesion: 0.29
@@ -1628,73 +1610,33 @@ Nodes (7): 18.1 Principles, 18.2 Seed profiles, 18.3 Mahabubnagar `e2e` dataset 
 Cohesion: 0.40
 Nodes (5): ix_otp_challenges__created, ix_otp_phone_locks__until, ix_sessions__device, otp_breaker_state, otp_phone_locks
 
-### Community 363 - "7. Consistency, idempotency and concurrency"
-Cohesion: 0.40
-Nodes (5): 7.1 Idempotency-Key on POST, 7.2 Concurrency control, 7.3 Transactional events (outbox) detail — amended 2026-10-04 per R22/R42, 7.4 Periodic jobs: catch-up semantics (M11), 7. Consistency, idempotency and concurrency
+### Community 366 - "partnerEnv"
+Cohesion: 0.16
+Nodes (13): application(), etag(), ifMatch(), inr(), newPartnerEnv(), TestAdminSendsApplicationBack(), TestApplicationRules(), TestPartnerAccessRules() (+5 more)
 
-### Community 364 - "uuidv7"
-Cohesion: 0.40
-Nodes (5): ADR-005: PostgreSQL 18 + PostGIS; pgx + sqlc; goose migrations, ADR-019: UUIDv7 primary keys, 0. Decision summary, 20. Sources (accessed 2026-10-04), uuidv7()
-
-### Community 365 - "5. DDL — quote & pricing, promotions"
-Cohesion: 0.40
-Nodes (5): 5.1 Cart decision: device cart + persisted quote (Lead ruling 12), 5.2 Fee configs (versioned per city / zone), 5.3 Tax rules [LEGAL], 5.4 Promotions, 5. DDL — quote & pricing, promotions
-
-### Community 366 - "TestRunSeedsAndIsIdempotent"
-Cohesion: 0.50
-Nodes (4): TestTOTP(), TOTPCode(), TestRunSeedsAndIsIdempotent(), TOTPAAD()
-
-### Community 368 - "2. Containers (C4 level 2)"
-Cohesion: 0.50
-Nodes (4): 2.1 Logical containers (same in every environment), 2.2 Production / staging shape (managed cloud, provider-neutral), 2.3 Local development shape (Docker Compose), 2. Containers (C4 level 2)
-
-### Community 369 - "4. Module boundary rules"
-Cohesion: 0.50
-Nodes (4): 4.1 The rules, 4.2 Compiler-enforced encapsulation (cheap and strong), 4.3 CI checks for what the compiler can't see, 4. Module boundary rules
-
-### Community 370 - "15. Seed data plan — Mahabubnagar"
-Cohesion: 0.50
-Nodes (4): 15.1 Reference seeds (all environments), 15.2 Demo seeds (local/dev/staging only), 15.3 Operational `app_config` defaults owned by this doc (R53), 15. Seed data plan — Mahabubnagar
-
-### Community 371 - "3. DDL — geo, users, identity"
-Cohesion: 0.50
-Nodes (4): 3.1 geo, 3.2 users, 3.3 identity, 3. DDL — geo, users, identity
-
-### Community 372 - "8. DDL — dispatch (riders, deliveries)"
-Cohesion: 0.50
-Nodes (4): 8.1 Riders: cold profile + hot availability (split on purpose), 8.2 Deliveries and offers, 8.3 Safety and contact logs (M4), 8. DDL — dispatch (riders, deliveries)
-
-### Community 373 - "5. Search (C-06)"
-Cohesion: 0.67
-Nodes (3): 5.1 Behaviour, 5.2 Telugu and transliteration, 5. Search (C-06)
-
-### Community 374 - "3. Components: the Go modular monolith (C4 level 3)"
-Cohesion: 0.67
-Nodes (3): 3.1 Module map and dependency direction, 3.3 Event catalogue conventions, 3. Components: the Go modular monolith (C4 level 3)
-
-### Community 375 - "AuthConfig"
-Cohesion: 0.67
-Nodes (3): AuthConfig, Authenticator, SessionChecker
+### Community 369 - ".Publish"
+Cohesion: 0.15
+Nodes (11): ADR-P2-002: pgx with hand-written parameterised SQL instead of sqlc, Consequences, Context, Decision, Revisit when, 4.1 The rules, 4.2 Compiler-enforced encapsulation (cheap and strong), 4.3 CI checks for what the compiler can't see (+3 more)
 
 ## Knowledge Gaps
-- **19 isolated node(s):** `github.com/storetmobiles2-code/rovo/backend`, `RFC-9457`, `RFC-9457`, `@rovo/config/tsconfig/react.json`, `@rovo/config/tsconfig/react.json` (+14 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2373 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **19 isolated node(s):** `github.com/storetmobiles2-code/rovo/backend`, `github.com/storetmobiles2-code/rovo/deploy/docker/healthcheck`, `ROVO_TEST_DATABASE_URL`, `PG_CONTAINER`, `@rovo/config/tsconfig/react.json` (+14 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2363 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **70 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `rider` connect `rider` to `planning/README.md`, `Phase 2 — Implementation Charter (binding for all implementation agents)`, `10 — Database Schema (logical + physical)`, `7. Functional requirements — Delivery partner (RDR-*)`, `12 — Authentication & Authorisation (Auth / RBAC)`, `10. End-to-end tests`, `06 — Delivery Partner (Rider) Workflow`, `data.go`, `07 — Admin Console Workflow`, `22 — Deployment Architecture`, `09 — Architecture Decision Records`, `11. Business rules (BR-*)`, `8. Functional requirements — Admin (ADM-*)`, `4. Tokens, sessions, cookies, CSRF, CORS, SSE`, `00 — Planning Baseline (Lead Architect Brief)`, `rovo`, `2. Phone OTP authentication (members)`, `1. Conventions`, `32 — Final Plan Summary (Phase 1 close-out)`, `08 — System Architecture`?**
-  _High betweenness centrality (0.114) - this node is a cross-community bridge._
-- **What connects `github.com/storetmobiles2-code/rovo/backend`, `RFC-9457`, `RFC-9457` to the rest of the system?**
+- **Why does `rider` connect `rider` to `Contributing to rovo`, `Phase 2 — Implementation Charter (binding for all implementation agents)`, `10 — Database Schema (logical + physical)`, `7. Functional requirements — Delivery partner (RDR-*)`, `rider`, `12 — Authentication & Authorisation (Auth / RBAC)`, `10. End-to-end tests`, `06 — Delivery Partner (Rider) Workflow`, `CrossOriginProtection`, `07 — Admin Console Workflow`, `context.Context`, `11. Business rules (BR-*)`, `8. Functional requirements — Admin (ADM-*)`, `4. Tokens, sessions, cookies, CSRF, CORS, SSE`, `00 — Planning Baseline (Lead Architect Brief)`, `rovo`, `2. Phone OTP authentication (members)`, `1. Conventions`, `32 — Final Plan Summary (Phase 1 close-out)`, `08 — System Architecture`?**
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+- **What connects `github.com/storetmobiles2-code/rovo/backend`, `github.com/storetmobiles2-code/rovo/deploy/docker/healthcheck`, `ROVO_TEST_DATABASE_URL` to the rest of the system?**
   _19 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `schema.d.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.019801980198019802 - nodes in this community are weakly interconnected._
-- **Why does `17 — Frontend Architecture` connect `rider` to `00 — Planning Baseline (Lead Architect Brief)`, `planning/README.md`, `3. Routing maps`, `15. Environment config, build and deploy outputs`, `createEventStream`, `13. Accessibility, analytics, error tracking, feature flags, testing hooks`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
+  _Cohesion score 0.018691588785046728 - nodes in this community are weakly interconnected._
+- **Why does `uuidv7()` connect `money.ts` to `react.tsx`, `shell/src/index.ts`?**
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `ui/src/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05342973020631282 - nodes in this community are weakly interconnected._
-- **Why does `2. Backlog by epic` connect `2. Backlog by epic` to `rider`, `27 — Implementation Backlog (Phase 2)`, `Error`?**
+  _Cohesion score 0.05833848690991548 - nodes in this community are weakly interconnected._
+- **Why does `2. Backlog by epic` connect `2. Backlog by epic` to `context.Context`, `27 — Implementation Backlog (Phase 2)`, `rider`?**
   _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Should `money.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08455625436757512 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08549019607843138 - nodes in this community are weakly interconnected._

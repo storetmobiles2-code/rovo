@@ -120,6 +120,12 @@ func (c *Client) DoWithHeader(method, path, header, value string) *Response {
 	return c.do(method, path, nil, http.Header{header: {value}})
 }
 
+// DoWith is Do with extra request headers (for example If-Match).
+func (c *Client) DoWith(method, path string, body any, header http.Header) *Response {
+	c.env.T.Helper()
+	return c.do(method, path, body, header)
+}
+
 func (c *Client) do(method, path string, body any, extra http.Header) *Response {
 	c.env.T.Helper()
 	var rd io.Reader

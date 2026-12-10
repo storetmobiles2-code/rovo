@@ -629,6 +629,7 @@ components:
         serves: { type: [integer, 'null'] }
         variants: { type: array, items: { $ref: '#/components/schemas/ItemVariant' } }
         addonGroups: { type: array, items: { $ref: '#/components/schemas/AddonGroup' } }
+        version: { type: integer, description: 'Partner menu only; send as If-Match "v<version>" to edit' }
     MenuCategory:
       type: object
       required: [id, name, items]
@@ -1096,6 +1097,122 @@ components:
             foodValue: { $ref: '#/components/schemas/Money' }
             commission: { $ref: '#/components/schemas/Money' }
             net: { $ref: '#/components/schemas/Money' }
+    MenuItemPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        categoryId: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        nameI18n: { $ref: '#/components/schemas/I18nText' }
+        description: { type: [string, 'null'], maxLength: 300 }
+        vegType: { $ref: '#/components/schemas/VegType' }
+        price: { $ref: '#/components/schemas/Money' }
+        packaging: { $ref: '#/components/schemas/Money' }
+        imageFileId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        isRecommended: { type: boolean }
+        spiceLevel: { type: [integer, 'null'], minimum: 0, maximum: 3 }
+        serves: { type: [integer, 'null'] }
+        addonGroupIds: { type: array, items: { $ref: '#/components/schemas/Uuid' } }
+    OperatingDay:
+      type: object
+      required: [dayOfWeek, slots]
+      properties:
+        dayOfWeek: { type: integer, minimum: 1, maximum: 7 }
+        slots:
+          type: array
+          items:
+            type: object
+            required: [opensAt, closesAt]
+            properties:
+              opensAt: { type: string }
+              closesAt: { type: string }
+    RestaurantStatus:
+      type: string
+      enum: [DRAFT, SUBMITTED, CHANGES_REQUESTED, ACTIVE, SUSPENDED, REJECTED, OFFBOARDED]
+    PartnerRestaurant:
+      type: object
+      description: An outlet as its owner or staff see it, at any stage from draft to live.
+      required: [id, name, slug, status, myRole, myPermissions, dietType, cuisineCodes, phone, addressLine, pinCode, location, cityId, minOrderPaise, avgPrepTimeMin, packagingMode, acceptingOrders, menuVersion, hours, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        nameI18n: { $ref: '#/components/schemas/I18nText' }
+        slug: { type: string }
+        status: { $ref: '#/components/schemas/RestaurantStatus' }
+        statusReason: { type: [string, 'null'] }
+        reviewNote: { type: [string, 'null'], description: 'What the reviewer asked to change' }
+        myRole: { type: string, enum: [RESTAURANT_OWNER, RESTAURANT_STAFF] }
+        myPermissions: { type: array, items: { type: string } }
+        dietType: { type: string, enum: [PURE_VEG, MIXED] }
+        cuisineCodes: { type: array, items: { type: string } }
+        description: { type: [string, 'null'] }
+        legalName: { type: [string, 'null'] }
+        phone: { $ref: '#/components/schemas/Phone' }
+        addressLine: { type: string }
+        landmark: { type: [string, 'null'] }
+        pinCode: { $ref: '#/components/schemas/PinCode' }
+        location: { $ref: '#/components/schemas/LatLng' }
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        zoneId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        fssaiLicenseNo: { type: [string, 'null'] }
+        fssaiValidUntil: { type: [string, 'null'], format: date }
+        minOrderPaise: { type: integer, format: int64 }
+        avgPrepTimeMin: { type: integer }
+        packagingMode: { type: string, enum: [PER_ITEM, PER_ORDER, NONE] }
+        acceptingOrders: { type: boolean }
+        pausedUntil: { type: [string, 'null'], format: date-time }
+        pauseReason: { type: [string, 'null'] }
+        menuVersion: { type: integer }
+        hours: { type: array, items: { $ref: '#/components/schemas/OperatingDay' } }
+        agreementVersion: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    ApplicationCreated:
+      type: object
+      required: [restaurantId, status, outsideServiceArea, restaurant]
+      properties:
+        restaurantId: { $ref: '#/components/schemas/Uuid' }
+        status: { $ref: '#/components/schemas/RestaurantStatus' }
+        outsideServiceArea: { type: boolean, description: 'True when the pin is outside every live zone; the outlet is placed in the nearest city' }
+        restaurant: { $ref: '#/components/schemas/PartnerRestaurant' }
+    AdminRestaurant:
+      type: object
+      required: [id, name, slug, status, cityId, dietType, cuisineCodes, phone, addressLine, pinCode, acceptingOrders, maxDeliveryRadiusM, menuItems, version, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string }
+        slug: { type: string }
+        status: { $ref: '#/components/schemas/RestaurantStatus' }
+        statusReason: { type: [string, 'null'] }
+        reviewNote: { type: [string, 'null'] }
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        zoneId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        dietType: { type: string, enum: [PURE_VEG, MIXED] }
+        cuisineCodes: { type: array, items: { type: string } }
+        legalName: { type: [string, 'null'] }
+        phone: { $ref: '#/components/schemas/Phone' }
+        addressLine: { type: string }
+        pinCode: { $ref: '#/components/schemas/PinCode' }
+        fssaiLicenseNo: { type: [string, 'null'] }
+        fssaiValidUntil: { type: [string, 'null'], format: date }
+        agreementVersion: { type: [string, 'null'] }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        acceptingOrders: { type: boolean }
+        maxDeliveryRadiusM: { type: integer }
+        menuItems: { type: integer, description: 'Live menu items' }
+        owner:
+          oneOf:
+            - type: object
+              required: [userId]
+              properties:
+                userId: { $ref: '#/components/schemas/Uuid' }
+                name: { type: [string, 'null'] }
+                phone: { type: [string, 'null'] }
+            - { type: 'null' }
+        version: { type: integer }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
     ReasonCodeRequest:
       type: object
       additionalProperties: false
@@ -2299,25 +2416,100 @@ paths:
               properties:
                 name: { type: string, minLength: 2, maxLength: 80 }
                 phone: { $ref: '#/components/schemas/Phone' }
-                address: { type: string }
+                address: { type: string, minLength: 5, maxLength: 200 }
+                landmark: { type: [string, 'null'], maxLength: 100 }
                 location: { $ref: '#/components/schemas/LatLng' }
                 pinCode: { $ref: '#/components/schemas/PinCode' }
                 localityId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
                 cuisineCodes: { type: array, items: { type: string } }
                 dietType: { type: string, enum: [PURE_VEG, MIXED] }
+                legalName: { type: [string, 'null'], maxLength: 120 }
+                fssaiLicenseNo: { type: [string, 'null'], pattern: '^[0-9]{14}$' }
+                fssaiValidUntil: { type: [string, 'null'], format: date }
       responses:
         '201':
           description: Draft application
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplicationCreated' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /partner/restaurant-applications/{restaurantId}:
+    patch:
+      operationId: updateRestaurantApplication
+      tags: [Partner Onboarding]
+      summary: Edit a draft application, or one sent back with changes requested (owner)
+      parameters:
+        - { $ref: '#/components/parameters/RestaurantIdPath' }
+        - { $ref: '#/components/parameters/IfMatchRequired' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                phone: { $ref: '#/components/schemas/Phone' }
+                address: { type: string, minLength: 5, maxLength: 200 }
+                landmark: { type: [string, 'null'], maxLength: 100 }
+                location: { $ref: '#/components/schemas/LatLng' }
+                pinCode: { $ref: '#/components/schemas/PinCode' }
+                cuisineCodes: { type: array, items: { type: string } }
+                dietType: { type: string, enum: [PURE_VEG, MIXED] }
+                legalName: { type: [string, 'null'], maxLength: 120 }
+                fssaiLicenseNo: { type: [string, 'null'], pattern: '^[0-9]{14}$' }
+                fssaiValidUntil: { type: [string, 'null'], format: date }
+      responses:
+        '200':
+          description: Updated application
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '412': { $ref: '#/components/responses/Problem412' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /partner/restaurant-applications/{restaurantId}/agreement-otp:
+    post:
+      operationId: startAgreementOtp
+      tags: [Partner Onboarding]
+      summary: Send a one-time code to the owner's phone to accept the partner agreement
+      description: >-
+        The code goes to the signed-in owner's own phone, never to the outlet phone. Same
+        cooldown and hourly/daily budgets as login codes. Submit the code with the application.
+      parameters:
+        - { $ref: '#/components/parameters/RestaurantIdPath' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      responses:
+        '202':
+          description: Code sent
           content:
             application/json:
               schema:
                 type: object
+                required: [challengeId, expiresAt, resendAfterSeconds, agreementVersion]
                 properties:
-                  restaurantId: { $ref: '#/components/schemas/Uuid' }
-                  status: { type: string }
+                  challengeId: { $ref: '#/components/schemas/Uuid' }
+                  expiresAt: { $ref: '#/components/schemas/Timestamp' }
+                  resendAfterSeconds: { type: integer }
+                  agreementVersion: { type: string }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
-        '422': { $ref: '#/components/responses/Problem422' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '429': { $ref: '#/components/responses/Problem429' }
   /partner/restaurant-applications/{restaurantId}/submit:
     post:
       operationId: submitRestaurantApplication
@@ -2345,6 +2537,11 @@ paths:
           content:
             application/json:
               schema: { type: object, properties: { status: { type: string } } }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '412': { $ref: '#/components/responses/Problem412' }
         '422': { $ref: '#/components/responses/Problem422' }
   /partner/restaurants:
     get:
@@ -2356,7 +2553,7 @@ paths:
           description: Outlets
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/RestaurantDetail' } }
+              schema: { type: array, items: { $ref: '#/components/schemas/PartnerRestaurant' } }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /partner/restaurants/{restaurantId}:
@@ -2373,7 +2570,7 @@ paths:
             ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RestaurantDetail' }
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
         '404': { $ref: '#/components/responses/Problem404' }
     patch:
       operationId: updateMyRestaurant
@@ -2395,12 +2592,15 @@ paths:
                 minOrderPaise: { type: integer, minimum: 0 }
                 avgPrepTimeMin: { type: integer, minimum: 5, maximum: 90 }
                 packagingMode: { type: string, enum: [PER_ITEM, PER_ORDER, NONE] }
+              minProperties: 1
       responses:
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RestaurantDetail' }
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
         '412': { $ref: '#/components/responses/Problem412' }
   /partner/restaurants/{restaurantId}/operating-hours:
     put:
@@ -2424,17 +2624,27 @@ paths:
                   type: array
                   items:
                     type: object
+                    additionalProperties: false
+                    required: [dayOfWeek, slots]
                     properties:
                       dayOfWeek: { type: integer, minimum: 1, maximum: 7 }
                       slots:
                         type: array
                         items:
                           type: object
+                          additionalProperties: false
+                          required: [opensAt, closesAt]
                           properties:
                             opensAt: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
                             closesAt: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
       responses:
-        '200': { description: Replaced }
+        '200':
+          description: Replaced; the outlet with its new hours
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
         '422': { $ref: '#/components/responses/Problem422' }
   /partner/restaurants/{restaurantId}/open:
     post:
@@ -2445,8 +2655,22 @@ paths:
         - { $ref: '#/components/parameters/RestaurantIdPath' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Open }
-        '422': { $ref: '#/components/responses/Problem422' }
+        '200':
+          description: Taking orders
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '422':
+          description: >-
+            Not ready to go live. `code` is KYC_INCOMPLETE and `missing` lists what is left
+            (FSSAI_EXPIRED, OPERATING_HOURS, MENU_MIN_ITEMS).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /partner/restaurants/{restaurantId}/close:
     post:
       operationId: closeRestaurant
@@ -2456,7 +2680,13 @@ paths:
         - { $ref: '#/components/parameters/RestaurantIdPath' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Closed }
+        '200':
+          description: Closed
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -2478,7 +2708,7 @@ paths:
               required: [reasonCode]
               properties:
                 durationMinutes: { type: [integer, 'null'], enum: [15, 30, 60, null] }
-                reasonCode: { type: string }
+                reasonCode: { type: string, enum: [TOO_MANY_ORDERS, STAFF_SHORTAGE, KITCHEN_ISSUE, OTHER] }
       responses:
         '200':
           description: Paused
@@ -2498,7 +2728,13 @@ paths:
         - { $ref: '#/components/parameters/RestaurantIdPath' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Resumed }
+        '200':
+          description: Taking orders again
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -2585,9 +2821,14 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MenuItem' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
   /partner/restaurants/{restaurantId}/menu-items/{id}:
     patch:
@@ -2603,14 +2844,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { $ref: '#/components/schemas/MenuItemPatch' }
       responses:
         '200':
           description: Updated
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MenuItem' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
         '412': { $ref: '#/components/responses/Problem412' }
+        '422': { $ref: '#/components/responses/Problem422' }
     delete:
       operationId: archiveMenuItem
       tags: [Partner Menu]
@@ -2643,9 +2890,13 @@ paths:
               required: [isAvailable]
               properties:
                 isAvailable: { type: boolean }
-                until: { type: [string, 'null'] }
+                until: { type: [string, 'null'], format: date-time, description: 'Only when out of stock; at most 7 days ahead' }
       responses:
-        '200': { description: Toggled }
+        '200':
+          description: Toggled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuItem' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -2671,7 +2922,14 @@ paths:
                 nameI18n: { $ref: '#/components/schemas/I18nText' }
                 sortOrder: { type: integer }
       responses:
-        '201': { description: Created }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuCategory' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
         '409': { $ref: '#/components/responses/Problem409' }
   /partner/restaurants/{restaurantId}/addon-groups:
     post:
@@ -2703,7 +2961,14 @@ paths:
                       price: { $ref: '#/components/schemas/Money' }
                       vegType: { $ref: '#/components/schemas/VegType' }
       responses:
-        '201': { description: Created }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddonGroup' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
   /partner/restaurants/{restaurantId}/orders:
     get:
@@ -3810,27 +4075,45 @@ paths:
       tags: [Admin Restaurants]
       summary: Onboarding review queue
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, description: 'Comma-separated; defaults to SUBMITTED', schema: { type: string } }
         - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
       responses:
         '200':
           description: Applications
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminRestaurant' } }
+                  nextCursor: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /admin/restaurants/{id}/approve:
     post:
       operationId: adminApproveRestaurant
       tags: [Admin Restaurants]
-      summary: Approve a restaurant (needs FSSAI doc, zone, commission plan)
+      summary: Approve a submitted application (needs FSSAI details, a zone and an owner)
+      description: >-
+        Super or ops admin. Grants the owner role, leaves the outlet closed for the owner to open. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
         - { $ref: '#/components/parameters/IdempotencyKey' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Approved }
+        '200':
+          description: Approved
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/restaurants/{id}/reject:
     post:
@@ -3847,16 +4130,25 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReasonCodeRequest' }
       responses:
-        '200': { description: Rejected }
+        '200':
+          description: Rejected
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/restaurants/{id}/suspend:
     post:
       operationId: adminSuspendRestaurant
       tags: [Admin Restaurants]
       summary: Suspend an active restaurant
+      description: >-
+        Super or ops admin. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -3867,10 +4159,17 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReasonCodeRequest' }
       responses:
-        '200': { description: Suspended }
+        '200':
+          description: Suspended
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/restaurants/{id}/commission-plans:
     get:
@@ -4737,8 +5036,8 @@ paths:
       tags: [Admin Restaurants]
       summary: List restaurants
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string } }
-        - { name: q, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, description: 'Comma-separated statuses', schema: { type: string } }
+        - { name: q, in: query, required: false, description: 'Matches name, slug or phone', schema: { type: string } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -4750,7 +5049,7 @@ paths:
                 type: object
                 required: [items, nextCursor]
                 properties:
-                  items: { type: array, items: { type: object, additionalProperties: true } }
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminRestaurant' } }
                   nextCursor: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
@@ -4764,9 +5063,11 @@ paths:
       responses:
         '200':
           description: Resource
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -4792,9 +5093,11 @@ paths:
       responses:
         '200':
           description: Updated resource
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -4821,10 +5124,12 @@ paths:
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
-          description: Command applied; the updated resource
+          description: Sent back to the owner
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -4835,6 +5140,8 @@ paths:
       operationId: adminRestaurantReinstate
       tags: [Admin Restaurants]
       summary: Reinstate a suspended restaurant
+      description: >-
+        Super or ops admin. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -4851,10 +5158,12 @@ paths:
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
-          description: Command applied; the updated resource
+          description: Reinstated
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminRestaurant' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }

@@ -185,9 +185,12 @@ type MenuItem struct {
 	Serves           *int              `json:"serves"`
 	Variants         []ItemVariant     `json:"variants"`
 	AddonGroups      []AddonGroup      `json:"addonGroups"`
+	// Version is set only in the partner (editing) view, for If-Match on updates.
+	Version int `json:"version,omitempty"`
 
 	categoryID   uuid.UUID
 	restaurantID uuid.UUID
+	version      int
 }
 
 // ItemVariant is schema ItemVariant.

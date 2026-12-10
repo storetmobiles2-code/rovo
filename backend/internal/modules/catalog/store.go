@@ -176,7 +176,8 @@ func (s *service) Cuisines(ctx context.Context, cityID uuid.UUID) ([]Cuisine, er
 
 // itemColumns is the menu_items select list scanned by scanItem (table alias mi).
 const itemColumns = `mi.id, mi.restaurant_id, mi.category_id, mi.name, mi.name_i18n, mi.description, mi.veg_type,
-	mi.price_paise, mi.packaging_paise, mi.is_available, mi.unavailable_until, mi.is_recommended, mi.spice_level, mi.serves`
+	mi.price_paise, mi.packaging_paise, mi.is_available, mi.unavailable_until, mi.is_recommended, mi.spice_level, mi.serves,
+	mi.version`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -189,7 +190,7 @@ func scanItem(row scanner, now time.Time) (MenuItem, error) {
 		until            *time.Time
 	)
 	if err := row.Scan(&it.ID, &it.restaurantID, &it.categoryID, &it.Name, &i18n, &it.Description, &it.VegType,
-		&price, &packaging, &available, &until, &it.IsRecommended, &it.SpiceLevel, &it.Serves); err != nil {
+		&price, &packaging, &available, &until, &it.IsRecommended, &it.SpiceLevel, &it.Serves, &it.version); err != nil {
 		return MenuItem{}, err
 	}
 	it.NameI18n = i18nMap(i18n)
@@ -204,11 +205,17 @@ func scanItem(row scanner, now time.Time) (MenuItem, error) {
 }
 
 func (s *service) Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error) {
+	return s.loadMenu(ctx, restaurantID, false)
+}
+
+// loadMenu reads a restaurant's menu. The public view needs a live restaurant and leaves out
+// empty categories; the partner view (editing) shows every category and each item's version.
+func (s *service) loadMenu(ctx context.Context, restaurantID uuid.UUID, partner bool) (Menu, error) {
 	now := s.deps.Clock.Now()
 	pool := s.deps.Pool
 	var m Menu
-	err := pool.QueryRow(ctx, `SELECT menu_version FROM restaurants WHERE id = $1 AND status = 'ACTIVE'`, restaurantID).
-		Scan(&m.MenuVersion)
+	err := pool.QueryRow(ctx, `SELECT menu_version FROM restaurants WHERE id = $1 AND (status = 'ACTIVE' OR $2)`,
+		restaurantID, partner).Scan(&m.MenuVersion)
 	if db.IsNoRows(err) {
 		return Menu{}, apperr.NotFound("Restaurant not found.")
 	}
@@ -279,6 +286,9 @@ func (s *service) Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error
 			irows.Close()
 			return Menu{}, err
 		}
+		if partner {
+			it.Version = it.version
+		}
 		items = append(items, &it)
 		byItem[it.ID] = &it
 	}
@@ -336,7 +346,7 @@ func (s *service) Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error
 	}
 
 	crows, err := pool.Query(ctx, `SELECT id, name, name_i18n FROM menu_categories
-		WHERE restaurant_id = $1 AND is_active AND archived_at IS NULL ORDER BY sort_order, name`, restaurantID)
+		WHERE restaurant_id = $1 AND (is_active OR $2) AND archived_at IS NULL ORDER BY sort_order, name`, restaurantID, partner)
 	if err != nil {
 		return Menu{}, err
 	}
@@ -354,8 +364,8 @@ func (s *service) Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error
 				c.Items = append(c.Items, *it)
 			}
 		}
-		// A category with nothing to show is left out.
-		if len(c.Items) > 0 {
+		// A category with nothing to show is left out of the public menu.
+		if len(c.Items) > 0 || partner {
 			m.Categories = append(m.Categories, c)
 		}
 	}
