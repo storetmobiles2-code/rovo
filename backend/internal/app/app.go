@@ -17,6 +17,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge"
 	botchallengefake "github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/fake"
 	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/turnstile"
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/s3blob"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/adminaudit"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/catalog"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/dispatch"
@@ -34,6 +35,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/users"
 	platform "github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/blob"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/clock"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/config"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/events"
@@ -81,6 +83,11 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		return nil, fmt.Errorf("app: field keyring: %w", err)
 	}
 
+	store, err := newBlobStore(cfg, clk)
+	if err != nil {
+		return nil, err
+	}
+
 	bus := realtime.NewBus(pool, logger)
 	if opts.Metrics == nil {
 		opts.Metrics = prometheus.NewRegistry()
@@ -93,7 +100,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		IDs:         idgen.Default{},
 		Realtime:    bus,
 		RateLimit:   ratelimit.New(pool, clk),
-		Blob:        blobfake.New(cfg.S3.PublicMediaBaseURL),
+		Blob:        store,
 		Tokens:      auth.NewIssuer(keys, cfg.Issuer(), clk),
 		Cookies:     auth.Cookies{Secure: cfg.CookieSecure},
 		Fields:      fields,
@@ -254,4 +261,21 @@ func newBotChallenge(cfg *config.Config) (botchallenge.Verifier, error) {
 		return turnstile.New(cfg.TurnstileSiteKey, cfg.TurnstileSecretKey), nil
 	}
 	return nil, fmt.Errorf("app: unknown bot challenge %q", cfg.BotChallenge)
+}
+
+// newBlobStore returns the S3 adapter when an endpoint is configured, and the in-memory fake
+// otherwise (dev and test; config refuses a missing endpoint in prod).
+func newBlobStore(cfg *config.Config, clk clock.Clock) (blob.Store, error) {
+	if cfg.S3.Endpoint == "" {
+		return blobfake.New(cfg.S3.PublicMediaBaseURL), nil
+	}
+	st, err := s3blob.New(s3blob.Config{
+		Endpoint: cfg.S3.Endpoint, PresignEndpoint: cfg.S3.PresignEndpoint, Region: cfg.S3.Region,
+		AccessKey: cfg.S3.AccessKey, SecretKey: cfg.S3.SecretKey, Clock: clk,
+		PublicBuckets: map[string]string{cfg.S3.BucketMedia: cfg.S3.PublicMediaBaseURL},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("app: blob store: %w", err)
+	}
+	return st, nil
 }

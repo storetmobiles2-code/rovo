@@ -645,7 +645,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stream a KYC document (step-up, audited, no-store) */
+        /**
+         * Stream a KYC document (step-up, audited, no-store)
+         * @description Ops (in city scope) and super admins see every document; finance sees bank proof only;
+         *     support sees none. Each view writes an audit entry.
+         */
         get: operations["adminViewKyc"];
         put?: never;
         post?: never;
@@ -1178,7 +1182,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a submitted application (needs FSSAI details, a zone and an owner)
-         * @description Super or ops admin. Grants the owner role, leaves the outlet closed for the owner to open. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         * @description Super or ops admin. Grants the owner role, leaves the outlet closed for the owner to open. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
          */
         post: operations["adminApproveRestaurant"];
         delete?: never;
@@ -1267,7 +1271,7 @@ export interface paths {
         put?: never;
         /**
          * Reinstate a suspended restaurant
-         * @description Super or ops admin. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         * @description Super or ops admin. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
          */
         post: operations["adminRestaurantReinstate"];
         delete?: never;
@@ -1338,7 +1342,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend an active restaurant
-         * @description Super or ops admin. Needs a fresh step-up (403 STEP_UP_REQUIRED otherwise).
+         * @description Super or ops admin. Needs a fresh step-up (401 STEP_UP_REQUIRED otherwise); a TOTP sign-in counts as one.
          */
         post: operations["adminSuspendRestaurant"];
         delete?: never;
@@ -2153,6 +2157,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kyc/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initialise a presigned KYC document upload (restaurant and rider hosts)
+         * @description JPEG or PNG only, at most 5 MB, sent to a private bucket. On completion the server
+         *     re-encodes the image, which removes EXIF and GPS data.
+         */
+        post: operations["initKycUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -2426,6 +2451,28 @@ export interface paths {
          * @description The code goes to the signed-in owner's own phone, never to the outlet phone. Same cooldown and hourly/daily budgets as login codes. Submit the code with the application.
          */
         post: operations["startAgreementOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/restaurant-applications/{restaurantId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the application's current KYC documents (owner only) */
+        get: operations["listRestaurantApplicationDocuments"];
+        put?: never;
+        /**
+         * File a completed KYC upload as a document on a draft application
+         * @description Submitting needs FSSAI_LICENSE, PAN_CARD, BANK_PROOF and OUTLET_PHOTO. A new document
+         *     of the same type replaces a pending or approved one (outlet photos add up instead).
+         */
+        post: operations["attachRestaurantApplicationDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3555,7 +3602,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Initialise a presigned upload */
+        /**
+         * Initialise a presigned image upload
+         * @description Images only (JPEG, PNG or WebP, at most 5 MB). Outlet images (logo, cover, menu) can be
+         *     uploaded only on the restaurant host. KYC documents use /kyc/uploads instead. Ticket
+         *     attachments, COD deposit proofs and menu CSV imports are not available yet.
+         */
         post: operations["initUpload"];
         delete?: never;
         options?: never;
@@ -3572,7 +3624,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finalise an upload (validates and re-encodes images) */
+        /**
+         * Finalise an upload (checks the bytes; re-encodes KYC images)
+         * @description Checks the stored size, the sha256 when one was given, and that the bytes are the
+         *     declared image type. A refused upload is deleted and answers 422 UPLOAD_REJECTED with
+         *     `reason` (SIZE_MISMATCH, HASH_MISMATCH, TYPE_MISMATCH, UNREADABLE_IMAGE, TOO_MANY_PIXELS,
+         *     IMAGE_TOO_SMALL). Completing a READY file again returns it unchanged.
+         */
         post: operations["completeUpload"];
         delete?: never;
         options?: never;
@@ -3680,6 +3738,8 @@ export interface components {
             /** Format: date */
             fssaiValidUntil?: string | null;
             id: components["schemas"]["Uuid"];
+            /** @description Current KYC documents (detail view only; superseded ones are left out) */
+            kycDocuments?: components["schemas"]["KycDocument"][];
             legalName?: string | null;
             maxDeliveryRadiusM: number;
             /** @description Live menu items */
@@ -3858,6 +3918,24 @@ export interface components {
             name: string;
             nameI18n?: components["schemas"]["I18nText"];
             price: components["schemas"]["Money"];
+        };
+        /** @enum {string} */
+        KycDocType: "FSSAI_LICENSE" | "GST_CERTIFICATE" | "PAN_CARD" | "BANK_PROOF" | "SHOP_ESTABLISHMENT" | "OWNER_ID_PROOF" | "TRADE_LICENSE" | "MENU_CARD" | "OUTLET_PHOTO";
+        KycDocument: {
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Last four characters; the full number is stored encrypted */
+            docNumberLast4: string | null;
+            docType: components["schemas"]["KycDocType"];
+            fileId: components["schemas"]["Uuid"];
+            id: components["schemas"]["Uuid"];
+            rejectionReason: string | null;
+            restaurantId: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+            /** Format: date */
+            validUntil: string | null;
         };
         LatLng: {
             accuracyM?: number;
@@ -4051,7 +4129,7 @@ export interface components {
             minOrderPaise: number;
             myPermissions: string[];
             /** @enum {string} */
-            myRole: "OWNER" | "MANAGER" | "STAFF";
+            myRole: "RESTAURANT_OWNER" | "RESTAURANT_STAFF";
             name: string;
             nameI18n?: components["schemas"]["I18nText"];
             /** @enum {string} */
@@ -4123,7 +4201,7 @@ export interface components {
          * @description Stable, machine-readable error code (§1.8). Clients branch only on this.
          * @enum {string}
          */
-        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
+        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "UPLOAD_REJECTED" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
         Quote: {
             bill: components["schemas"]["Bill"];
             coupon?: {
@@ -4346,6 +4424,34 @@ export interface components {
          * @example 2026-10-04T13:05:12.345Z
          */
         Timestamp: string;
+        UploadedFile: {
+            contentType: string;
+            height: number | null;
+            id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            purpose: "MENU_IMAGE" | "RESTAURANT_LOGO" | "RESTAURANT_COVER" | "KYC_DOC";
+            rejectionReason?: string | null;
+            sizeBytes: number;
+            /** @enum {string} */
+            status: "PENDING_UPLOAD" | "READY" | "REJECTED";
+            /** @description Public CDN URL; null for private files such as KYC documents */
+            url: string | null;
+            width: number | null;
+        };
+        UploadTicket: {
+            expiresAt: components["schemas"]["Timestamp"];
+            fileId: components["schemas"]["Uuid"];
+            uploadHeaders: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            uploadMethod: "PUT";
+            /**
+             * Format: uri
+             * @description Presigned URL; PUT the exact bytes with uploadHeaders before expiresAt (5 minutes)
+             */
+            uploadUrl: string;
+        };
         /**
          * Format: uuid
          * @example 0192e8b2-5d1a-7c33-8f10-3a2b1c0d9e8f
@@ -4502,6 +4608,8 @@ export type SchemaFieldError = components['schemas']['FieldError'];
 export type SchemaI18nText = components['schemas']['I18nText'];
 export type SchemaImage = components['schemas']['Image'];
 export type SchemaItemVariant = components['schemas']['ItemVariant'];
+export type SchemaKycDocType = components['schemas']['KycDocType'];
+export type SchemaKycDocument = components['schemas']['KycDocument'];
 export type SchemaLatLng = components['schemas']['LatLng'];
 export type SchemaLocale = components['schemas']['Locale'];
 export type SchemaLocality = components['schemas']['Locality'];
@@ -4544,6 +4652,8 @@ export type SchemaRole = components['schemas']['Role'];
 export type SchemaServiceability = components['schemas']['Serviceability'];
 export type SchemaTicket = components['schemas']['Ticket'];
 export type SchemaTimestamp = components['schemas']['Timestamp'];
+export type SchemaUploadedFile = components['schemas']['UploadedFile'];
+export type SchemaUploadTicket = components['schemas']['UploadTicket'];
 export type SchemaUuid = components['schemas']['Uuid'];
 export type SchemaVegType = components['schemas']['VegType'];
 export type ResponseProblem400 = components['responses']['Problem400'];
@@ -6058,11 +6168,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["KycDocument"];
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
@@ -6081,16 +6190,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document stream */
+            /** @description Document image */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/octet-stream": string;
+                    "image/jpeg": string;
+                    "image/png": string;
                 };
             };
             401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
         };
     };
     adminCreateLedgerAdjustment: {
@@ -9234,6 +9345,43 @@ export interface operations {
             };
         };
     };
+    initKycUpload: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    contentType: "image/jpeg" | "image/png";
+                    /** @description A restaurant KycDocType on the restaurant host; a rider document type on the rider host */
+                    docType: string;
+                    sha256?: string | null;
+                    sizeBytes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Presigned PUT */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadTicket"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -9856,6 +10004,74 @@ export interface operations {
             404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
             429: components["responses"]["Problem429"];
+        };
+    };
+    listRestaurantApplicationDocuments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                restaurantId: components["parameters"]["RestaurantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["KycDocument"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    attachRestaurantApplicationDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                restaurantId: components["parameters"]["RestaurantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    docNumber?: string | null;
+                    docType: components["schemas"]["KycDocType"];
+                    fileId: components["schemas"]["Uuid"];
+                    /** Format: date */
+                    validUntil?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Document filed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KycDocument"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
         };
     };
     submitRestaurantApplication: {
@@ -12040,7 +12256,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    contentType: "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | "text/csv";
+                    contentType: "image/jpeg" | "image/png" | "image/webp";
                     /** @enum {string} */
                     purpose: "MENU_IMAGE" | "RESTAURANT_LOGO" | "RESTAURANT_COVER" | "TICKET_ATTACHMENT" | "COD_DEPOSIT_PROOF" | "MENU_IMPORT_CSV";
                     sha256?: string | null;
@@ -12055,19 +12271,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        expiresAt?: components["schemas"]["Timestamp"];
-                        fileId?: components["schemas"]["Uuid"];
-                        uploadHeaders?: {
-                            [key: string]: string;
-                        };
-                        /** Format: uri */
-                        uploadUrl?: string;
-                    };
+                    "application/json": components["schemas"]["UploadTicket"];
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
-            422: components["responses"]["Problem422"];
         };
     };
     completeUpload: {
@@ -12090,15 +12298,13 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        id?: components["schemas"]["Uuid"];
-                        status?: string;
-                        url?: string | null;
-                    };
+                    "application/json": components["schemas"]["UploadedFile"];
                 };
             };
             401: components["responses"]["Problem401"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
         };
     };
     receiveNotificationWebhook: {

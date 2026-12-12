@@ -58,6 +58,8 @@ type AdminRestaurant struct {
 	Owner              *OwnerRef  `json:"owner"`
 	Version            int        `json:"version"`
 	CreatedAt          time.Time  `json:"createdAt"`
+	// KYCDocuments is filled on the detail view only.
+	KYCDocuments []KYCDocument `json:"kycDocuments,omitempty"`
 }
 
 // OwnerRef names a restaurant's owner for ops.
@@ -188,7 +190,12 @@ func (s *service) AdminGet(ctx context.Context, p *auth.Principal, id uuid.UUID)
 	if err := reviewer(p); err != nil {
 		return AdminRestaurant{}, err
 	}
-	return s.adminLoad(ctx, s.deps.Pool, p, id)
+	a, err := s.adminLoad(ctx, s.deps.Pool, p, id)
+	if err != nil {
+		return a, err
+	}
+	a.KYCDocuments, err = kycDocs(ctx, s.deps.Pool, id)
+	return a, err
 }
 
 func (s *service) adminLoad(ctx context.Context, q db.Querier, p *auth.Principal, id uuid.UUID) (AdminRestaurant, error) {
@@ -277,6 +284,11 @@ func (s *service) Approve(ctx context.Context, p *auth.Principal, id uuid.UUID) 
 			if a.Owner == nil {
 				missing = append(missing, "OWNER")
 			}
+			docs, err := missingDocs(ctx, tx, id, KYCApproved)
+			if err != nil {
+				return err
+			}
+			missing = append(missing, docs...)
 			if len(missing) > 0 {
 				return apperr.Unprocessable(apperr.CodeKYCIncomplete, "This application is not ready to approve.").With("missing", missing)
 			}

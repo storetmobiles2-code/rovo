@@ -92,6 +92,7 @@ const (
 	CodeZoneGeometryInvalid       = "ZONE_GEOMETRY_INVALID"
 	CodeReasonCodeInvalid         = "REASON_CODE_INVALID"
 	CodeKYCIncomplete             = "KYC_INCOMPLETE"
+	CodeUploadRejected            = "UPLOAD_REJECTED"
 	CodeFeatureDisabled           = "FEATURE_DISABLED"
 	// 421 / 426
 	CodeMisdirectedRequest    = "MISDIRECTED_REQUEST"

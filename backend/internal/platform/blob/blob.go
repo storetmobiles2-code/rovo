@@ -5,18 +5,24 @@ package blob
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"time"
 )
+
+// ErrNotFound is wrapped by Get when the object does not exist.
+var ErrNotFound = errors.New("blob: object not found")
 
 // PutRequest is a presigned-upload request.
 type PutRequest struct {
 	Bucket      string
 	Key         string
 	ContentType string
-	MaxBytes    int64
-	Expiry      time.Duration
+	// Size, when set, is the exact byte count the upload must have. The S3 adapter signs it as
+	// Content-Length, so an upload of any other size is refused by the store itself.
+	Size   int64
+	Expiry time.Duration
 }
 
 // PresignedPut is what a client needs to upload directly to object storage.
