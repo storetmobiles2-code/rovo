@@ -155,7 +155,7 @@ func TestRestaurantOnboardingToLive(t *testing.T) {
 
 	// Missing FSSAI details are reported before the code is checked, so the code stays usable.
 	challenge, code := e.agreementCode(p, rid)
-	want(t, submit(p, rid, challenge, code), http.StatusUnprocessableEntity, "KYC_INCOMPLETE", "FSSAI_LICENSE_NO", "FSSAI_VALID_UNTIL")
+	want(t, submit(p, rid, challenge, code), http.StatusUnprocessableEntity, "KYC_INCOMPLETE", "FSSAI_LICENSE_NO", "FSSAI_VALID_UNTIL", "DOC_PAN_CARD")
 
 	patch := map[string]any{"fssaiLicenseNo": "12345678901234", "fssaiValidUntil": time.Now().AddDate(1, 0, 0).Format(time.DateOnly)}
 	want(t, p.Do(http.MethodPatch, base+rid, patch), http.StatusPreconditionRequired, "IF_MATCH_REQUIRED")
@@ -163,6 +163,7 @@ func TestRestaurantOnboardingToLive(t *testing.T) {
 	updated := p.DoWith(http.MethodPatch, base+rid, patch, etag(t, created))
 	want(t, updated, http.StatusOK, `"fssaiLicenseNo":"12345678901234"`)
 
+	e.fileKYC(p, rid)
 	want(t, submit(p, rid, challenge, "000000"), http.StatusUnprocessableEntity, "OTP_INVALID")
 	want(t, submit(p, rid, challenge, code), http.StatusOK, `"status":"SUBMITTED"`)
 	want(t, p.DoWith(http.MethodPatch, base+rid, map[string]any{"name": "Paradise"}, etag(t, updated)), http.StatusConflict)
@@ -172,6 +173,8 @@ func TestRestaurantOnboardingToLive(t *testing.T) {
 	a := e.admin()
 	queue := a.Do(http.MethodGet, "/api/v1/admin/restaurant-applications", nil)
 	want(t, queue, http.StatusOK, rid, `"agreementVersion":"2026-01"`)
+
+	e.approveKYC(a, rid)
 
 	// A stale step-up is refused, and a fresh one lets the approval through.
 	e.exec(`UPDATE sessions SET step_up_at = NULL WHERE user_id = $1`, e.seed.Admin.UserID)
@@ -248,6 +251,7 @@ func TestAdminSendsApplicationBack(t *testing.T) {
 	created := p.Do(http.MethodPost, "/api/v1/partner/restaurant-applications", application(true))
 	want(t, created, http.StatusCreated)
 	rid := created.JSON["restaurantId"].(string)
+	e.fileKYC(p, rid)
 	challenge, code := e.agreementCode(p, rid)
 	want(t, submit(p, rid, challenge, code), http.StatusOK)
 

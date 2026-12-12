@@ -605,7 +605,11 @@ func missingKYC(ctx context.Context, q db.Querier, restaurantID uuid.UUID, now t
 	if cuisines == 0 {
 		missing = append(missing, "CUISINES")
 	}
-	return missing, nil
+	docs, err := missingDocs(ctx, q, restaurantID, KYCPending, KYCApproved)
+	if err != nil {
+		return nil, err
+	}
+	return append(missing, docs...), nil
 }
 
 // SubmitApplication signs the agreement with a fresh code and sends the application to ops.

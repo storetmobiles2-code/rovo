@@ -25,6 +25,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/public/search", s.handleSearch)
 	s.registerPartnerRoutes(mux)
 	s.registerAdminRoutes(mux)
+	s.registerKYCRoutes(mux)
 }
 
 const (

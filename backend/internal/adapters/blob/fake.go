@@ -65,7 +65,7 @@ func (s *Store) Get(_ context.Context, bucket, key string) (io.ReadCloser, error
 	b, ok := s.objects[ref(bucket, key)]
 	s.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("blobfake: not found: %s", ref(bucket, key))
+		return nil, fmt.Errorf("blobfake: %s: %w", ref(bucket, key), blob.ErrNotFound)
 	}
 	return io.NopCloser(bytes.NewReader(b)), nil
 }
