@@ -166,6 +166,7 @@ func deref(s *string) string {
 func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/me", httpx.RequireAuth(s.handleGetMe))
 	mux.Handle("PATCH /api/v1/me", httpx.RequireAuth(s.handlePatchMe))
+	s.registerUploadRoutes(mux)
 }
 
 func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}

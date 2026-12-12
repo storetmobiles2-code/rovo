@@ -409,6 +409,7 @@ components:
         - ZONE_GEOMETRY_INVALID
         - REASON_CODE_INVALID
         - KYC_INCOMPLETE
+        - UPLOAD_REJECTED
         - FEATURE_DISABLED
         - MISDIRECTED_REQUEST
         - CLIENT_UPGRADE_REQUIRED
@@ -1202,6 +1203,10 @@ components:
         acceptingOrders: { type: boolean }
         maxDeliveryRadiusM: { type: integer }
         menuItems: { type: integer, description: 'Live menu items' }
+        kycDocuments:
+          type: array
+          description: 'Current KYC documents (detail view only; superseded ones are left out)'
+          items: { $ref: '#/components/schemas/KycDocument' }
         owner:
           oneOf:
             - type: object
@@ -1212,6 +1217,45 @@ components:
                 phone: { type: [string, 'null'] }
             - { type: 'null' }
         version: { type: integer }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    UploadTicket:
+      type: object
+      required: [fileId, uploadUrl, uploadMethod, uploadHeaders, expiresAt]
+      properties:
+        fileId: { $ref: '#/components/schemas/Uuid' }
+        uploadUrl: { type: string, format: uri, description: 'Presigned URL; PUT the exact bytes with uploadHeaders before expiresAt (5 minutes)' }
+        uploadMethod: { type: string, enum: [PUT] }
+        uploadHeaders: { type: object, additionalProperties: { type: string } }
+        expiresAt: { $ref: '#/components/schemas/Timestamp' }
+    UploadedFile:
+      type: object
+      required: [id, purpose, status, contentType, sizeBytes, width, height, url]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        purpose: { type: string, enum: [MENU_IMAGE, RESTAURANT_LOGO, RESTAURANT_COVER, KYC_DOC] }
+        status: { type: string, enum: [PENDING_UPLOAD, READY, REJECTED] }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+        url: { type: [string, 'null'], description: 'Public CDN URL; null for private files such as KYC documents' }
+        rejectionReason: { type: [string, 'null'] }
+    KycDocType:
+      type: string
+      enum: [FSSAI_LICENSE, GST_CERTIFICATE, PAN_CARD, BANK_PROOF, SHOP_ESTABLISHMENT, OWNER_ID_PROOF, TRADE_LICENSE, MENU_CARD, OUTLET_PHOTO]
+    KycDocument:
+      type: object
+      required: [id, restaurantId, docType, fileId, docNumberLast4, validUntil, status, rejectionReason, reviewedAt, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        restaurantId: { $ref: '#/components/schemas/Uuid' }
+        docType: { $ref: '#/components/schemas/KycDocType' }
+        fileId: { $ref: '#/components/schemas/Uuid' }
+        docNumberLast4: { type: [string, 'null'], description: 'Last four characters; the full number is stored encrypted' }
+        validUntil: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, SUPERSEDED] }
+        rejectionReason: { type: [string, 'null'] }
+        reviewedAt: { type: [string, 'null'], format: date-time }
         createdAt: { $ref: '#/components/schemas/Timestamp' }
     ReasonCodeRequest:
       type: object
@@ -2347,7 +2391,11 @@ paths:
     post:
       operationId: initUpload
       tags: [Me]
-      summary: Initialise a presigned upload
+      summary: Initialise a presigned image upload
+      description: |
+        Images only (JPEG, PNG or WebP, at most 5 MB). Outlet images (logo, cover, menu) can be
+        uploaded only on the restaurant host. KYC documents use /kyc/uploads instead. Ticket
+        attachments, COD deposit proofs and menu CSV imports are not available yet.
       parameters:
         - { $ref: '#/components/parameters/XRovoClient' }
       requestBody:
@@ -2360,28 +2408,59 @@ paths:
               required: [purpose, contentType, sizeBytes]
               properties:
                 purpose: { type: string, enum: [MENU_IMAGE, RESTAURANT_LOGO, RESTAURANT_COVER, TICKET_ATTACHMENT, COD_DEPOSIT_PROOF, MENU_IMPORT_CSV] }
-                contentType: { type: string, enum: [image/jpeg, image/png, image/webp, application/pdf, text/csv] }
-                sizeBytes: { type: integer, minimum: 1, maximum: 10485760 }
-                sha256: { type: [string, 'null'] }
+                contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+                sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+                sha256: { type: [string, 'null'], pattern: '^[0-9a-fA-F]{64}$' }
       responses:
         '200':
           description: Presigned PUT
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  fileId: { $ref: '#/components/schemas/Uuid' }
-                  uploadUrl: { type: string, format: uri }
-                  uploadHeaders: { type: object, additionalProperties: { type: string } }
-                  expiresAt: { $ref: '#/components/schemas/Timestamp' }
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '422': { $ref: '#/components/responses/Problem422' }
+  /kyc/uploads:
+    post:
+      operationId: initKycUpload
+      tags: [Me]
+      summary: Initialise a presigned KYC document upload (restaurant and rider hosts)
+      description: |
+        JPEG or PNG only, at most 5 MB, sent to a private bucket. On completion the server
+        re-encodes the image, which removes EXIF and GPS data.
+      parameters:
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [docType, contentType, sizeBytes]
+              properties:
+                docType: { type: string, description: 'A restaurant KycDocType on the restaurant host; a rider document type on the rider host' }
+                contentType: { type: string, enum: [image/jpeg, image/png] }
+                sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+                sha256: { type: [string, 'null'], pattern: '^[0-9a-fA-F]{64}$' }
+      responses:
+        '200':
+          description: Presigned PUT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadTicket' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /uploads/{id}/complete:
     post:
       operationId: completeUpload
       tags: [Me]
-      summary: Finalise an upload (validates and re-encodes images)
+      summary: Finalise an upload (checks the bytes; re-encodes KYC images)
+      description: |
+        Checks the stored size, the sha256 when one was given, and that the bytes are the
+        declared image type. A refused upload is deleted and answers 422 UPLOAD_REJECTED with
+        `reason` (SIZE_MISMATCH, HASH_MISMATCH, TYPE_MISMATCH, UNREADABLE_IMAGE, TOO_MANY_PIXELS,
+        IMAGE_TOO_SMALL). Completing a READY file again returns it unchanged.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
         - { $ref: '#/components/parameters/XRovoClient' }
@@ -2390,14 +2469,11 @@ paths:
           description: File
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  id: { $ref: '#/components/schemas/Uuid' }
-                  status: { type: string }
-                  url: { type: [string, 'null'] }
+              schema: { $ref: '#/components/schemas/UploadedFile' }
         '401': { $ref: '#/components/responses/Problem401' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /partner/restaurant-applications:
     post:
       operationId: createRestaurantApplication
@@ -2510,6 +2586,59 @@ paths:
         '404': { $ref: '#/components/responses/Problem404' }
         '409': { $ref: '#/components/responses/Problem409' }
         '429': { $ref: '#/components/responses/Problem429' }
+  /partner/restaurant-applications/{restaurantId}/documents:
+    get:
+      operationId: listRestaurantApplicationDocuments
+      tags: [Partner Onboarding]
+      summary: List the application's current KYC documents (owner only)
+      parameters:
+        - { $ref: '#/components/parameters/RestaurantIdPath' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/KycDocument' } }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      operationId: attachRestaurantApplicationDocument
+      tags: [Partner Onboarding]
+      summary: File a completed KYC upload as a document on a draft application
+      description: |
+        Submitting needs FSSAI_LICENSE, PAN_CARD, BANK_PROOF and OUTLET_PHOTO. A new document
+        of the same type replaces a pending or approved one (outlet photos add up instead).
+      parameters:
+        - { $ref: '#/components/parameters/RestaurantIdPath' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [docType, fileId]
+              properties:
+                docType: { $ref: '#/components/schemas/KycDocType' }
+                fileId: { $ref: '#/components/schemas/Uuid' }
+                docNumber: { type: [string, 'null'], minLength: 4, maxLength: 40 }
+                validUntil: { type: [string, 'null'], format: date }
+      responses:
+        '201':
+          description: Document filed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycDocument' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
   /partner/restaurant-applications/{restaurantId}/submit:
     post:
       operationId: submitRestaurantApplication
@@ -4220,15 +4349,21 @@ paths:
       operationId: adminViewKyc
       tags: [Admin Restaurants]
       summary: Stream a KYC document (step-up, audited, no-store)
+      description: |
+        Ops (in city scope) and super admins see every document; finance sees bank proof only;
+        support sees none. Each view writes an audit entry.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
       responses:
         '200':
-          description: Document stream
+          description: Document image
           content:
-            application/octet-stream:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /admin/riders:
     get:
       operationId: adminListRiders
@@ -5315,7 +5450,8 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/KycDocument' }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }

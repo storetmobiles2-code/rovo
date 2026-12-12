@@ -34,7 +34,10 @@ const (
 
 // S3 holds S3-compatible object storage settings (MinIO locally).
 type S3 struct {
-	Endpoint           string
+	// Endpoint is where the server reaches the store; empty uses the in-memory fake (dev/test).
+	Endpoint string
+	// PresignEndpoint is the store as browsers reach it, for presigned uploads; empty = Endpoint.
+	PresignEndpoint    string
 	Region             string
 	AccessKey          string
 	SecretKey          string
@@ -111,11 +114,12 @@ func Load(getenv func(string) string) (*Config, error) {
 		PushVAPIDPrivateKey: get("ROVO_PUSH_VAPID_PRIVATE_KEY", ""),
 		S3: S3{
 			Endpoint:           get("ROVO_S3_ENDPOINT", ""),
+			PresignEndpoint:    get("ROVO_S3_PRESIGN_ENDPOINT", ""),
 			Region:             get("ROVO_S3_REGION", "ap-south-1"),
 			AccessKey:          get("ROVO_S3_ACCESS_KEY", ""),
 			SecretKey:          get("ROVO_S3_SECRET_KEY", ""),
-			BucketMedia:        get("ROVO_S3_BUCKET_MEDIA", ""),
-			BucketKYC:          get("ROVO_S3_BUCKET_KYC", ""),
+			BucketMedia:        get("ROVO_S3_BUCKET_MEDIA", "media"),
+			BucketKYC:          get("ROVO_S3_BUCKET_KYC", "kyc"),
 			PublicMediaBaseURL: get("ROVO_S3_PUBLIC_MEDIA_BASE_URL", ""),
 		},
 		SMTPAddr:               get("ROVO_SMTP_ADDR", ""),
@@ -233,6 +237,16 @@ func Load(getenv func(string) string) (*Config, error) {
 		if u, err := url.Parse(c.CustomerBaseURL); err != nil || u.Scheme == "" || u.Host == "" {
 			errs = append(errs, errors.New("ROVO_CUSTOMER_BASE_URL must be an absolute URL"))
 		}
+	}
+	if c.S3.Endpoint == "" {
+		if c.Env == EnvProd {
+			errs = append(errs, errors.New("ROVO_S3_ENDPOINT is required in prod"))
+		}
+	} else if c.S3.AccessKey == "" || c.S3.SecretKey == "" {
+		errs = append(errs, errors.New("ROVO_S3_ACCESS_KEY and ROVO_S3_SECRET_KEY are required with ROVO_S3_ENDPOINT"))
+	}
+	if c.S3.BucketMedia == c.S3.BucketKYC {
+		errs = append(errs, errors.New("ROVO_S3_BUCKET_KYC must be a different bucket from ROVO_S3_BUCKET_MEDIA"))
 	}
 	if (c.PushVAPIDPublicKey == "") != (c.PushVAPIDPrivateKey == "") {
 		errs = append(errs, errors.New("ROVO_PUSH_VAPID_PUBLIC_KEY and ROVO_PUSH_VAPID_PRIVATE_KEY must be set together"))
@@ -408,6 +422,7 @@ func summaryAttrs(c *Config) []slog.Attr {
 		slog.String("sms_provider", c.SMSProvider),
 		slog.String("push_vapid", set(c.PushVAPIDPublicKey)),
 		slog.String("s3_endpoint", c.S3.Endpoint),
+		slog.String("s3_presign_endpoint", c.S3.PresignEndpoint),
 		slog.String("s3_bucket_media", c.S3.BucketMedia),
 		slog.String("s3_bucket_kyc", c.S3.BucketKYC),
 		slog.String("smtp_addr", c.SMTPAddr),
