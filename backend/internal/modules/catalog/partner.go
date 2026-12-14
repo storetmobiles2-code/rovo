@@ -18,6 +18,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/files"
 	pgeo "github.com/storetmobiles2-code/rovo/backend/internal/platform/geo"
 )
 
@@ -100,7 +101,11 @@ type PartnerRestaurant struct {
 	Hours            []DaySlots        `json:"hours"`
 	AgreementVersion *string           `json:"agreementVersion"`
 	SubmittedAt      *time.Time        `json:"submittedAt"`
+	Logo             *files.Image      `json:"logo"`
+	Cover            *files.Image      `json:"cover"`
 	Version          int               `json:"version"`
+
+	logoID, coverID *uuid.UUID
 }
 
 // ApplicationLocation is schema LatLng.
@@ -113,6 +118,7 @@ type ApplicationLocation struct {
 // ApplicationInput creates an application. Every field is required except the pointers.
 type ApplicationInput struct {
 	Name            string              `json:"name"`
+	NameI18n        map[string]string   `json:"nameI18n"`
 	Phone           string              `json:"phone"`
 	Address         string              `json:"address"`
 	Landmark        *string             `json:"landmark"`
@@ -127,9 +133,13 @@ type ApplicationInput struct {
 }
 
 // ApplicationPatch edits a draft application; nil fields stay as they are. Explicit JSON null is
-// not distinguished from a missing field, so optional fields are cleared with an empty string.
+// not distinguished from a missing field, so optional fields are cleared with an empty string;
+// the logo and cover ids are the exception and take null to remove the image.
 type ApplicationPatch struct {
 	Name            *string              `json:"name"`
+	NameI18n        map[string]string    `json:"nameI18n"`
+	LogoFileID      optionalID           `json:"logoFileId"`
+	CoverFileID     optionalID           `json:"coverFileId"`
 	Phone           *string              `json:"phone"`
 	Address         *string              `json:"address"`
 	Landmark        *string              `json:"landmark"`
@@ -157,12 +167,51 @@ type SubmitInput struct {
 	OTPCode          string    `json:"otpCode"`
 }
 
-// ProfilePatch is updateMyRestaurant's body; nil fields stay as they are.
+// ProfilePatch is updateMyRestaurant's body; nil fields stay as they are. logoFileId and
+// coverFileId take a READY upload of the matching purpose, or null to remove the image.
 type ProfilePatch struct {
-	Description    *string `json:"description"`
-	MinOrderPaise  *int64  `json:"minOrderPaise"`
-	AvgPrepTimeMin *int    `json:"avgPrepTimeMin"`
-	PackagingMode  *string `json:"packagingMode"`
+	NameI18n       map[string]string `json:"nameI18n"`
+	Description    *string           `json:"description"`
+	MinOrderPaise  *int64            `json:"minOrderPaise"`
+	AvgPrepTimeMin *int              `json:"avgPrepTimeMin"`
+	PackagingMode  *string           `json:"packagingMode"`
+	LogoFileID     optionalID        `json:"logoFileId"`
+	CoverFileID    optionalID        `json:"coverFileId"`
+}
+
+// outletMedia is the translated name and images an owner may set on an application or outlet.
+type outletMedia struct {
+	nameI18n    map[string]string
+	logo, cover optionalID
+}
+
+// setOutletMedia checks and stores the translated name, logo and cover inside the caller's
+// transaction. The caller bumps the restaurant version.
+func (s *service) setOutletMedia(ctx context.Context, tx pgx.Tx, userID, restaurantID uuid.UUID, m outletMedia) error {
+	var i18n []byte
+	if m.nameI18n != nil {
+		var err error
+		if i18n, err = cleanI18n("nameI18n", m.nameI18n, 80); err != nil {
+			return err
+		}
+	}
+	fs := files.New(s.deps)
+	for _, f := range []struct {
+		v       optionalID
+		purpose files.Purpose
+		field   string
+	}{{m.logo, files.PurposeRestaurantLogo, "logoFileId"}, {m.cover, files.PurposeRestaurantCover, "coverFileId"}} {
+		if f.v.ID != nil {
+			if err := checkImage(ctx, tx, fs, userID, *f.v.ID, f.purpose, f.field); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := tx.Exec(ctx, `UPDATE restaurants SET name_i18n = coalesce($2, name_i18n),
+		logo_file_id = CASE WHEN $3 THEN $4 ELSE logo_file_id END,
+		cover_file_id = CASE WHEN $5 THEN $6 ELSE cover_file_id END WHERE id = $1`,
+		restaurantID, i18n, m.logo.Set, m.logo.ID, m.cover.Set, m.cover.ID)
+	return err
 }
 
 // membership is a member's standing at one restaurant.
@@ -400,6 +449,10 @@ func (s *service) CreateApplication(ctx context.Context, userID uuid.UUID, in Ap
 	if err := validateApplication(&in, now); err != nil {
 		return ApplicationCreated{}, err
 	}
+	nameI18n, err := cleanI18n("nameI18n", in.NameI18n, 80)
+	if err != nil {
+		return ApplicationCreated{}, err
+	}
 	cityID, zoneID, outside, err := s.placeOutlet(ctx, in.Location)
 	if err != nil {
 		return ApplicationCreated{}, err
@@ -443,11 +496,13 @@ func (s *service) CreateApplication(ctx context.Context, userID uuid.UUID, in Ap
 			localityID = in.LocalityID
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO restaurants (id, city_id, zone_id, locality_id, slug, name, legal_name, status,
-			  diet_type, phone_e164, address_line, landmark, pin_code, location, fssai_license_no, fssai_valid_until, created_by)
+			  diet_type, phone_e164, address_line, landmark, pin_code, location, fssai_license_no, fssai_valid_until, created_by,
+			  name_i18n)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, 'DRAFT', $8, $9, $10, $11, $12,
-			  ST_SetSRID(ST_MakePoint($13, $14), 4326)::geography, $15, $16::date, $17)`,
+			  ST_SetSRID(ST_MakePoint($13, $14), 4326)::geography, $15, $16::date, $17, $18)`,
 			id, cityID, zoneID, localityID, slugify(in.Name, id), in.Name, in.LegalName, in.DietType, in.Phone, in.Address,
-			in.Landmark, in.PinCode, in.Location.Lng, in.Location.Lat, in.FSSAILicenseNo, in.FSSAIValidUntil, userID); err != nil {
+			in.Landmark, in.PinCode, in.Location.Lng, in.Location.Lat, in.FSSAILicenseNo, in.FSSAIValidUntil, userID,
+			nameI18n); err != nil {
 			return err
 		}
 		if err := setCuisines(ctx, tx, id, cuisines); err != nil {
@@ -558,6 +613,9 @@ func (s *service) UpdateApplication(ctx context.Context, userID, restaurantID uu
 				return err
 			}
 		}
+		if err := s.setOutletMedia(ctx, tx, userID, restaurantID, outletMedia{p.NameI18n, p.LogoFileID, p.CoverFileID}); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `UPDATE restaurants SET name = $2, phone_e164 = $3, address_line = $4, landmark = $5,
 			pin_code = $6, diet_type = $7, legal_name = $8, fssai_license_no = $9, fssai_valid_until = $10::date,
 			version = version + 1 WHERE id = $1`,
@@ -662,7 +720,8 @@ const partnerColumns = `r.id, r.name, r.name_i18n, r.slug, r.status, r.status_re
 	r.min_order_paise, r.avg_prep_time_min, r.packaging_mode, r.accepting_orders, r.paused_until, r.pause_reason,
 	r.menu_version, r.agreement_version, r.submitted_at, r.version, ru.role, ru.permissions,
 	coalesce((SELECT array_agg(c.code ORDER BY rc.is_primary DESC, c.sort_order, c.code)
-	            FROM restaurant_cuisines rc JOIN cuisines c ON c.id = rc.cuisine_id WHERE rc.restaurant_id = r.id), '{}')`
+	            FROM restaurant_cuisines rc JOIN cuisines c ON c.id = rc.cuisine_id WHERE rc.restaurant_id = r.id), '{}'),
+	r.logo_file_id, r.cover_file_id`
 
 func scanPartner(row scanner) (PartnerRestaurant, error) {
 	var (
@@ -674,7 +733,8 @@ func scanPartner(row scanner) (PartnerRestaurant, error) {
 		&p.Description, &p.LegalName, &p.Phone, &p.AddressLine, &p.Landmark, &p.PinCode,
 		&p.Location.Lat, &p.Location.Lng, &p.CityID, &p.ZoneID, &p.FSSAILicenseNo, &validUntil,
 		&p.MinOrderPaise, &p.AvgPrepTimeMin, &p.PackagingMode, &p.AcceptingOrders, &p.PausedUntil, &p.PauseReason,
-		&p.MenuVersion, &p.AgreementVersion, &p.SubmittedAt, &p.Version, &p.MyRole, &p.MyPermissions, &p.CuisineCodes)
+		&p.MenuVersion, &p.AgreementVersion, &p.SubmittedAt, &p.Version, &p.MyRole, &p.MyPermissions, &p.CuisineCodes,
+		&p.logoID, &p.coverID)
 	if err != nil {
 		return p, err
 	}
@@ -739,8 +799,17 @@ func (s *service) MyRestaurants(ctx context.Context, userID uuid.UUID) ([]Partne
 	if err != nil {
 		return nil, err
 	}
+	var fileIDs []uuid.UUID
 	for i := range out {
 		out[i].Hours = hoursView(hours[out[i].ID])
+		fileIDs = appendID(appendID(fileIDs, out[i].logoID), out[i].coverID)
+	}
+	images, err := s.publicImages(ctx, fileIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Logo, out[i].Cover = files.Ref(images, out[i].logoID), files.Ref(images, out[i].coverID)
 	}
 	return out, nil
 }
@@ -761,6 +830,11 @@ func (s *service) PartnerRestaurant(ctx context.Context, userID, restaurantID uu
 		return PartnerRestaurant{}, err
 	}
 	p.Hours = hoursView(hours[restaurantID])
+	images, err := s.publicImages(ctx, appendID(appendID(nil, p.logoID), p.coverID))
+	if err != nil {
+		return PartnerRestaurant{}, err
+	}
+	p.Logo, p.Cover = files.Ref(images, p.logoID), files.Ref(images, p.coverID)
 	return p, nil
 }
 
@@ -794,6 +868,9 @@ func (s *service) UpdateProfile(ctx context.Context, userID, restaurantID uuid.U
 			return err
 		}
 		if err := checkVersion(m, ifMatch); err != nil {
+			return err
+		}
+		if err := s.setOutletMedia(ctx, tx, userID, restaurantID, outletMedia{p.NameI18n, p.LogoFileID, p.CoverFileID}); err != nil {
 			return err
 		}
 		var desc *string
