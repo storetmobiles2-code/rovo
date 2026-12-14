@@ -10,6 +10,7 @@ import (
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/files"
 	pgeo "github.com/storetmobiles2-code/rovo/backend/internal/platform/geo"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/money"
 )
@@ -39,6 +40,8 @@ type restaurantRow struct {
 	closedNow          bool // inside a planned closure
 	tz                 *time.Location
 	slots              []slot
+	logoID, coverID    *uuid.UUID
+	logo, cover        *files.Image
 }
 
 // restaurantFilter selects live restaurants. Zero fields do not filter.
@@ -75,7 +78,8 @@ func (s *service) loadRestaurants(ctx context.Context, f restaurantFilter, now t
 		                  WHERE rc.restaurant_id = r.id AND cu.is_active), '{}'),
 		       COALESCE(ra.rating_count, 0), COALESCE(ra.stars_sum, 0),
 		       EXISTS (SELECT 1 FROM restaurant_closures cl
-		                WHERE cl.restaurant_id = r.id AND cl.starts_at <= $1 AND cl.ends_at > $1)
+		                WHERE cl.restaurant_id = r.id AND cl.starts_at <= $1 AND cl.ends_at > $1),
+		       r.logo_file_id, r.cover_file_id
 		  FROM restaurants r
 		  JOIN cities c ON c.id = r.city_id
 		  LEFT JOIN rating_aggregates ra ON ra.target_type = 'RESTAURANT' AND ra.target_id = r.id
@@ -105,7 +109,7 @@ func (s *service) loadRestaurants(ctx context.Context, f restaurantFilter, now t
 		if err := rows.Scan(&r.id, &r.cityID, &zone, &r.name, &i18n, &r.description, &r.dietType,
 			&r.location.Lat, &r.location.Lng, &r.maxRadiusM, &r.prepMin, &r.costForTwoPaise, &r.acceptingOrders,
 			&r.pausedUntil, &r.menuVersion, &r.fssai, &r.addressLine, &r.landmark, &r.pinCode, &tz,
-			&r.cuisines, &r.cuisineCodes, &r.ratingCount, &r.starsSum, &r.closedNow); err != nil {
+			&r.cuisines, &r.cuisineCodes, &r.ratingCount, &r.starsSum, &r.closedNow, &r.logoID, &r.coverID); err != nil {
 			return nil, err
 		}
 		if zone != nil {
@@ -125,6 +129,17 @@ func (s *service) loadRestaurants(ctx context.Context, f restaurantFilter, now t
 	}
 	if len(out) == 0 {
 		return nil, nil
+	}
+	var fileIDs []uuid.UUID
+	for _, r := range out {
+		fileIDs = appendID(appendID(fileIDs, r.logoID), r.coverID)
+	}
+	images, err := s.publicImages(ctx, fileIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].logo, out[i].cover = files.Ref(images, out[i].logoID), files.Ref(images, out[i].coverID)
 	}
 
 	hours, err := s.deps.Pool.Query(ctx, `SELECT restaurant_id, day_of_week,
@@ -175,25 +190,26 @@ func (s *service) Cuisines(ctx context.Context, cityID uuid.UUID) ([]Cuisine, er
 }
 
 // itemColumns is the menu_items select list scanned by scanItem (table alias mi).
-const itemColumns = `mi.id, mi.restaurant_id, mi.category_id, mi.name, mi.name_i18n, mi.description, mi.veg_type,
-	mi.price_paise, mi.packaging_paise, mi.is_available, mi.unavailable_until, mi.is_recommended, mi.spice_level, mi.serves,
-	mi.version`
+const itemColumns = `mi.id, mi.restaurant_id, mi.category_id, mi.name, mi.name_i18n, mi.description, mi.description_i18n,
+	mi.veg_type, mi.price_paise, mi.packaging_paise, mi.image_file_id, mi.is_available, mi.unavailable_until, mi.is_recommended,
+	mi.spice_level, mi.serves, mi.version`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanItem(row scanner, now time.Time) (MenuItem, error) {
 	var (
 		it               MenuItem
-		i18n             []byte
+		i18n, descI18n   []byte
 		price, packaging int64
 		available        bool
 		until            *time.Time
 	)
-	if err := row.Scan(&it.ID, &it.restaurantID, &it.categoryID, &it.Name, &i18n, &it.Description, &it.VegType,
-		&price, &packaging, &available, &until, &it.IsRecommended, &it.SpiceLevel, &it.Serves, &it.version); err != nil {
+	if err := row.Scan(&it.ID, &it.restaurantID, &it.categoryID, &it.Name, &i18n, &it.Description, &descI18n, &it.VegType,
+		&price, &packaging, &it.imageFileID, &available, &until, &it.IsRecommended, &it.SpiceLevel, &it.Serves,
+		&it.version); err != nil {
 		return MenuItem{}, err
 	}
-	it.NameI18n = i18nMap(i18n)
+	it.NameI18n, it.DescriptionI18n = i18nMap(i18n), i18nMap(descI18n)
 	it.Price, it.Packaging = money.INR(money.Paise(price)), money.INR(money.Paise(packaging))
 	// An item switched off "until 6 pm" is orderable again once that time has passed.
 	it.IsAvailable = available || (until != nil && !until.After(now))
@@ -296,6 +312,9 @@ func (s *service) loadMenu(ctx context.Context, restaurantID uuid.UUID, partner 
 	if err := irows.Err(); err != nil {
 		return Menu{}, err
 	}
+	if err := s.attachItemImages(ctx, items); err != nil {
+		return Menu{}, err
+	}
 
 	vrows, err := pool.Query(ctx, `SELECT v.menu_item_id, v.id, v.name, v.name_i18n, v.price_paise, v.is_default, v.is_available
 		FROM item_variants v JOIN menu_items mi ON mi.id = v.menu_item_id
@@ -345,7 +364,7 @@ func (s *service) loadMenu(ctx context.Context, restaurantID uuid.UUID, partner 
 		return Menu{}, err
 	}
 
-	crows, err := pool.Query(ctx, `SELECT id, name, name_i18n FROM menu_categories
+	crows, err := pool.Query(ctx, `SELECT id, name, name_i18n, is_active, version FROM menu_categories
 		WHERE restaurant_id = $1 AND (is_active OR $2) AND archived_at IS NULL ORDER BY sort_order, name`, restaurantID, partner)
 	if err != nil {
 		return Menu{}, err
@@ -354,11 +373,18 @@ func (s *service) loadMenu(ctx context.Context, restaurantID uuid.UUID, partner 
 	m.Categories = []MenuCategory{}
 	for crows.Next() {
 		c := MenuCategory{Items: []MenuItem{}}
-		var i18n []byte
-		if err := crows.Scan(&c.ID, &c.Name, &i18n); err != nil {
+		var (
+			i18n    []byte
+			active  bool
+			version int
+		)
+		if err := crows.Scan(&c.ID, &c.Name, &i18n, &active, &version); err != nil {
 			return Menu{}, err
 		}
 		c.NameI18n = i18nMap(i18n)
+		if partner {
+			c.IsActive, c.Version = &active, version
+		}
 		for _, it := range items {
 			if it.categoryID == c.ID {
 				c.Items = append(c.Items, *it)
@@ -389,13 +415,55 @@ func (s *service) searchItems(ctx context.Context, restaurantIDs []uuid.UUID, lo
 		return nil, err
 	}
 	defer rows.Close()
-	var out []MenuItem
+	var out []*MenuItem
 	for rows.Next() {
 		it, err := scanItem(rows, now)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, it)
+		out = append(out, &it)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if err := s.attachItemImages(ctx, out); err != nil {
+		return nil, err
+	}
+	items := make([]MenuItem, len(out))
+	for i, it := range out {
+		items[i] = *it
+	}
+	return items, nil
+}
+
+// publicImages resolves file ids to public images; ids with no usable image are left out.
+func (s *service) publicImages(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]files.Image, error) {
+	if len(ids) == 0 {
+		return map[uuid.UUID]files.Image{}, nil
+	}
+	return files.New(s.deps).PublicImages(ctx, s.deps.Pool, ids)
+}
+
+// attachItemImages fills each item's image from its image file.
+func (s *service) attachItemImages(ctx context.Context, items []*MenuItem) error {
+	var ids []uuid.UUID
+	for _, it := range items {
+		ids = appendID(ids, it.imageFileID)
+	}
+	images, err := s.publicImages(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		it.Image = files.Ref(images, it.imageFileID)
+	}
+	return nil
+}
+
+func appendID(ids []uuid.UUID, id *uuid.UUID) []uuid.UUID {
+	if id != nil {
+		ids = append(ids, *id)
+	}
+	return ids
 }

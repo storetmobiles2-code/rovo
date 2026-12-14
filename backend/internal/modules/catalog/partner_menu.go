@@ -2,7 +2,6 @@ package catalog
 
 import (
 	"context"
-	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/files"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/money"
 )
 
@@ -35,20 +35,31 @@ type CategoryInput struct {
 	SortOrder *int              `json:"sortOrder"`
 }
 
-// ItemInput is createMenuItem's body; ItemPatch reuses it with every field optional.
+// CategoryPatch is updateMenuCategory's body; nil fields stay as they are. A nameI18n replaces
+// the stored translations as a whole.
+type CategoryPatch struct {
+	Name      *string           `json:"name"`
+	NameI18n  map[string]string `json:"nameI18n"`
+	SortOrder *int              `json:"sortOrder"`
+	IsActive  *bool             `json:"isActive"`
+}
+
+// ItemInput is createMenuItem's body; ItemPatch reuses it with every field optional. The
+// translation maps replace the stored ones as a whole; imageFileId null removes the photo.
 type ItemInput struct {
-	CategoryID    *uuid.UUID        `json:"categoryId"`
-	Name          *string           `json:"name"`
-	NameI18n      map[string]string `json:"nameI18n"`
-	Description   *string           `json:"description"`
-	VegType       *string           `json:"vegType"`
-	Price         *money.Money      `json:"price"`
-	Packaging     *money.Money      `json:"packaging"`
-	ImageFileID   *uuid.UUID        `json:"imageFileId"`
-	IsRecommended *bool             `json:"isRecommended"`
-	SpiceLevel    *int              `json:"spiceLevel"`
-	Serves        *int              `json:"serves"`
-	AddonGroupIDs []uuid.UUID       `json:"addonGroupIds"`
+	CategoryID      *uuid.UUID        `json:"categoryId"`
+	Name            *string           `json:"name"`
+	NameI18n        map[string]string `json:"nameI18n"`
+	Description     *string           `json:"description"`
+	DescriptionI18n map[string]string `json:"descriptionI18n"`
+	VegType         *string           `json:"vegType"`
+	Price           *money.Money      `json:"price"`
+	Packaging       *money.Money      `json:"packaging"`
+	ImageFileID     optionalID        `json:"imageFileId"`
+	IsRecommended   *bool             `json:"isRecommended"`
+	SpiceLevel      *int              `json:"spiceLevel"`
+	Serves          *int              `json:"serves"`
+	AddonGroupIDs   []uuid.UUID       `json:"addonGroupIds"`
 }
 
 // AvailabilityInput is setMenuItemAvailability's body.
@@ -59,17 +70,19 @@ type AvailabilityInput struct {
 
 // AddonInput is one add-on in an add-on group.
 type AddonInput struct {
-	Name    string      `json:"name"`
-	Price   money.Money `json:"price"`
-	VegType string      `json:"vegType"`
+	Name     string            `json:"name"`
+	NameI18n map[string]string `json:"nameI18n"`
+	Price    money.Money       `json:"price"`
+	VegType  string            `json:"vegType"`
 }
 
 // AddonGroupInput is createAddonGroup's body.
 type AddonGroupInput struct {
-	Name      string       `json:"name"`
-	MinSelect int          `json:"minSelect"`
-	MaxSelect int          `json:"maxSelect"`
-	Addons    []AddonInput `json:"addons"`
+	Name      string            `json:"name"`
+	NameI18n  map[string]string `json:"nameI18n"`
+	MinSelect int               `json:"minSelect"`
+	MaxSelect int               `json:"maxSelect"`
+	Addons    []AddonInput      `json:"addons"`
 }
 
 func validVeg(v string) bool { return v == "VEG" || v == "NON_VEG" || v == "EGG" }
@@ -82,19 +95,6 @@ func checkMoney(field string, m *money.Money, maxPaise int64) error {
 		return fieldErr(field+".amountPaise", "OUT_OF_RANGE", "price is out of range")
 	}
 	return nil
-}
-
-func cleanI18n(m map[string]string) ([]byte, error) {
-	out := map[string]string{}
-	for k, v := range m {
-		if !localeRe.MatchString(k) {
-			return nil, fieldErr("nameI18n", "INVALID_LOCALE", k+" is not a language code")
-		}
-		if v = strings.TrimSpace(v); v != "" {
-			out[k] = v
-		}
-	}
-	return json.Marshal(out)
 }
 
 // menuEditor loads an approved member who may change the menu, locking the restaurant row so
@@ -136,11 +136,12 @@ func (s *service) CreateCategory(ctx context.Context, userID, restaurantID uuid.
 	if restrictedTerm(in.Name) != "" {
 		return MenuCategory{}, fieldErr("name", "RESTRICTED_TERM", "alcohol and tobacco cannot be listed")
 	}
-	i18n, err := cleanI18n(in.NameI18n)
+	i18n, err := cleanI18n("nameI18n", in.NameI18n, 60)
 	if err != nil {
 		return MenuCategory{}, err
 	}
-	c := MenuCategory{ID: s.deps.IDs.NewID(), Name: in.Name, NameI18n: i18nMap(i18n), Items: []MenuItem{}}
+	active := true
+	c := MenuCategory{ID: s.deps.IDs.NewID(), Name: in.Name, NameI18n: i18nMap(i18n), Items: []MenuItem{}, IsActive: &active, Version: 1}
 	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		if _, _, err := s.menuEditor(ctx, tx, userID, restaurantID); err != nil {
 			return err
@@ -165,12 +166,84 @@ func (s *service) CreateCategory(ctx context.Context, userID, restaurantID uuid.
 	return c, err
 }
 
+// UpdateCategory renames, translates, reorders or hides a category (If-Match on its version).
+// A hidden category and its items leave the public menu.
+func (s *service) UpdateCategory(ctx context.Context, userID, restaurantID, categoryID uuid.UUID, ifMatch int, p CategoryPatch) (MenuCategory, error) {
+	err := db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
+		if _, _, err := s.menuEditor(ctx, tx, userID, restaurantID); err != nil {
+			return err
+		}
+		var (
+			name    string
+			i18n    []byte
+			sort    int
+			active  bool
+			version int
+		)
+		err := tx.QueryRow(ctx, `SELECT name, name_i18n, sort_order, is_active, version FROM menu_categories
+			WHERE id = $1 AND restaurant_id = $2 AND archived_at IS NULL FOR UPDATE`, categoryID, restaurantID).
+			Scan(&name, &i18n, &sort, &active, &version)
+		if db.IsNoRows(err) {
+			return apperr.NotFound("Menu category not found.")
+		}
+		if err != nil {
+			return err
+		}
+		if ifMatch != version {
+			return apperr.PreconditionFailed(version)
+		}
+		if p.Name != nil {
+			name = strings.TrimSpace(*p.Name)
+			if n := len([]rune(name)); n < 1 || n > 60 {
+				return fieldErr("name", "OUT_OF_RANGE", "use 1 to 60 characters")
+			}
+			if restrictedTerm(name) != "" {
+				return fieldErr("name", "RESTRICTED_TERM", "alcohol and tobacco cannot be listed")
+			}
+		}
+		if p.NameI18n != nil {
+			if i18n, err = cleanI18n("nameI18n", p.NameI18n, 60); err != nil {
+				return err
+			}
+		}
+		if p.SortOrder != nil {
+			sort = *p.SortOrder
+		}
+		if p.IsActive != nil {
+			active = *p.IsActive
+		}
+		_, err = tx.Exec(ctx, `UPDATE menu_categories SET name = $3, name_i18n = $4, sort_order = $5, is_active = $6,
+			version = version + 1 WHERE id = $1 AND restaurant_id = $2`, categoryID, restaurantID, name, i18n, sort, active)
+		if db.IsUniqueViolation(err) {
+			return apperr.Conflict(apperr.CodeDuplicate, "A category with this name already exists.")
+		}
+		if err != nil {
+			return err
+		}
+		return bumpMenu(ctx, tx, restaurantID)
+	})
+	if err != nil {
+		return MenuCategory{}, err
+	}
+	m, err := s.loadMenu(ctx, restaurantID, true)
+	if err != nil {
+		return MenuCategory{}, err
+	}
+	for _, c := range m.Categories {
+		if c.ID == categoryID {
+			return c, nil
+		}
+	}
+	return MenuCategory{}, apperr.NotFound("Menu category not found.")
+}
+
 // itemState is an item's stored fields, patched and then validated as a whole.
 type itemState struct {
 	categoryID              uuid.UUID
 	name                    string
-	i18n                    []byte
+	i18n, descI18n          []byte
 	description             *string
+	image                   *uuid.UUID
 	vegType                 string
 	pricePaise, packagePais int64
 	recommended             bool
@@ -190,8 +263,8 @@ func applyItem(st *itemState, in ItemInput, create bool) error {
 			return fieldErr("price", "REQUIRED", "set a price")
 		}
 	}
-	if in.ImageFileID != nil {
-		return fieldErr("imageFileId", "NOT_SUPPORTED", "photo uploads are not available yet")
+	if in.ImageFileID.Set {
+		st.image = in.ImageFileID.ID
 	}
 	if in.CategoryID != nil {
 		st.categoryID = *in.CategoryID
@@ -200,7 +273,7 @@ func applyItem(st *itemState, in ItemInput, create bool) error {
 		st.name = strings.TrimSpace(*in.Name)
 	}
 	if in.NameI18n != nil {
-		b, err := cleanI18n(in.NameI18n)
+		b, err := cleanI18n("nameI18n", in.NameI18n, 80)
 		if err != nil {
 			return err
 		}
@@ -208,6 +281,13 @@ func applyItem(st *itemState, in ItemInput, create bool) error {
 	}
 	if in.Description != nil {
 		st.description = trimPtr(in.Description)
+	}
+	if in.DescriptionI18n != nil {
+		b, err := cleanI18n("descriptionI18n", in.DescriptionI18n, 300)
+		if err != nil {
+			return err
+		}
+		st.descI18n = b
 	}
 	if in.VegType != nil {
 		st.vegType = *in.VegType
@@ -337,7 +417,7 @@ func (s *service) partnerItem(ctx context.Context, restaurantID, itemID uuid.UUI
 
 // CreateItem adds a menu item.
 func (s *service) CreateItem(ctx context.Context, userID, restaurantID uuid.UUID, in ItemInput) (MenuItem, error) {
-	st := itemState{i18n: []byte("{}")}
+	st := itemState{i18n: []byte("{}"), descI18n: []byte("{}")}
 	if err := applyItem(&st, in, true); err != nil {
 		return MenuItem{}, err
 	}
@@ -350,16 +430,21 @@ func (s *service) CreateItem(ctx context.Context, userID, restaurantID uuid.UUID
 		if err := checkItemLinks(ctx, tx, restaurantID, diet, st, in.AddonGroupIDs); err != nil {
 			return err
 		}
+		if st.image != nil {
+			if err := checkImage(ctx, tx, files.New(s.deps), userID, *st.image, files.PurposeMenuImage, "imageFileId"); err != nil {
+				return err
+			}
+		}
 		var sort int
 		if err := tx.QueryRow(ctx, `SELECT coalesce(max(sort_order), 0) + 10 FROM menu_items WHERE category_id = $1`,
 			st.categoryID).Scan(&sort); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO menu_items (id, restaurant_id, category_id, name, name_i18n, description,
-			  veg_type, price_paise, packaging_paise, is_recommended, spice_level, serves, sort_order)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-			id, restaurantID, st.categoryID, st.name, st.i18n, st.description, st.vegType, st.pricePaise, st.packagePais,
-			st.recommended, st.spice, st.serves, sort); err != nil {
+			  description_i18n, veg_type, price_paise, packaging_paise, image_file_id, is_recommended, spice_level, serves, sort_order)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			id, restaurantID, st.categoryID, st.name, st.i18n, st.description, st.descI18n, st.vegType, st.pricePaise,
+			st.packagePais, st.image, st.recommended, st.spice, st.serves, sort); err != nil {
 			return err
 		}
 		if err := linkGroups(ctx, tx, restaurantID, id, in.AddonGroupIDs); err != nil {
@@ -379,11 +464,11 @@ func lockItem(ctx context.Context, tx pgx.Tx, restaurantID, itemID uuid.UUID) (i
 		st      itemState
 		version int
 	)
-	err := tx.QueryRow(ctx, `SELECT category_id, name, name_i18n, description, veg_type, price_paise, packaging_paise,
-		       is_recommended, spice_level, serves, version
+	err := tx.QueryRow(ctx, `SELECT category_id, name, name_i18n, description, description_i18n, veg_type, price_paise,
+		       packaging_paise, image_file_id, is_recommended, spice_level, serves, version
 		  FROM menu_items WHERE id = $1 AND restaurant_id = $2 AND archived_at IS NULL FOR UPDATE`, itemID, restaurantID).
-		Scan(&st.categoryID, &st.name, &st.i18n, &st.description, &st.vegType, &st.pricePaise, &st.packagePais,
-			&st.recommended, &st.spice, &st.serves, &version)
+		Scan(&st.categoryID, &st.name, &st.i18n, &st.description, &st.descI18n, &st.vegType, &st.pricePaise,
+			&st.packagePais, &st.image, &st.recommended, &st.spice, &st.serves, &version)
 	if db.IsNoRows(err) {
 		return st, 0, apperr.NotFound("Menu item not found.")
 	}
@@ -404,8 +489,14 @@ func (s *service) UpdateItem(ctx context.Context, userID, restaurantID, itemID u
 		if ifMatch != version {
 			return apperr.PreconditionFailed(version)
 		}
+		before := st.image
 		if err := applyItem(&st, in, false); err != nil {
 			return err
+		}
+		if st.image != nil && (before == nil || *before != *st.image) {
+			if err := checkImage(ctx, tx, files.New(s.deps), userID, *st.image, files.PurposeMenuImage, "imageFileId"); err != nil {
+				return err
+			}
 		}
 		groups := in.AddonGroupIDs
 		if groups == nil {
@@ -431,10 +522,10 @@ func (s *service) UpdateItem(ctx context.Context, userID, restaurantID, itemID u
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE menu_items SET category_id = $3, name = $4, name_i18n = $5, description = $6,
-			veg_type = $7, price_paise = $8, packaging_paise = $9, is_recommended = $10, spice_level = $11, serves = $12,
-			version = version + 1 WHERE id = $1 AND restaurant_id = $2`,
-			itemID, restaurantID, st.categoryID, st.name, st.i18n, st.description, st.vegType, st.pricePaise, st.packagePais,
-			st.recommended, st.spice, st.serves); err != nil {
+			description_i18n = $7, veg_type = $8, price_paise = $9, packaging_paise = $10, image_file_id = $11,
+			is_recommended = $12, spice_level = $13, serves = $14, version = version + 1 WHERE id = $1 AND restaurant_id = $2`,
+			itemID, restaurantID, st.categoryID, st.name, st.i18n, st.description, st.descI18n, st.vegType, st.pricePaise,
+			st.packagePais, st.image, st.recommended, st.spice, st.serves); err != nil {
 			return err
 		}
 		if in.AddonGroupIDs != nil {
@@ -516,8 +607,13 @@ func (s *service) CreateAddonGroup(ctx context.Context, userID, restaurantID uui
 	if in.MaxSelect > len(in.Addons) {
 		return AddonGroup{}, fieldErr("maxSelect", "OUT_OF_RANGE", "cannot pick more add-ons than the group has")
 	}
-	g := AddonGroup{ID: s.deps.IDs.NewID(), Name: in.Name, NameI18n: map[string]string{}, MinSelect: in.MinSelect,
+	groupI18n, err := cleanI18n("nameI18n", in.NameI18n, 60)
+	if err != nil {
+		return AddonGroup{}, err
+	}
+	g := AddonGroup{ID: s.deps.IDs.NewID(), Name: in.Name, NameI18n: i18nMap(groupI18n), MinSelect: in.MinSelect,
 		MaxSelect: in.MaxSelect, Addons: []Addon{}}
+	addonI18n := make([][]byte, len(in.Addons))
 	for i := range in.Addons {
 		a := &in.Addons[i]
 		a.Name = strings.TrimSpace(a.Name)
@@ -534,24 +630,27 @@ func (s *service) CreateAddonGroup(ctx context.Context, userID, restaurantID uui
 		if err := checkMoney(f+".price", &a.Price, maxAddonPricePaise); err != nil {
 			return AddonGroup{}, err
 		}
-		g.Addons = append(g.Addons, Addon{ID: s.deps.IDs.NewID(), Name: a.Name, NameI18n: map[string]string{},
+		if addonI18n[i], err = cleanI18n(f+".nameI18n", a.NameI18n, 60); err != nil {
+			return AddonGroup{}, err
+		}
+		g.Addons = append(g.Addons, Addon{ID: s.deps.IDs.NewID(), Name: a.Name, NameI18n: i18nMap(addonI18n[i]),
 			Price: money.INR(money.Paise(a.Price.AmountPaise)), VegType: a.VegType, IsAvailable: true})
 	}
-	err := db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
+	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		_, diet, err := s.menuEditor(ctx, tx, userID, restaurantID)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO addon_groups (id, restaurant_id, name, min_select, max_select)
-			VALUES ($1, $2, $3, $4, $5)`, g.ID, restaurantID, g.Name, g.MinSelect, g.MaxSelect); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO addon_groups (id, restaurant_id, name, name_i18n, min_select, max_select)
+			VALUES ($1, $2, $3, $4, $5, $6)`, g.ID, restaurantID, g.Name, groupI18n, g.MinSelect, g.MaxSelect); err != nil {
 			return err
 		}
 		for i, a := range g.Addons {
 			if diet == "PURE_VEG" && a.VegType != "VEG" {
 				return fieldErr("addons["+itoa(i)+"].vegType", "DIET_MISMATCH", "a pure-veg outlet can only list veg add-ons")
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO addons (id, addon_group_id, name, price_paise, veg_type, sort_order)
-				VALUES ($1, $2, $3, $4, $5, $6)`, a.ID, g.ID, a.Name, a.Price.AmountPaise, a.VegType, i); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO addons (id, addon_group_id, name, name_i18n, price_paise, veg_type, sort_order)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)`, a.ID, g.ID, a.Name, addonI18n[i], a.Price.AmountPaise, a.VegType, i); err != nil {
 				return err
 			}
 		}

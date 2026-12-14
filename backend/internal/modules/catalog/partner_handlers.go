@@ -31,6 +31,7 @@ func (s *service) registerPartnerRoutes(mux *httpx.Mux) {
 	h("POST /api/v1/partner/restaurants/{restaurantId}/resume", s.handleResume)
 	h("GET /api/v1/partner/restaurants/{restaurantId}/menu", s.handlePartnerMenu)
 	h("POST /api/v1/partner/restaurants/{restaurantId}/menu-categories", s.handleCreateCategory)
+	h("PATCH /api/v1/partner/restaurants/{restaurantId}/menu-categories/{id}", s.handleUpdateCategory)
 	h("POST /api/v1/partner/restaurants/{restaurantId}/menu-items", s.handleCreateItem)
 	h("PATCH /api/v1/partner/restaurants/{restaurantId}/menu-items/{id}", s.handleUpdateItem)
 	h("DELETE /api/v1/partner/restaurants/{restaurantId}/menu-items/{id}", s.handleArchiveItem)
@@ -310,7 +311,32 @@ func (s *service) handleCreateCategory(w http.ResponseWriter, r *http.Request, u
 		if err != nil {
 			return err
 		}
+		setETag(w, c.Version)
 		httpx.JSON(w, http.StatusCreated, c)
+		return nil
+	})
+}
+
+func (s *service) handleUpdateCategory(w http.ResponseWriter, r *http.Request, uid uuid.UUID) {
+	withRestaurant(w, r, func(rid uuid.UUID) error {
+		id, err := pathID(r, "id", "Menu category")
+		if err != nil {
+			return err
+		}
+		v, err := ifMatch(r)
+		if err != nil {
+			return err
+		}
+		in, err := httpx.DecodeJSON[CategoryPatch](w, r, 8<<10)
+		if err != nil {
+			return err
+		}
+		c, err := s.UpdateCategory(r.Context(), uid, rid, id, v, in)
+		if err != nil {
+			return err
+		}
+		setETag(w, c.Version)
+		httpx.JSON(w, http.StatusOK, c)
 		return nil
 	})
 }
