@@ -1,8 +1,9 @@
 // Package catalog owns restaurant onboarding, profile and hours, menu categories/items/variants/
 // add-on groups, availability and public discovery/search (charter §3, doc 05).
 //
-// Implemented: the public read side — cuisines, discovery for a pin, restaurant detail, menu and
-// search. Partner and admin write endpoints (onboarding, menu editing) are not implemented yet.
+// Implemented: the public read side (cuisines, discovery for a pin, restaurant detail, menu and
+// search, with images and Telugu names), onboarding and KYC, partner outlet and menu editing,
+// and admin review.
 package catalog
 
 import (
@@ -17,6 +18,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/geo"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/files"
 	pgeo "github.com/storetmobiles2-code/rovo/backend/internal/platform/geo"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/money"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
@@ -35,6 +37,43 @@ type Service interface {
 	Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error)
 	// Search finds restaurants and dishes by name among the restaurants that deliver to a pin.
 	Search(ctx context.Context, text string, pin pgeo.Point) (SearchResult, error)
+	// PricingMenu returns what the quote engine needs to price a cart at a live restaurant: its
+	// ordering state, location and packaging policy, and the requested items as listed now.
+	PricingMenu(ctx context.Context, restaurantID uuid.UUID, itemIDs []uuid.UUID) (PricingMenu, error)
+}
+
+// PricingMenu is a live restaurant as the quote engine sees it (doc 10 §5.1).
+type PricingMenu struct {
+	RestaurantID uuid.UUID
+	CityID       uuid.UUID
+	ZoneID       uuid.UUID
+	Location     pgeo.Point
+	MaxRadiusM   int
+	PrepMin      int
+	MenuVersion  int
+	Timezone     *time.Location
+	// Availability is OPEN, CLOSED or PAUSED right now. ZonePaused is set when the pause comes
+	// from the restaurant's zone rather than the outlet (RESTAURANT_ZONE_PAUSED).
+	Availability Availability
+	ZonePaused   bool
+	OpensAt      *string
+	// PackagingMode is PER_ITEM, PER_ORDER or NONE (BR-FEE-004).
+	PackagingMode          string
+	PackagingPerOrderPaise int64
+	MinOrderPaise          int64
+	// Items holds every requested item that belongs to the restaurant, keyed by id. An id that
+	// is not the restaurant's is absent.
+	Items map[uuid.UUID]PricingItem
+}
+
+// PricingItem is one menu item with the fields pricing needs beyond the public menu shape.
+type PricingItem struct {
+	MenuItem
+	// Listed is false for an archived item or one in a hidden category: it cannot be ordered.
+	Listed      bool
+	TaxCategory string
+	// VariantPackagingPaise holds the variants that override the item's packaging charge.
+	VariantPackagingPaise map[uuid.UUID]int64
 }
 
 // Availability is why a restaurant can or cannot take an order for a pin right now.
@@ -73,7 +112,7 @@ type RestaurantCard struct {
 	ID           uuid.UUID         `json:"id"`
 	Name         string            `json:"name"`
 	NameI18n     map[string]string `json:"nameI18n"`
-	Image        *struct{}         `json:"image"` // media uploads are not built yet; always null
+	Image        *files.Image      `json:"image"` // the cover, else the logo, else null
 	Cuisines     []string          `json:"cuisines"`
 	DietType     string            `json:"dietType"`
 	Rating       Rating            `json:"rating"`
@@ -112,6 +151,8 @@ type RestaurantDetail struct {
 	Location       pgeo.Point              `json:"location"`
 	Serviceability *geo.ServiceabilityView `json:"serviceability,omitempty"`
 	Hours          []DaySlots              `json:"hours"`
+	Logo           *files.Image            `json:"logo"`
+	Cover          *files.Image            `json:"cover"`
 	MenuVersion    int                     `json:"-"`
 }
 
@@ -166,6 +207,10 @@ type MenuCategory struct {
 	Name     string            `json:"name"`
 	NameI18n map[string]string `json:"nameI18n"`
 	Items    []MenuItem        `json:"items"`
+	// IsActive and Version are set only in the partner (editing) view; the public menu shows
+	// active categories only.
+	IsActive *bool `json:"isActive,omitempty"`
+	Version  int   `json:"version,omitempty"`
 }
 
 // MenuItem is schema MenuItem.
@@ -174,10 +219,11 @@ type MenuItem struct {
 	Name             string            `json:"name"`
 	NameI18n         map[string]string `json:"nameI18n"`
 	Description      *string           `json:"description"`
+	DescriptionI18n  map[string]string `json:"descriptionI18n"`
 	VegType          string            `json:"vegType"`
 	Price            money.Money       `json:"price"`
 	Packaging        money.Money       `json:"packaging"`
-	Image            *struct{}         `json:"image"`
+	Image            *files.Image      `json:"image"`
 	IsAvailable      bool              `json:"isAvailable"`
 	UnavailableUntil *time.Time        `json:"unavailableUntil"`
 	IsRecommended    bool              `json:"isRecommended"`
@@ -191,6 +237,7 @@ type MenuItem struct {
 	categoryID   uuid.UUID
 	restaurantID uuid.UUID
 	version      int
+	imageFileID  *uuid.UUID
 }
 
 // ItemVariant is schema ItemVariant.
@@ -274,8 +321,11 @@ func (s *service) coverageFor(ctx context.Context, pin pgeo.Point) (geo.Coverage
 // is false when the pin is beyond the delivery radius or outside every fee slab.
 func (s *service) card(r *restaurantRow, cov *geo.Coverage, pausedZones map[uuid.UUID]bool, now time.Time) (c RestaurantCard, reachable bool) {
 	c = RestaurantCard{
-		ID: r.id, Name: r.name, NameI18n: r.nameI18n, Cuisines: r.cuisines, cuisineCodes: r.cuisineCodes,
+		ID: r.id, Name: r.name, NameI18n: r.nameI18n, Image: r.cover, Cuisines: r.cuisines, cuisineCodes: r.cuisineCodes,
 		DietType: r.dietType, Rating: Rating{Count: r.ratingCount},
+	}
+	if c.Image == nil {
+		c.Image = r.logo
 	}
 	if r.ratingCount > 0 {
 		avg := math.Round(float64(r.starsSum)/float64(r.ratingCount)*10) / 10
@@ -472,7 +522,8 @@ func (s *service) Restaurant(ctx context.Context, id uuid.UUID, pin *pgeo.Point)
 
 	d := RestaurantDetail{
 		Description: r.description, FSSAILicenseNo: r.fssai, AddressLine: r.addressLine, Landmark: r.landmark,
-		PinCode: r.pinCode, Location: r.location, Hours: hoursView(r.slots), MenuVersion: r.menuVersion,
+		PinCode: r.pinCode, Location: r.location, Hours: hoursView(r.slots), Logo: r.logo, Cover: r.cover,
+		MenuVersion: r.menuVersion,
 	}
 	if pin == nil {
 		d.RestaurantCard, _ = s.card(r, nil, paused, now)

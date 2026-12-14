@@ -14,6 +14,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/files"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/obs"
 )
 
@@ -33,33 +34,38 @@ var reviewRoles = []auth.Role{auth.RoleAdminSuper, auth.RoleAdminOps}
 
 // AdminRestaurant is the admin view of a restaurant or application.
 type AdminRestaurant struct {
-	ID                 uuid.UUID  `json:"id"`
-	Name               string     `json:"name"`
-	Slug               string     `json:"slug"`
-	Status             string     `json:"status"`
-	StatusReason       *string    `json:"statusReason"`
-	ReviewNote         *string    `json:"reviewNote"`
-	CityID             uuid.UUID  `json:"cityId"`
-	ZoneID             *uuid.UUID `json:"zoneId"`
-	DietType           string     `json:"dietType"`
-	CuisineCodes       []string   `json:"cuisineCodes"`
-	LegalName          *string    `json:"legalName"`
-	Phone              string     `json:"phone"`
-	AddressLine        string     `json:"addressLine"`
-	PinCode            string     `json:"pinCode"`
-	FSSAILicenseNo     *string    `json:"fssaiLicenseNo"`
-	FSSAIValidUntil    *string    `json:"fssaiValidUntil"`
-	AgreementVersion   *string    `json:"agreementVersion"`
-	SubmittedAt        *time.Time `json:"submittedAt"`
-	ApprovedAt         *time.Time `json:"approvedAt"`
-	AcceptingOrders    bool       `json:"acceptingOrders"`
-	MaxDeliveryRadiusM int        `json:"maxDeliveryRadiusM"`
-	MenuItems          int        `json:"menuItems"`
-	Owner              *OwnerRef  `json:"owner"`
-	Version            int        `json:"version"`
-	CreatedAt          time.Time  `json:"createdAt"`
+	ID                 uuid.UUID         `json:"id"`
+	Name               string            `json:"name"`
+	NameI18n           map[string]string `json:"nameI18n"`
+	Slug               string            `json:"slug"`
+	Status             string            `json:"status"`
+	StatusReason       *string           `json:"statusReason"`
+	ReviewNote         *string           `json:"reviewNote"`
+	CityID             uuid.UUID         `json:"cityId"`
+	ZoneID             *uuid.UUID        `json:"zoneId"`
+	DietType           string            `json:"dietType"`
+	CuisineCodes       []string          `json:"cuisineCodes"`
+	LegalName          *string           `json:"legalName"`
+	Phone              string            `json:"phone"`
+	AddressLine        string            `json:"addressLine"`
+	PinCode            string            `json:"pinCode"`
+	FSSAILicenseNo     *string           `json:"fssaiLicenseNo"`
+	FSSAIValidUntil    *string           `json:"fssaiValidUntil"`
+	AgreementVersion   *string           `json:"agreementVersion"`
+	SubmittedAt        *time.Time        `json:"submittedAt"`
+	ApprovedAt         *time.Time        `json:"approvedAt"`
+	AcceptingOrders    bool              `json:"acceptingOrders"`
+	MaxDeliveryRadiusM int               `json:"maxDeliveryRadiusM"`
+	MenuItems          int               `json:"menuItems"`
+	Owner              *OwnerRef         `json:"owner"`
+	Version            int               `json:"version"`
+	CreatedAt          time.Time         `json:"createdAt"`
+	Logo               *files.Image      `json:"logo"`
+	Cover              *files.Image      `json:"cover"`
 	// KYCDocuments is filled on the detail view only.
 	KYCDocuments []KYCDocument `json:"kycDocuments,omitempty"`
+
+	logoID, coverID *uuid.UUID
 }
 
 // OwnerRef names a restaurant's owner for ops.
@@ -95,7 +101,7 @@ const adminColumns = `r.id, r.name, r.slug, r.status, r.status_reason, r.review_
 	r.legal_name, r.phone_e164, r.address_line, r.pin_code, r.fssai_license_no, r.fssai_valid_until,
 	r.agreement_version, r.submitted_at, r.approved_at, r.accepting_orders, r.max_delivery_radius_m,
 	(SELECT count(*) FROM menu_items mi WHERE mi.restaurant_id = r.id AND mi.archived_at IS NULL),
-	o.user_id, u.full_name, u.phone_e164, r.version, r.created_at`
+	o.user_id, u.full_name, u.phone_e164, r.version, r.created_at, r.name_i18n, r.logo_file_id, r.cover_file_id`
 
 const adminFrom = ` FROM restaurants r
 	LEFT JOIN LATERAL (SELECT user_id FROM restaurant_users WHERE restaurant_id = r.id AND role = 'RESTAURANT_OWNER'
@@ -105,6 +111,7 @@ const adminFrom = ` FROM restaurants r
 func scanAdmin(row scanner) (AdminRestaurant, error) {
 	var (
 		a          AdminRestaurant
+		i18n       []byte
 		validUntil *time.Time
 		ownerID    *uuid.UUID
 		ownerName  *string
@@ -113,10 +120,11 @@ func scanAdmin(row scanner) (AdminRestaurant, error) {
 	err := row.Scan(&a.ID, &a.Name, &a.Slug, &a.Status, &a.StatusReason, &a.ReviewNote, &a.CityID, &a.ZoneID, &a.DietType,
 		&a.CuisineCodes, &a.LegalName, &a.Phone, &a.AddressLine, &a.PinCode, &a.FSSAILicenseNo, &validUntil,
 		&a.AgreementVersion, &a.SubmittedAt, &a.ApprovedAt, &a.AcceptingOrders, &a.MaxDeliveryRadiusM, &a.MenuItems,
-		&ownerID, &ownerName, &ownerPhone, &a.Version, &a.CreatedAt)
+		&ownerID, &ownerName, &ownerPhone, &a.Version, &a.CreatedAt, &i18n, &a.logoID, &a.coverID)
 	if err != nil {
 		return a, err
 	}
+	a.NameI18n = i18nMap(i18n)
 	if validUntil != nil {
 		v := validUntil.Format(time.DateOnly)
 		a.FSSAIValidUntil = &v
@@ -175,7 +183,24 @@ func (s *service) AdminList(ctx context.Context, p *auth.Principal, f AdminFilte
 		page.Items = page.Items[:f.Limit]
 		page.NextOffset = f.Offset + f.Limit
 	}
-	return page, nil
+	rows.Close()
+	return page, s.adminImages(ctx, page.Items)
+}
+
+// adminImages fills the logo and cover of each restaurant.
+func (s *service) adminImages(ctx context.Context, items []AdminRestaurant) error {
+	var ids []uuid.UUID
+	for _, a := range items {
+		ids = appendID(appendID(ids, a.logoID), a.coverID)
+	}
+	images, err := s.publicImages(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		items[i].Logo, items[i].Cover = files.Ref(images, items[i].logoID), files.Ref(images, items[i].coverID)
+	}
+	return nil
 }
 
 func nilIfEmpty(v []string) []string {
@@ -194,6 +219,11 @@ func (s *service) AdminGet(ctx context.Context, p *auth.Principal, id uuid.UUID)
 	if err != nil {
 		return a, err
 	}
+	one := []AdminRestaurant{a}
+	if err := s.adminImages(ctx, one); err != nil {
+		return a, err
+	}
+	a = one[0]
 	a.KYCDocuments, err = kycDocs(ctx, s.deps.Pool, id)
 	return a, err
 }
@@ -262,7 +292,12 @@ func (s *service) adminAction(ctx context.Context, p *auth.Principal, id uuid.UU
 		out = after
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	one := []AdminRestaurant{out}
+	err = s.adminImages(ctx, one)
+	return one[0], err
 }
 
 // Approve makes a submitted restaurant live and gives its owner the owner role (doc 12 §2.3).
