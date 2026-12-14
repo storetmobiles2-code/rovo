@@ -1,12 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createApiClient } from '@rovo/api-client';
-import { ApiClientProvider } from '@rovo/api-client/react';
-import { SessionProvider } from '@rovo/auth';
-import { expectNoAxeViolations, render, screen, waitFor } from '@rovo/testing';
-import { authHandlers, createAuthState, type FakeAuthState, fixtures, setupMsw } from '@rovo/testing/msw';
-import { createAppRouter } from './router';
+import { expectNoAxeViolations, screen, waitFor } from '@rovo/testing';
+import { API, authHandlers, createAuthState, type FakeAuthState, fixtures, http, HttpResponse, setupMsw } from '@rovo/testing/msw';
+import { renderAt } from './test/render';
 
 let state: FakeAuthState;
 const server = setupMsw();
@@ -15,22 +10,6 @@ beforeEach(() => {
   state = createAuthState({ loginAs: fixtures.restaurantOwner() });
   server.use(...authHandlers(state));
 });
-
-function renderAt(path: string) {
-  const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const client = createApiClient({ app: 'restaurant', version: '0.0.0-test' });
-  render(
-    <QueryClientProvider client={queryClient}>
-      <ApiClientProvider client={client}>
-        <SessionProvider>
-          <RouterProvider router={router} />
-        </SessionProvider>
-      </ApiClientProvider>
-    </QueryClientProvider>,
-  );
-  return router;
-}
 
 describe('restaurant app shell', () => {
   it('opens the order inbox with the tab bar for an owner and passes axe', async () => {
@@ -66,6 +45,14 @@ describe('restaurant app shell', () => {
     state.session = fixtures.rider();
     renderAt('/menu');
     expect(await screen.findByTestId('page-wrong-app')).toBeInTheDocument();
+  });
+
+  it('sends a signed-in member without an outlet role to onboarding', async () => {
+    state.session = fixtures.applicant();
+    server.use(http.get(`${API}/partner/restaurants`, () => HttpResponse.json([])));
+    const router = renderAt('/inbox');
+    expect(await screen.findByTestId('onboarding-screen')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/onboarding');
   });
 
   it('shows 404 for an unknown path', async () => {

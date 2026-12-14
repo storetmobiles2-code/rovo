@@ -43,6 +43,19 @@ export const qk = {
     earnings: (week?: string) => ['rider', 'earnings', week ?? 'current'] as const,
   },
   notifications: { all: () => ['notifications'] as const },
+  geo: {
+    cities: () => ['geo', 'cities'] as const,
+    localities: (cityId: string) => ['geo', 'localities', cityId] as const,
+    cuisines: (cityId: string) => ['geo', 'cuisines', cityId] as const,
+  },
+  /** Restaurant host: my outlets and applications (doc 05). */
+  partner: {
+    all: () => ['partner'] as const,
+    restaurants: () => ['partner', 'restaurants'] as const,
+    restaurant: (id: string) => ['partner', 'restaurants', id] as const,
+    documents: (id: string) => ['partner', 'restaurants', id, 'documents'] as const,
+    menu: (id: string) => ['partner', 'restaurants', id, 'menu'] as const,
+  },
   admin: {
     all: () => ['admin'] as const,
     live: (cityId?: string) => ['admin', 'live', cityId ?? 'all'] as const,
