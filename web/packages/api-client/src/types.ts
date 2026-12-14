@@ -49,5 +49,21 @@ export type City = Schemas['City'];
 export type Locality = Schemas['Locality'];
 export type Cuisine = Schemas['Cuisine'];
 
+// Customer discovery, menu and cart quote (customer host) — doc 04, E17.
+export type RestaurantCard = Schemas['RestaurantCard'];
+export type RestaurantDetail = Schemas['RestaurantDetail'];
+export type RestaurantList = SuccessBody<'/public/restaurants', 'get'>;
+export type SearchResults = SuccessBody<'/public/search', 'get'>;
+export type Serviceability = Schemas['Serviceability'];
+export type PublicMenu = Schemas['Menu'];
+export type ItemVariant = Schemas['ItemVariant'];
+export type AddonGroup = Schemas['AddonGroup'];
+export type Addon = Schemas['Addon'];
+export type QuoteRequest = Schemas['QuoteRequest'];
+export type QuoteLineInput = Schemas['QuoteLineInput'];
+export type Quote = Schemas['Quote'];
+export type QuoteIssue = Schemas['QuoteIssue'];
+export type LatLng = Schemas['LatLng'];
+
 // Admin restaurant review (admin host) — doc 07 §7.
 export type AdminRestaurant = Schemas['AdminRestaurant'];

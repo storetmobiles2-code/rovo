@@ -42,6 +42,10 @@
   "KYC_INCOMPLETE": "Some details or documents are still missing.",
   "UPLOAD_REJECTED": "This file could not be accepted. Try another photo.",
   "REASON_CODE_INVALID": "Choose a valid reason.",
+  "CITY_NOT_LIVE": "rovo isn't live in this city yet.",
+  "RESTAURANT_PAUSED": "This restaurant isn't taking orders right now.",
+  "RESTAURANT_ZONE_PAUSED": "Deliveries from this restaurant's area are paused for a while.",
+  "CART_TOO_LARGE": "Your cart has too many items. Remove some and try again.",
   "field": {
     "required": "This field is required.",
     "invalidPhone": "Enter a valid 10-digit Indian mobile number.",

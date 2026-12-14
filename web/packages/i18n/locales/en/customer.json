@@ -8,25 +8,198 @@
   },
   "home": {
     "greeting": "Food from Mahabubnagar's favourite restaurants",
-    "deliverTo": "Deliver to"
+    "deliverTo": "Deliver to",
+    "setLocation": "Set delivery location",
+    "setLocationBody": "Tell us where to deliver and we'll show the restaurants that can reach you."
   },
   "screens": {
-    "home": { "title": "Restaurants near you" },
-    "city": { "title": "Restaurants in {{city}}" },
-    "search": { "title": "Search restaurants and dishes" },
-    "restaurant": { "title": "Restaurant menu" },
-    "cart": { "title": "Your cart" },
-    "checkout": { "title": "Checkout" },
-    "payment": { "title": "Payment" },
-    "orders": { "title": "Your orders" },
-    "orderTracking": { "title": "Order status" },
-    "orderRate": { "title": "Rate your order" },
-    "orderHelp": { "title": "Help with this order" },
-    "account": { "title": "Your account" },
-    "addresses": { "title": "Saved addresses" },
-    "addressNew": { "title": "Add a new address" },
-    "addressEdit": { "title": "Edit address" },
-    "privacy": { "title": "Privacy and data" },
-    "legal": { "title": "Terms and policies" }
+    "home": {
+      "title": "Restaurants near you"
+    },
+    "city": {
+      "title": "Restaurants in {{city}}"
+    },
+    "search": {
+      "title": "Search restaurants and dishes"
+    },
+    "restaurant": {
+      "title": "Restaurant menu"
+    },
+    "cart": {
+      "title": "Your cart"
+    },
+    "checkout": {
+      "title": "Checkout"
+    },
+    "payment": {
+      "title": "Payment"
+    },
+    "orders": {
+      "title": "Your orders"
+    },
+    "orderTracking": {
+      "title": "Order status"
+    },
+    "orderRate": {
+      "title": "Rate your order"
+    },
+    "orderHelp": {
+      "title": "Help with this order"
+    },
+    "account": {
+      "title": "Your account"
+    },
+    "addresses": {
+      "title": "Saved addresses"
+    },
+    "addressNew": {
+      "title": "Add a new address"
+    },
+    "addressEdit": {
+      "title": "Edit address"
+    },
+    "privacy": {
+      "title": "Privacy and data"
+    },
+    "legal": {
+      "title": "Terms and policies"
+    }
+  },
+  "location": {
+    "title": "Delivery location",
+    "languageHeading": "Choose your language",
+    "whereHeading": "Where should we deliver?",
+    "useGps": "Use my current location",
+    "locating": "Finding you…",
+    "current": "Current location",
+    "gpsError": {
+      "denied": "Location permission is off. Pick your area from the list below.",
+      "unavailable": "We couldn't find your location. Pick your area from the list below.",
+      "timeout": "Finding your location took too long. Try again or pick your area below.",
+      "unsupported": "This browser can't share your location. Pick your area from the list below."
+    },
+    "checkFailed": "We couldn't check this location. Please try again.",
+    "areaHeading": "Or pick your area",
+    "city": "City",
+    "searchArea": "Search for your area",
+    "noAreas": "No areas match. Try another spelling.",
+    "refused": {
+      "tryAnother": "Try another location nearby.",
+      "OUTSIDE_SERVICE_AREA": {
+        "title": "We don't deliver here yet",
+        "body": "{{place}} is outside the area rovo serves for now."
+      },
+      "CITY_NOT_LIVE": {
+        "title": "Coming soon",
+        "body": "rovo hasn't started in this city yet. {{place}} isn't served for now."
+      },
+      "TOO_FAR": {
+        "title": "Too far for now",
+        "body": "No restaurant can deliver to {{place}} yet."
+      },
+      "ZONE_PAUSED": {
+        "title": "Deliveries paused",
+        "body": "Deliveries to {{place}} are paused for a while."
+      }
+    }
+  },
+  "discovery": {
+    "pureVeg": "Pure veg",
+    "eta": "{{min}}–{{max}} min",
+    "deliveryFee": "Delivery",
+    "forTwo": "for two",
+    "closedOpensAt": "Closed now · opens at {{time}}",
+    "availability": {
+      "OPEN": "Open",
+      "CLOSED": "Closed now",
+      "PAUSED": "Not taking orders right now",
+      "TOO_FAR": "Too far to deliver to you"
+    },
+    "zonePaused": "Deliveries in your area are paused for a while. You can still look at menus.",
+    "cuisines": "Cuisines",
+    "allCuisines": "All",
+    "vegOnly": "Veg only",
+    "sortLabel": "Sort by",
+    "sort": {
+      "relevance": "Relevance",
+      "rating": "Rating",
+      "eta": "Delivery time",
+      "costLow": "Cost: low to high",
+      "costHigh": "Cost: high to low"
+    },
+    "emptyTitle": "No restaurants here yet",
+    "emptyBody": "No restaurant delivers to this location with these filters. Try clearing a filter or changing the location.",
+    "loadMore": "Show more restaurants",
+    "rankingDisclosure": "How we order this list"
+  },
+  "search": {
+    "label": "Search",
+    "placeholder": "Search for a restaurant or dish",
+    "hint": "Type at least 2 letters. You can search in English or Telugu.",
+    "needLocation": "Set your delivery location to search nearby restaurants.",
+    "noResults": "Nothing found for “{{q}}”",
+    "restaurants": "Restaurants",
+    "dishes": "Dishes"
+  },
+  "menu": {
+    "about": "About this restaurant",
+    "vegOnly": "Veg only",
+    "empty": "This menu has no dishes to show.",
+    "gstNote": "Menu prices don't include GST. Taxes are shown in your bill.",
+    "fssai": "FSSAI licence no. {{number}}",
+    "browseOnly": "You can look at the menu, but you can't order right now.",
+    "recommended": "Recommended",
+    "customisable": "Customisable",
+    "outOfStock": "Out of stock",
+    "add": "Add",
+    "addItem": "Add {{name}}",
+    "addForPrice": "Add item ·",
+    "quantity": "Quantity",
+    "quantityOf": "Quantity of {{name}}",
+    "decrease": "Remove one",
+    "increase": "Add one",
+    "chooseOne": "Choose one",
+    "required": "Required",
+    "pickRange": "Pick {{min}} to {{max}}",
+    "pickUpTo": "Pick up to {{max}}",
+    "pickAtLeast_one": "Pick at least {{count}} option",
+    "pickAtLeast_other": "Pick at least {{count}} options",
+    "tooMany_one": "You can pick only {{count}} option",
+    "tooMany_other": "You can pick only {{count}} options",
+    "repeatTitle": "Add this item again?",
+    "repeatLast": "Repeat last",
+    "chooseNew": "Choose new"
+  },
+  "cart": {
+    "view": "View cart",
+    "replaceTitle": "Start a new cart?",
+    "replaceBody": "Your cart has items from {{current}}. Clear it and add this item from {{next}}?",
+    "replace": "Start new cart",
+    "emptyTitle": "Your cart is empty",
+    "emptyBody": "Add dishes from a restaurant to see your bill here.",
+    "browse": "Browse restaurants",
+    "changedTitle": "Something in your cart changed",
+    "changedBody": "The restaurant updated its menu since you added these items. Check the prices and items below.",
+    "changedOk": "OK, got it",
+    "needLocation": "Set your delivery location to see the bill.",
+    "opensAt": "It opens at {{time}}.",
+    "keptForLater": "Your cart is saved, so you can order once it's possible again.",
+    "priceWas": "Price changed:",
+    "unavailable": "No longer available",
+    "optionsChanged": "These options are no longer available",
+    "remove": "Remove",
+    "continue": "Continue to checkout",
+    "loginToContinue": "Log in to continue",
+    "clear": "Clear cart",
+    "issue": {
+      "MIN_ORDER_NOT_MET": "Your order is below this restaurant's minimum. Add a little more to continue.",
+      "COUPON_NOT_APPLICABLE": "The coupon doesn't apply to this cart.",
+      "generic": "Something in your cart needs a look before you can order.",
+      "SMALL_CART_FEE_APPLIES": {
+        "before": "Add",
+        "middle": "more to skip the",
+        "after": "small cart fee."
+      }
+    }
   }
 }

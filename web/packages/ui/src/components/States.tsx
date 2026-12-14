@@ -18,7 +18,11 @@ export function Skeleton({ width, height, rounded, className, style, ...rest }: 
   return (
     <div
       aria-hidden
-      className={cn('animate-skeleton bg-ink-100', rounded ? 'rounded-full' : 'rounded-md', className)}
+      className={cn(
+        'animate-skeleton bg-ink-100',
+        rounded ? 'rounded-full' : 'rounded-md',
+        className,
+      )}
       style={{ width, height, ...style }}
       {...rest}
     />
@@ -29,7 +33,12 @@ export function Skeleton({ width, height, rounded, className, style, ...rest }: 
 export function SkeletonList({ rows = 5, className }: { rows?: number; className?: string }) {
   const { t } = useTranslation();
   return (
-    <div className={cn('flex flex-col gap-3', className)} aria-busy="true" aria-label={t('status.loading')}>
+    <div
+      role="status"
+      className={cn('flex flex-col gap-3', className)}
+      aria-busy="true"
+      aria-label={t('status.loading')}
+    >
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex gap-3">
           <Skeleton width={64} height={64} />
@@ -84,11 +93,12 @@ export function ErrorState({ error, title, onRetry, secondaryAction, className }
   const { t } = useTranslation(['common', 'errors']);
   const api = isApiError(error) ? error : undefined;
   const isNetwork = api?.isNetworkError ?? false;
-  const message = api
-    ? t([`errors:${api.code}`, 'errors:generic'])
-    : t('pages.error.body');
+  const message = api ? t([`errors:${api.code}`, 'errors:generic']) : t('pages.error.body');
   return (
-    <div role="alert" className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}>
+    <div
+      role="alert"
+      className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}
+    >
       <span aria-hidden className="text-danger">
         {isNetwork ? <WifiOff className="size-10" /> : <TriangleAlert className="size-10" />}
       </span>
@@ -99,7 +109,11 @@ export function ErrorState({ error, title, onRetry, secondaryAction, className }
       )}
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
         {onRetry && (
-          <Button variant="primary" onClick={onRetry} leadingIcon={<RefreshCw aria-hidden className="size-5" />}>
+          <Button
+            variant="primary"
+            onClick={onRetry}
+            leadingIcon={<RefreshCw aria-hidden className="size-5" />}
+          >
             {t('actions.retry')}
           </Button>
         )}

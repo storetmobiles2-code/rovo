@@ -23,6 +23,7 @@ export const qk = {
     list: (city: string, f: RestaurantFilters = {}) => ['restaurants', 'list', city, f] as const,
     detail: (slug: string) => ['restaurants', 'detail', slug] as const,
     menu: (id: string) => ['restaurants', id, 'menu'] as const,
+    search: (pin: string, q: string) => ['restaurants', 'search', pin, q] as const,
   },
   addresses: { all: () => ['addresses'] as const },
   quote: (hash: string) => ['quote', hash] as const,
@@ -47,6 +48,7 @@ export const qk = {
     cities: () => ['geo', 'cities'] as const,
     localities: (cityId: string) => ['geo', 'localities', cityId] as const,
     cuisines: (cityId: string) => ['geo', 'cuisines', cityId] as const,
+    serviceability: (pin: string) => ['geo', 'serviceability', pin] as const,
   },
   /** Restaurant host: my outlets and applications (doc 05). */
   partner: {
