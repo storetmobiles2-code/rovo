@@ -301,6 +301,10 @@ components:
       description: Translations keyed by BCP-47 language; the canonical text is the sibling field.
     Image:
       type: object
+      description: >-
+        A public image. `id` is the upload's file id. The URL is built at response time from the
+        CDN base and object key. V1 has no server resize pipeline (the client resizes before
+        upload), so `variants` is empty and `dominantColor` null for now.
       required: [id, url]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
@@ -561,7 +565,9 @@ components:
         id: { $ref: '#/components/schemas/Uuid' }
         name: { type: string }
         nameI18n: { $ref: '#/components/schemas/I18nText' }
-        image: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
+        image:
+          description: The cover image, or the logo when there is no cover
+          oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ]
         cuisines: { type: array, items: { type: string } }
         dietType: { type: string, enum: [PURE_VEG, MIXED] }
         rating:
@@ -619,6 +625,7 @@ components:
         name: { type: string }
         nameI18n: { $ref: '#/components/schemas/I18nText' }
         description: { type: [string, 'null'] }
+        descriptionI18n: { $ref: '#/components/schemas/I18nText' }
         vegType: { $ref: '#/components/schemas/VegType' }
         price: { $ref: '#/components/schemas/Money' }
         packaging: { $ref: '#/components/schemas/Money' }
@@ -639,6 +646,8 @@ components:
         name: { type: string }
         nameI18n: { $ref: '#/components/schemas/I18nText' }
         items: { type: array, items: { $ref: '#/components/schemas/MenuItem' } }
+        isActive: { type: boolean, description: 'Partner menu only; hidden categories are left out of the public menu' }
+        version: { type: integer, description: 'Partner menu only; send as If-Match "v<version>" to edit' }
     Menu:
       type: object
       required: [menuVersion, categories]
@@ -657,6 +666,8 @@ components:
             pinCode: { $ref: '#/components/schemas/PinCode' }
             location: { $ref: '#/components/schemas/LatLng' }
             serviceability: { $ref: '#/components/schemas/Serviceability' }
+            logo: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
+            cover: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
             hours:
               type: array
               items:
@@ -1124,10 +1135,13 @@ components:
         name: { type: string, minLength: 1, maxLength: 80 }
         nameI18n: { $ref: '#/components/schemas/I18nText' }
         description: { type: [string, 'null'], maxLength: 300 }
+        descriptionI18n: { $ref: '#/components/schemas/I18nText' }
         vegType: { $ref: '#/components/schemas/VegType' }
         price: { $ref: '#/components/schemas/Money' }
         packaging: { $ref: '#/components/schemas/Money' }
-        imageFileId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+        imageFileId:
+          description: 'A READY MENU_IMAGE upload of the caller''s own; null removes the photo'
+          oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
         isRecommended: { type: boolean }
         spiceLevel: { type: [integer, 'null'], minimum: 0, maximum: 3 }
         serves: { type: [integer, 'null'] }
@@ -1185,6 +1199,8 @@ components:
         hours: { type: array, items: { $ref: '#/components/schemas/OperatingDay' } }
         agreementVersion: { type: [string, 'null'] }
         submittedAt: { type: [string, 'null'], format: date-time }
+        logo: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
+        cover: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
         version: { type: integer }
     ApplicationCreated:
       type: object
@@ -1200,6 +1216,9 @@ components:
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         name: { type: string }
+        nameI18n: { $ref: '#/components/schemas/I18nText' }
+        logo: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
+        cover: { oneOf: [ { $ref: '#/components/schemas/Image' }, { type: 'null' } ] }
         slug: { type: string }
         status: { $ref: '#/components/schemas/RestaurantStatus' }
         statusReason: { type: [string, 'null'] }
@@ -2517,6 +2536,7 @@ paths:
               required: [name, phone, address, location, pinCode, cuisineCodes, dietType]
               properties:
                 name: { type: string, minLength: 2, maxLength: 80 }
+                nameI18n: { $ref: '#/components/schemas/I18nText' }
                 phone: { $ref: '#/components/schemas/Phone' }
                 address: { type: string, minLength: 5, maxLength: 200 }
                 landmark: { type: [string, 'null'], maxLength: 100 }
@@ -2559,6 +2579,13 @@ paths:
               minProperties: 1
               properties:
                 name: { type: string, minLength: 2, maxLength: 80 }
+                nameI18n: { $ref: '#/components/schemas/I18nText' }
+                logoFileId:
+                  description: 'A READY RESTAURANT_LOGO upload of the caller''s own; null removes the logo'
+                  oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
+                coverFileId:
+                  description: 'A READY RESTAURANT_COVER upload of the caller''s own; null removes the cover'
+                  oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
                 phone: { $ref: '#/components/schemas/Phone' }
                 address: { type: string, minLength: 5, maxLength: 200 }
                 landmark: { type: [string, 'null'], maxLength: 100 }
@@ -2743,7 +2770,14 @@ paths:
               type: object
               additionalProperties: false
               properties:
+                nameI18n: { $ref: '#/components/schemas/I18nText' }
                 description: { type: [string, 'null'], maxLength: 500 }
+                logoFileId:
+                  description: 'A READY RESTAURANT_LOGO upload of the caller''s own; null removes the logo'
+                  oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
+                coverFileId:
+                  description: 'A READY RESTAURANT_COVER upload of the caller''s own; null removes the cover'
+                  oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
                 minOrderPaise: { type: integer, minimum: 0 }
                 avgPrepTimeMin: { type: integer, minimum: 5, maximum: 90 }
                 packagingMode: { type: string, enum: [PER_ITEM, PER_ORDER, NONE] }
@@ -2965,10 +2999,13 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 80 }
                 nameI18n: { $ref: '#/components/schemas/I18nText' }
                 description: { type: [string, 'null'], maxLength: 300 }
+                descriptionI18n: { $ref: '#/components/schemas/I18nText' }
                 vegType: { $ref: '#/components/schemas/VegType' }
                 price: { $ref: '#/components/schemas/Money' }
                 packaging: { $ref: '#/components/schemas/Money' }
-                imageFileId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+                imageFileId:
+                  description: 'A READY MENU_IMAGE upload of the caller''s own'
+                  oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ]
                 isRecommended: { type: boolean }
                 spiceLevel: { type: [integer, 'null'], minimum: 0, maximum: 3 }
                 serves: { type: [integer, 'null'] }
@@ -3079,6 +3116,8 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MenuCategory' }
@@ -3086,6 +3125,46 @@ paths:
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
         '409': { $ref: '#/components/responses/Problem409' }
+  /partner/restaurants/{restaurantId}/menu-categories/{id}:
+    patch:
+      operationId: updateMenuCategory
+      tags: [Partner Menu]
+      summary: Rename, translate, reorder or hide a menu category
+      description: >-
+        Owners and staff with MENU_EDIT. A `nameI18n` replaces the stored translations. A hidden
+        category (`isActive: false`) and its items leave the public menu. Bumps the menu version.
+      parameters:
+        - { $ref: '#/components/parameters/RestaurantIdPath' }
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/IfMatchRequired' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                nameI18n: { $ref: '#/components/schemas/I18nText' }
+                sortOrder: { type: integer }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuCategory' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '412': { $ref: '#/components/responses/Problem412' }
   /partner/restaurants/{restaurantId}/addon-groups:
     post:
       operationId: createAddonGroup
@@ -3104,6 +3183,7 @@ paths:
               required: [name, minSelect, maxSelect, addons]
               properties:
                 name: { type: string, minLength: 1, maxLength: 60 }
+                nameI18n: { $ref: '#/components/schemas/I18nText' }
                 minSelect: { type: integer, minimum: 0 }
                 maxSelect: { type: integer, minimum: 1, maximum: 20 }
                 addons:
@@ -3113,6 +3193,7 @@ paths:
                     required: [name, price, vegType]
                     properties:
                       name: { type: string }
+                      nameI18n: { $ref: '#/components/schemas/I18nText' }
                       price: { $ref: '#/components/schemas/Money' }
                       vegType: { $ref: '#/components/schemas/VegType' }
       responses:

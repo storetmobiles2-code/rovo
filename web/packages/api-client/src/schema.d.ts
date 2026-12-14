@@ -2636,6 +2636,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/restaurants/{restaurantId}/menu-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename, translate, reorder or hide a menu category
+         * @description Owners and staff with MENU_EDIT. A `nameI18n` replaces the stored translations. A hidden category (`isActive: false`) and its items leave the public menu. Bumps the menu version.
+         */
+        patch: operations["updateMenuCategory"];
+        trace?: never;
+    };
     "/partner/restaurants/{restaurantId}/menu-items": {
         parameters: {
             query?: never;
@@ -3733,6 +3753,7 @@ export interface components {
             /** Format: date-time */
             approvedAt?: string | null;
             cityId: components["schemas"]["Uuid"];
+            cover?: components["schemas"]["Image"] | null;
             createdAt: components["schemas"]["Timestamp"];
             cuisineCodes: string[];
             /** @enum {string} */
@@ -3744,10 +3765,12 @@ export interface components {
             /** @description Current KYC documents (detail view only; superseded ones are left out) */
             kycDocuments?: components["schemas"]["KycDocument"][];
             legalName?: string | null;
+            logo?: components["schemas"]["Image"] | null;
             maxDeliveryRadiusM: number;
             /** @description Live menu items */
             menuItems: number;
             name: string;
+            nameI18n?: components["schemas"]["I18nText"];
             owner?: {
                 name?: string | null;
                 phone?: string | null;
@@ -3901,6 +3924,7 @@ export interface components {
         I18nText: {
             [key: string]: string;
         };
+        /** @description A public image. `id` is the upload's file id. The URL is built at response time from the CDN base and object key. V1 has no server resize pipeline (the client resizes before upload), so `variants` is empty and `dominantColor` null for now. */
         Image: {
             dominantColor?: string | null;
             height?: number | null;
@@ -3975,13 +3999,18 @@ export interface components {
         };
         MenuCategory: {
             id: components["schemas"]["Uuid"];
+            /** @description Partner menu only; hidden categories are left out of the public menu */
+            isActive?: boolean;
             items: components["schemas"]["MenuItem"][];
             name: string;
             nameI18n?: components["schemas"]["I18nText"];
+            /** @description Partner menu only; send as If-Match "v<version>" to edit */
+            version?: number;
         };
         MenuItem: {
             addonGroups?: components["schemas"]["AddonGroup"][];
             description?: string | null;
+            descriptionI18n?: components["schemas"]["I18nText"];
             id: components["schemas"]["Uuid"];
             image?: components["schemas"]["Image"] | null;
             isAvailable: boolean;
@@ -4003,6 +4032,8 @@ export interface components {
             addonGroupIds?: components["schemas"]["Uuid"][];
             categoryId?: components["schemas"]["Uuid"];
             description?: string | null;
+            descriptionI18n?: components["schemas"]["I18nText"];
+            /** @description A READY MENU_IMAGE upload of the caller's own; null removes the photo */
             imageFileId?: components["schemas"]["Uuid"] | null;
             isRecommended?: boolean;
             name?: string;
@@ -4115,6 +4146,7 @@ export interface components {
             agreementVersion?: string | null;
             avgPrepTimeMin: number;
             cityId: components["schemas"]["Uuid"];
+            cover?: components["schemas"]["Image"] | null;
             cuisineCodes: string[];
             description?: string | null;
             /** @enum {string} */
@@ -4127,6 +4159,7 @@ export interface components {
             landmark?: string | null;
             legalName?: string | null;
             location: components["schemas"]["LatLng"];
+            logo?: components["schemas"]["Image"] | null;
             menuVersion: number;
             /** Format: int64 */
             minOrderPaise: number;
@@ -4324,6 +4357,7 @@ export interface components {
                 minMinutes?: number;
             };
             id: components["schemas"]["Uuid"];
+            /** @description The cover image, or the logo when there is no cover */
             image?: components["schemas"]["Image"] | null;
             isOpen?: boolean;
             name: string;
@@ -4337,6 +4371,7 @@ export interface components {
         };
         RestaurantDetail: components["schemas"]["RestaurantCard"] & {
             addressLine?: string;
+            cover?: components["schemas"]["Image"] | null;
             description?: string | null;
             fssaiLicenseNo?: string | null;
             hours?: {
@@ -4348,6 +4383,7 @@ export interface components {
             }[];
             landmark?: string | null;
             location?: components["schemas"]["LatLng"];
+            logo?: components["schemas"]["Image"] | null;
             pinCode?: components["schemas"]["PinCode"];
             serviceability?: components["schemas"]["Serviceability"];
         };
@@ -9908,6 +9944,7 @@ export interface operations {
                     localityId?: components["schemas"]["Uuid"] | null;
                     location: components["schemas"]["LatLng"];
                     name: string;
+                    nameI18n?: components["schemas"]["I18nText"];
                     phone: components["schemas"]["Phone"];
                     pinCode: components["schemas"]["PinCode"];
                 };
@@ -9947,6 +9984,8 @@ export interface operations {
             content: {
                 "application/json": {
                     address?: string;
+                    /** @description A READY RESTAURANT_COVER upload of the caller's own; null removes the cover */
+                    coverFileId?: components["schemas"]["Uuid"] | null;
                     cuisineCodes?: string[];
                     /** @enum {string} */
                     dietType?: "PURE_VEG" | "MIXED";
@@ -9956,7 +9995,10 @@ export interface operations {
                     landmark?: string | null;
                     legalName?: string | null;
                     location?: components["schemas"]["LatLng"];
+                    /** @description A READY RESTAURANT_LOGO upload of the caller's own; null removes the logo */
+                    logoFileId?: components["schemas"]["Uuid"] | null;
                     name?: string;
+                    nameI18n?: components["schemas"]["I18nText"];
                     phone?: components["schemas"]["Phone"];
                     pinCode?: components["schemas"]["PinCode"];
                 };
@@ -10190,8 +10232,13 @@ export interface operations {
             content: {
                 "application/json": {
                     avgPrepTimeMin?: number;
+                    /** @description A READY RESTAURANT_COVER upload of the caller's own; null removes the cover */
+                    coverFileId?: components["schemas"]["Uuid"] | null;
                     description?: string | null;
+                    /** @description A READY RESTAURANT_LOGO upload of the caller's own; null removes the logo */
+                    logoFileId?: components["schemas"]["Uuid"] | null;
                     minOrderPaise?: number;
+                    nameI18n?: components["schemas"]["I18nText"];
                     /** @enum {string} */
                     packagingMode?: "PER_ITEM" | "PER_ORDER" | "NONE";
                 };
@@ -10228,12 +10275,14 @@ export interface operations {
                 "application/json": {
                     addons: {
                         name: string;
+                        nameI18n?: components["schemas"]["I18nText"];
                         price: components["schemas"]["Money"];
                         vegType: components["schemas"]["VegType"];
                     }[];
                     maxSelect: number;
                     minSelect: number;
                     name: string;
+                    nameI18n?: components["schemas"]["I18nText"];
                 };
             };
         };
@@ -10407,6 +10456,7 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -10417,6 +10467,49 @@ export interface operations {
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
+        };
+    };
+    updateMenuCategory: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatchRequired"];
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                id: components["parameters"]["IdPath"];
+                restaurantId: components["parameters"]["RestaurantIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    isActive?: boolean;
+                    name?: string;
+                    nameI18n?: components["schemas"]["I18nText"];
+                    sortOrder?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuCategory"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+            412: components["responses"]["Problem412"];
         };
     };
     createMenuItem: {
@@ -10437,6 +10530,8 @@ export interface operations {
                     addonGroupIds?: components["schemas"]["Uuid"][];
                     categoryId: components["schemas"]["Uuid"];
                     description?: string | null;
+                    descriptionI18n?: components["schemas"]["I18nText"];
+                    /** @description A READY MENU_IMAGE upload of the caller's own */
                     imageFileId?: components["schemas"]["Uuid"] | null;
                     isRecommended?: boolean;
                     name: string;
