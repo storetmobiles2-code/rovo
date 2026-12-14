@@ -1,0 +1,204 @@
+{
+  "_doc": "Golden quote tables for the pricing engine (doc 20 §4.3; R8, R12, R18, R59, BR-FEE-001..008). Amounts are paise. A charge reads COMPONENT amount, or TAX TYPE rateBps TAXED amount [incl] for a tax line. Expected values are worked by hand, never regenerated from the code.",
+  "configs": {
+    "seed": {
+      "slabs": [
+        {"fromM": 0, "toM": 2000, "feePaise": 2000},
+        {"fromM": 2000, "toM": 4000, "feePaise": 3000},
+        {"fromM": 4000, "toM": 6000, "feePaise": 4000},
+        {"fromM": 6000, "toM": 8000, "feePaise": 5000},
+        {"fromM": 8000, "toM": 10000, "feePaise": 6000}
+      ],
+      "freeDeliveryMinOrderPaise": null,
+      "platformFeePaise": 0,
+      "smallCartThresholdPaise": 14900,
+      "smallCartFeePaise": 1500,
+      "roundToRupee": true
+    },
+    "plain": {
+      "slabs": [{"fromM": 0, "toM": 10000, "feePaise": 2000}],
+      "freeDeliveryMinOrderPaise": null,
+      "platformFeePaise": 0,
+      "smallCartThresholdPaise": 0,
+      "smallCartFeePaise": 0,
+      "roundToRupee": true
+    },
+    "plainNoRound": {
+      "slabs": [{"fromM": 0, "toM": 10000, "feePaise": 2000}],
+      "freeDeliveryMinOrderPaise": null,
+      "platformFeePaise": 0,
+      "smallCartThresholdPaise": 0,
+      "smallCartFeePaise": 0,
+      "roundToRupee": false
+    },
+    "freeDelivery": {
+      "slabs": [
+        {"fromM": 0, "toM": 2000, "feePaise": 2000},
+        {"fromM": 2000, "toM": 4000, "feePaise": 3000},
+        {"fromM": 4000, "toM": 6000, "feePaise": 4000}
+      ],
+      "freeDeliveryMinOrderPaise": 30000,
+      "platformFeePaise": 0,
+      "smallCartThresholdPaise": 0,
+      "smallCartFeePaise": 0,
+      "roundToRupee": true
+    },
+    "platformFee": {
+      "slabs": [{"fromM": 0, "toM": 10000, "feePaise": 2000}],
+      "freeDeliveryMinOrderPaise": null,
+      "platformFeePaise": 500,
+      "smallCartThresholdPaise": 14900,
+      "smallCartFeePaise": 1500,
+      "roundToRupee": true
+    }
+  },
+  "taxSets": {
+    "seed": [
+      {"component": "ITEM_TOTAL", "rateBps": 500, "split": "CGST_SGST", "inclusive": false},
+      {"component": "PACKAGING", "rateBps": 500, "split": "CGST_SGST", "inclusive": false},
+      {"component": "DELIVERY_FEE", "rateBps": 1800, "split": "CGST_SGST", "inclusive": true},
+      {"component": "PLATFORM_FEE", "rateBps": 1800, "split": "CGST_SGST", "inclusive": true},
+      {"component": "SMALL_CART_FEE", "rateBps": 1800, "split": "CGST_SGST", "inclusive": true}
+    ],
+    "none": [],
+    "igstFood": [
+      {"component": "ITEM_TOTAL", "rateBps": 500, "split": "IGST", "inclusive": false}
+    ]
+  },
+  "cases": [
+    {
+      "name": "Q-001 doc 20 §4.3, platform fee 0 per R59",
+      "config": "seed", "taxes": "seed", "packagingMode": "PER_ORDER", "packagingPerOrderPaise": 1000, "roadM": 2600,
+      "lines": [{"unitPaise": 18000, "packagingPaise": 0, "qty": 2}, {"unitPaise": 6000, "packagingPaise": 0, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 42000", "PACKAGING 1000",
+          "TAX CGST 250 ITEM_TOTAL 1075", "TAX SGST 250 ITEM_TOTAL 1075",
+          "DELIVERY_FEE 3000", "TAX CGST 900 DELIVERY_FEE 229 incl", "TAX SGST 900 DELIVERY_FEE 229 incl",
+          "ROUND_OFF 50"
+        ],
+        "deliveryFee": 3000, "payable": 48200
+      }
+    },
+    {"name": "slab 0 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 2000, "payable": 23000}},
+    {"name": "slab 1999 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 1999,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 2000, "payable": 23000}},
+    {"name": "slab 2000 m opens the next slab", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 2000,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 3000, "payable": 24000}},
+    {"name": "slab 3999 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 3999,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 3000, "payable": 24000}},
+    {"name": "slab 4000 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 4000,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 4000, "payable": 25000}},
+    {"name": "slab 7999 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 7999,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 5000, "payable": 26000}},
+    {"name": "slab 8000 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 8000,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 6000, "payable": 27000}},
+    {"name": "slab 9100 m (7 km straight at road factor 1.3)", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 9100,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 6000, "payable": 27000}},
+    {"name": "slab 9999 m", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 9999,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"deliveryFee": 6000, "payable": 27000}},
+    {"name": "10000 m is past every slab", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 10000,
+      "lines": [{"unitPaise": 20000, "qty": 1}], "want": {"error": "no_slab"}},
+    {"name": "round off x.49 rounds down", "config": "plain", "taxes": "none", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 10049, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 10049", "DELIVERY_FEE 2000", "ROUND_OFF -49"], "payable": 12000}},
+    {"name": "round off x.50 rounds up", "config": "plain", "taxes": "none", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 10050, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 10050", "DELIVERY_FEE 2000", "ROUND_OFF 50"], "payable": 12100}},
+    {"name": "round off x.51 rounds up", "config": "plain", "taxes": "none", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 10051, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 10051", "DELIVERY_FEE 2000", "ROUND_OFF 49"], "payable": 12100}},
+    {"name": "whole rupee needs no round-off line", "config": "plain", "taxes": "none", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 10000, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 10000", "DELIVERY_FEE 2000"], "payable": 12000}},
+    {"name": "rounding off pays the exact sum", "config": "plainNoRound", "taxes": "none", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 10049, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 10049", "DELIVERY_FEE 2000"], "payable": 12049}},
+    {"name": "small cart ₹148.99 pays the ₹15 fee", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 14899, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 14899", "TAX CGST 250 ITEM_TOTAL 373", "TAX SGST 250 ITEM_TOTAL 372",
+          "DELIVERY_FEE 2000", "TAX CGST 900 DELIVERY_FEE 153 incl", "TAX SGST 900 DELIVERY_FEE 152 incl",
+          "SMALL_CART_FEE 1500", "TAX CGST 900 SMALL_CART_FEE 115 incl", "TAX SGST 900 SMALL_CART_FEE 114 incl",
+          "ROUND_OFF -44"
+        ],
+        "payable": 19100
+      }},
+    {"name": "small cart ₹149.00 pays no fee", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 14900, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 14900", "TAX CGST 250 ITEM_TOTAL 373", "TAX SGST 250 ITEM_TOTAL 372",
+          "DELIVERY_FEE 2000", "TAX CGST 900 DELIVERY_FEE 153 incl", "TAX SGST 900 DELIVERY_FEE 152 incl",
+          "ROUND_OFF -45"
+        ],
+        "payable": 17600
+      }},
+    {"name": "small cart ₹149.01 pays no fee", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 14901, "qty": 1}], "want": {"payable": 17600}},
+    {"name": "packaging per item multiplies by quantity", "config": "seed", "taxes": "seed", "packagingMode": "PER_ITEM", "roadM": 2600,
+      "lines": [{"unitPaise": 15000, "packagingPaise": 1000, "qty": 2}, {"unitPaise": 9000, "packagingPaise": 500, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 39000", "PACKAGING 2500", "TAX CGST 250 ITEM_TOTAL 1038", "TAX SGST 250 ITEM_TOTAL 1037",
+          "DELIVERY_FEE 3000", "TAX CGST 900 DELIVERY_FEE 229 incl", "TAX SGST 900 DELIVERY_FEE 229 incl",
+          "ROUND_OFF 25"
+        ],
+        "payable": 46600
+      }},
+    {"name": "excluded line is not billed", "config": "seed", "taxes": "seed", "packagingMode": "PER_ITEM", "roadM": 2600,
+      "lines": [{"unitPaise": 15000, "packagingPaise": 1000, "qty": 2}, {"unitPaise": 9000, "packagingPaise": 500, "qty": 1, "excluded": true}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 30000", "PACKAGING 2000", "TAX CGST 250 ITEM_TOTAL 800", "TAX SGST 250 ITEM_TOTAL 800",
+          "DELIVERY_FEE 3000", "TAX CGST 900 DELIVERY_FEE 229 incl", "TAX SGST 900 DELIVERY_FEE 229 incl"
+        ],
+        "payable": 36600
+      }},
+    {"name": "packaging per order is skipped when every line is excluded", "config": "plain", "taxes": "none", "packagingMode": "PER_ORDER", "packagingPerOrderPaise": 1000, "roadM": 0,
+      "lines": [{"unitPaise": 15000, "qty": 1, "excluded": true}],
+      "want": {"charges": ["ITEM_TOTAL 0", "DELIVERY_FEE 2000"], "payable": 2000}},
+    {"name": "packaging none ignores item packaging", "config": "seed", "taxes": "seed", "packagingMode": "NONE", "roadM": 2600,
+      "lines": [{"unitPaise": 15000, "packagingPaise": 1000, "qty": 2}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 30000", "TAX CGST 250 ITEM_TOTAL 750", "TAX SGST 250 ITEM_TOTAL 750",
+          "DELIVERY_FEE 3000", "TAX CGST 900 DELIVERY_FEE 229 incl", "TAX SGST 900 DELIVERY_FEE 229 incl"
+        ],
+        "payable": 34500
+      }},
+    {"name": "GST half paisa rounds up, odd paisa on CGST", "config": "plain", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 1010, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 1010", "TAX CGST 250 ITEM_TOTAL 26", "TAX SGST 250 ITEM_TOTAL 25",
+          "DELIVERY_FEE 2000", "TAX CGST 900 DELIVERY_FEE 153 incl", "TAX SGST 900 DELIVERY_FEE 152 incl",
+          "ROUND_OFF 39"
+        ],
+        "payable": 3100
+      }},
+    {"name": "free delivery at the threshold keeps a zero fee line", "config": "freeDelivery", "taxes": "seed", "packagingMode": "NONE", "roadM": 5000,
+      "lines": [{"unitPaise": 30000, "qty": 1}],
+      "want": {
+        "charges": ["ITEM_TOTAL 30000", "TAX CGST 250 ITEM_TOTAL 750", "TAX SGST 250 ITEM_TOTAL 750", "DELIVERY_FEE 0"],
+        "deliveryFee": 0, "payable": 31500
+      }},
+    {"name": "free delivery threshold missed by a paisa", "config": "freeDelivery", "taxes": "seed", "packagingMode": "NONE", "roadM": 5000,
+      "lines": [{"unitPaise": 29999, "qty": 1}], "want": {"deliveryFee": 4000, "payable": 35500}},
+    {"name": "IGST is one line", "config": "plain", "taxes": "igstFood", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 20000, "qty": 1}],
+      "want": {"charges": ["ITEM_TOTAL 20000", "TAX IGST 500 ITEM_TOTAL 1000", "DELIVERY_FEE 2000"], "payable": 23000}},
+    {"name": "platform fee shows with its included GST when set", "config": "platformFee", "taxes": "seed", "packagingMode": "NONE", "roadM": 0,
+      "lines": [{"unitPaise": 20000, "qty": 1}],
+      "want": {
+        "charges": [
+          "ITEM_TOTAL 20000", "TAX CGST 250 ITEM_TOTAL 500", "TAX SGST 250 ITEM_TOTAL 500",
+          "DELIVERY_FEE 2000", "TAX CGST 900 DELIVERY_FEE 153 incl", "TAX SGST 900 DELIVERY_FEE 152 incl",
+          "PLATFORM_FEE 500", "TAX CGST 900 PLATFORM_FEE 38 incl", "TAX SGST 900 PLATFORM_FEE 38 incl"
+        ],
+        "payable": 23500
+      }}
+  ]
+}

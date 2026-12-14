@@ -2115,7 +2115,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Price a device cart for an address; returns a signed short-lived quoteId */
+        /**
+         * Price a device cart for an address; returns a signed short-lived quoteId
+         * @description Prices the cart on the server (R8, R12, R18). Problems with what the cart holds come back in issues[] with 200; problems with where or when it is ordered are 422 with code OUTSIDE_SERVICE_AREA, CITY_NOT_LIVE, ZONE_PAUSED, RESTAURANT_ZONE_PAUSED, TOO_FAR, RESTAURANT_PAUSED, RESTAURANT_CLOSED (with opensAt when known), CART_EMPTY or CART_TOO_LARGE. A menuItemId that is not on this restaurant's menu is 400. Rate limit: 30 a minute per customer, per IP for guests.
+         */
         post: operations["createQuote"];
         delete?: never;
         options?: never;
@@ -4211,17 +4214,20 @@ export interface components {
                 /** @enum {string} */
                 status?: "APPLIED" | "NOT_APPLICABLE" | "INVALID" | "EXPIRED" | "USAGE_EXCEEDED";
             } | null;
+            /** @description Estimated road distance in metres, which picks the delivery-fee slab (R18). */
             distanceM?: number;
             eta: {
                 maxMinutes: number;
                 minMinutes: number;
             };
             expiresAt: components["schemas"]["Timestamp"];
+            /** @description True only for a stored quote with no blocking issue. */
             isOrderable: boolean;
             issues: components["schemas"]["QuoteIssue"][];
             lines: components["schemas"]["QuoteLine"][];
             menuVersion?: number;
             paymentOptions: components["schemas"]["PaymentOption"][];
+            /** @description Signed id of the stored quote, valid until expiresAt; null for a location preview. */
             quoteId: string | null;
             restaurantId: components["schemas"]["Uuid"];
         };
@@ -4235,6 +4241,7 @@ export interface components {
         };
         QuoteIssue: {
             blocking: boolean;
+            /** @description ITEM_UNAVAILABLE and ADDON_SELECTION_INVALID (blocking, with lineNo; the line is shown but not billed), MIN_ORDER_NOT_MET (blocking), SMALL_CART_FEE_APPLIES (advisory; params addMorePaise and feePaise), COUPON_NOT_APPLICABLE (advisory), and COD_NOT_AVAILABLE, COD_DISABLED_FOR_CUSTOMER or COD_LIMIT_EXCEEDED (blocking when paymentMethod is COD; params limitPaise). New codes may be added. */
             code: string;
             lineNo?: number | null;
             message?: string;
@@ -4268,6 +4275,7 @@ export interface components {
             quantity: number;
             variantId?: components["schemas"]["Uuid"] | null;
         };
+        /** @description Give exactly one of addressId (a saved address of the signed-in customer: the quote is stored and signed) or location (a pin, for guests and before an address is saved: a preview with quoteId null that cannot be ordered). */
         QuoteRequest: {
             addressId?: components["schemas"]["Uuid"] | null;
             couponCode?: string | null;
@@ -9301,9 +9309,11 @@ export interface operations {
                 };
             };
             400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
             404: components["responses"]["Problem404"];
             422: components["responses"]["Problem422"];
             429: components["responses"]["Problem429"];
+            503: components["responses"]["Problem503"];
         };
     };
     getClientConfig: {

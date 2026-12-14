@@ -722,6 +722,10 @@ components:
     QuoteRequest:
       type: object
       additionalProperties: false
+      description: >-
+        Give exactly one of addressId (a saved address of the signed-in customer: the quote is
+        stored and signed) or location (a pin, for guests and before an address is saved: a preview
+        with quoteId null that cannot be ordered).
       required: [restaurantId, lines, paymentMethod]
       properties:
         restaurantId: { $ref: '#/components/schemas/Uuid' }
@@ -780,7 +784,14 @@ components:
       type: object
       required: [code, blocking]
       properties:
-        code: { type: string }
+        code:
+          type: string
+          description: >-
+            ITEM_UNAVAILABLE and ADDON_SELECTION_INVALID (blocking, with lineNo; the line is shown
+            but not billed), MIN_ORDER_NOT_MET (blocking), SMALL_CART_FEE_APPLIES (advisory; params
+            addMorePaise and feePaise), COUPON_NOT_APPLICABLE (advisory), and COD_NOT_AVAILABLE,
+            COD_DISABLED_FOR_CUSTOMER or COD_LIMIT_EXCEEDED (blocking when paymentMethod is COD;
+            params limitPaise). New codes may be added.
         blocking: { type: boolean }
         lineNo: { type: [integer, 'null'] }
         message: { type: string }
@@ -796,14 +807,20 @@ components:
       type: object
       required: [quoteId, expiresAt, isOrderable, restaurantId, lines, bill, eta, paymentOptions, issues]
       properties:
-        quoteId: { type: [string, 'null'] }
+        quoteId:
+          type: [string, 'null']
+          description: Signed id of the stored quote, valid until expiresAt; null for a location preview.
         expiresAt: { $ref: '#/components/schemas/Timestamp' }
-        isOrderable: { type: boolean }
+        isOrderable:
+          type: boolean
+          description: True only for a stored quote with no blocking issue.
         restaurantId: { $ref: '#/components/schemas/Uuid' }
         menuVersion: { type: integer }
         lines: { type: array, items: { $ref: '#/components/schemas/QuoteLine' } }
         bill: { $ref: '#/components/schemas/Bill' }
-        distanceM: { type: integer }
+        distanceM:
+          type: integer
+          description: Estimated road distance in metres, which picks the delivery-fee slab (R18).
         eta:
           type: object
           required: [minMinutes, maxMinutes]
@@ -2073,6 +2090,13 @@ paths:
       operationId: createQuote
       tags: [Checkout]
       summary: Price a device cart for an address; returns a signed short-lived quoteId
+      description: >-
+        Prices the cart on the server (R8, R12, R18). Problems with what the cart holds come back
+        in issues[] with 200; problems with where or when it is ordered are 422 with code
+        OUTSIDE_SERVICE_AREA, CITY_NOT_LIVE, ZONE_PAUSED, RESTAURANT_ZONE_PAUSED, TOO_FAR,
+        RESTAURANT_PAUSED, RESTAURANT_CLOSED (with opensAt when known), CART_EMPTY or
+        CART_TOO_LARGE. A menuItemId that is not on this restaurant's menu is 400. Rate limit:
+        30 a minute per customer, per IP for guests.
       security:
         - cookieAuth: []
         - {}
@@ -2093,9 +2117,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Quote' }
         '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
         '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
         '429': { $ref: '#/components/responses/Problem429' }
+        '503': { $ref: '#/components/responses/Problem503' }
   /orders:
     get:
       operationId: listOrders
