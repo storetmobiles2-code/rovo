@@ -27,6 +27,20 @@ type Service interface {
 	UpdateMe(ctx context.Context, userID uuid.UUID, patch MePatch) (Me, error)
 	// ListAddresses returns a member's saved delivery addresses.
 	ListAddresses(ctx context.Context, userID uuid.UUID) ([]Address, error)
+	// Address returns one of the member's saved addresses. Another member's address is reported
+	// as not found.
+	Address(ctx context.Context, userID, addressID uuid.UUID) (Address, error)
+	// CODStanding reports whether the member may pay cash on delivery and whether their next
+	// order would be their first (R5, R6).
+	CODStanding(ctx context.Context, userID uuid.UUID) (CODStanding, error)
+}
+
+// CODStanding is a customer's cash-on-delivery position.
+type CODStanding struct {
+	// Disabled is true after COD was switched off for the customer (strikes or admin, R5).
+	Disabled bool
+	// FirstOrder is true while the customer has never placed an order (R6 first-order cap).
+	FirstOrder bool
 }
 
 // Me is the /me response shape (doc 11 §2.2, schema Me). It never carries the full phone number.

@@ -37,6 +37,43 @@ type Service interface {
 	Menu(ctx context.Context, restaurantID uuid.UUID) (Menu, error)
 	// Search finds restaurants and dishes by name among the restaurants that deliver to a pin.
 	Search(ctx context.Context, text string, pin pgeo.Point) (SearchResult, error)
+	// PricingMenu returns what the quote engine needs to price a cart at a live restaurant: its
+	// ordering state, location and packaging policy, and the requested items as listed now.
+	PricingMenu(ctx context.Context, restaurantID uuid.UUID, itemIDs []uuid.UUID) (PricingMenu, error)
+}
+
+// PricingMenu is a live restaurant as the quote engine sees it (doc 10 §5.1).
+type PricingMenu struct {
+	RestaurantID uuid.UUID
+	CityID       uuid.UUID
+	ZoneID       uuid.UUID
+	Location     pgeo.Point
+	MaxRadiusM   int
+	PrepMin      int
+	MenuVersion  int
+	Timezone     *time.Location
+	// Availability is OPEN, CLOSED or PAUSED right now. ZonePaused is set when the pause comes
+	// from the restaurant's zone rather than the outlet (RESTAURANT_ZONE_PAUSED).
+	Availability Availability
+	ZonePaused   bool
+	OpensAt      *string
+	// PackagingMode is PER_ITEM, PER_ORDER or NONE (BR-FEE-004).
+	PackagingMode          string
+	PackagingPerOrderPaise int64
+	MinOrderPaise          int64
+	// Items holds every requested item that belongs to the restaurant, keyed by id. An id that
+	// is not the restaurant's is absent.
+	Items map[uuid.UUID]PricingItem
+}
+
+// PricingItem is one menu item with the fields pricing needs beyond the public menu shape.
+type PricingItem struct {
+	MenuItem
+	// Listed is false for an archived item or one in a hidden category: it cannot be ordered.
+	Listed      bool
+	TaxCategory string
+	// VariantPackagingPaise holds the variants that override the item's packaging charge.
+	VariantPackagingPaise map[uuid.UUID]int64
 }
 
 // Availability is why a restaurant can or cannot take an order for a pin right now.
