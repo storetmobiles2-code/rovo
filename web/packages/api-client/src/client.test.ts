@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient, idempotencyHeaders, unwrap } from './client';
+import { createApiClient, idempotencyHeaders, ifMatch, unwrap } from './client';
 import { ApiError, errorCode } from './errors';
 import { createRefresher } from './refresh';
 
@@ -111,6 +111,16 @@ describe('createApiClient', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('does not refresh on 401 STEP_UP_REQUIRED (a fresh second factor is needed, not a token)', async () => {
+    const { fetch, calls } = mockServer(() => problem(401, 'STEP_UP_REQUIRED'));
+    const { api } = createApiClient({ app: 'admin', version: '1.0.0', fetch });
+    const err = (await unwrap(api.POST('/admin/restaurants/{id}/approve', { params: { path: { id: 'r1' }, header: { 'Idempotency-Key': 'k' } } })).catch(
+      (e: unknown) => e,
+    )) as ApiError;
+    expect(err.code).toBe('STEP_UP_REQUIRED');
+    expect(calls.map((c) => new URL(c.url, 'http://x').pathname)).toEqual(['/api/v1/admin/restaurants/r1/approve']);
+  });
+
   it('maps network failures to ApiError NETWORK', async () => {
     const fetch = vi.fn(async () => {
       throw new TypeError('Failed to fetch');
@@ -123,6 +133,7 @@ describe('createApiClient', () => {
 
   it('builds Idempotency-Key headers', () => {
     expect(idempotencyHeaders('k1')).toEqual({ 'Idempotency-Key': 'k1' });
+    expect(ifMatch(7)).toBe('"v7"');
   });
 });
 

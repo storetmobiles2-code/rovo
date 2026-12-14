@@ -35,6 +35,18 @@ export const fixtures = {
     activeContext: 'restaurant:rst_1',
     accessExpiresAt: at(),
   }),
+  /** Signed in on the restaurant host before approval: no role yet (roles come from KYC approval, doc 12 §2.3). */
+  applicant: (): Me => ({
+    id: 'usr_applicant_1',
+    kind: 'MEMBER',
+    fullName: null,
+    phoneMasked: '+91 ••••• •3333',
+    email: null,
+    preferredLocale: 'en',
+    roles: [],
+    activeContext: null,
+    accessExpiresAt: at(),
+  }),
   rider: (): Me => ({
     id: 'usr_rider_1',
     kind: 'MEMBER',

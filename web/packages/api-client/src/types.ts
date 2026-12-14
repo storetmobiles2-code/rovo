@@ -22,3 +22,32 @@ export type RoleName = NonNullable<components['schemas']['Role']>;
 export type OtpChallenge = SuccessBody<'/auth/otp/request', 'post'>;
 export type OtpVerifyResult = SuccessBody<'/auth/otp/verify', 'post'>;
 export type AdminMfaChallenge = SuccessBody<'/auth/admin/login', 'post'>;
+
+type Schemas = components['schemas'];
+
+// Restaurant onboarding, outlet and menu (partner host) — doc 05 §3, E04.
+export type PartnerRestaurant = Schemas['PartnerRestaurant'];
+export type RestaurantStatus = Schemas['RestaurantStatus'];
+export type ApplicationCreated = Schemas['ApplicationCreated'];
+export type ApplicationInput = RequestBody<'/partner/restaurant-applications', 'post'>;
+export type ApplicationPatch = RequestBody<
+  '/partner/restaurant-applications/{restaurantId}',
+  'patch'
+>;
+export type KycDocument = Schemas['KycDocument'];
+export type KycDocType = Schemas['KycDocType'];
+export type UploadTicket = Schemas['UploadTicket'];
+export type UploadedFile = Schemas['UploadedFile'];
+export type OperatingDay = Schemas['OperatingDay'];
+export type PartnerMenu = Schemas['Menu'];
+export type MenuCategory = Schemas['MenuCategory'];
+export type MenuItem = Schemas['MenuItem'];
+export type MenuItemInput = RequestBody<'/partner/restaurants/{restaurantId}/menu-items', 'post'>;
+export type MenuItemPatch = Schemas['MenuItemPatch'];
+export type VegType = Schemas['VegType'];
+export type City = Schemas['City'];
+export type Locality = Schemas['Locality'];
+export type Cuisine = Schemas['Cuisine'];
+
+// Admin restaurant review (admin host) — doc 07 §7.
+export type AdminRestaurant = Schemas['AdminRestaurant'];

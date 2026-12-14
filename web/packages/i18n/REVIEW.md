@@ -9,11 +9,11 @@ pilot. Tick each namespace when reviewed and note changes in the PR.
 |---|---|---|---|---|
 | `common` | ~70 | ☐ machine-assisted, needs native review | | Buttons kept short; "లాగిన్ / లాగ్ అవుట్" kept as loanwords |
 | `auth` | ~35 | ☐ machine-assisted, needs native review | | Check OTP wording ("కోడ్" vs "OTP"); `wrongApp.title` builds "ఈ యాప్ {{audience}} కోసం" from genitive plural nouns |
-| `errors` | ~45 | ☐ machine-assisted, needs native review | | Tone should be polite, simple; avoid formal Sanskritised words |
+| `errors` | ~50 | ☐ machine-assisted, needs native review | | Tone should be polite, simple; avoid formal Sanskritised words. 2026-12-14: step-up, KYC and upload codes added |
 | `customer` | ~30 | ☐ machine-assisted, needs native review | | "చెక్అవుట్" loanword |
-| `restaurant` | ~20 | ☐ machine-assisted, needs native review | | Kitchen staff vocabulary: "ఆర్డర్", "స్టాక్", "షిఫ్ట్" kept as loanwords |
+| `restaurant` | ~225 | ☐ machine-assisted, needs native review | | Kitchen staff vocabulary: "ఆర్డర్", "స్టాక్", "షిఫ్ట్" kept as loanwords. 2026-12-14: onboarding (application, KYC photos, agreement), hours and menu added; check FSSAI / PAN / KYC wording with owners |
 | `rider` | ~20 | ☐ machine-assisted, needs native review | | Step labels must fit one button line |
-| `admin` | ~35 | ☐ machine-assisted, needs native review | | Admin V1 is English-first (doc 17 §10); Telugu kept for completeness |
+| `admin` | ~200 | ☐ machine-assisted, needs native review | | Admin V1 is English-first (doc 17 §10); Telugu kept for completeness. 2026-12-14: restaurant review and step-up added |
 
 ## Glossary used (validate with users, doc 17 §10)
 

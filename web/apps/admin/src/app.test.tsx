@@ -5,7 +5,7 @@ import { createApiClient } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import { expectNoAxeViolations, render, screen, userEvent, waitFor } from '@rovo/testing';
-import { authHandlers, createAuthState, type FakeAuthState, fixtures, setupMsw } from '@rovo/testing/msw';
+import { API, authHandlers, createAuthState, type FakeAuthState, fixtures, http, HttpResponse, setupMsw } from '@rovo/testing/msw';
 import { createAdminRouter } from './router';
 import { ADMIN_SCREENS, canOpenScreen } from './screens';
 
@@ -79,6 +79,13 @@ describe('admin console shell', () => {
 
   it('lets a super admin open every screen', async () => {
     state.session = { ...fixtures.admin(), roles: [{ role: 'ADMIN_SUPER', cityId: null, restaurantId: null }] };
+    // Screens that have landed load data; answer with empty lists and a missing restaurant.
+    const empty = () => HttpResponse.json({ items: [], nextCursor: null });
+    server.use(
+      http.get(`${API}/admin/restaurant-applications`, empty),
+      http.get(`${API}/admin/restaurants`, empty),
+      http.get(`${API}/admin/restaurants/:id`, () => HttpResponse.json({ code: 'NOT_FOUND', status: 404 }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } })),
+    );
     const router = renderAt('/');
     await screen.findByTestId('dashboard-screen');
     for (const s of ADMIN_SCREENS) {

@@ -122,6 +122,11 @@ export async function unwrap<T>(promise: Promise<FetchResultLike<T>>): Promise<T
   return result.data as T;
 }
 
+/** `If-Match` value for a resource `version` (the API's weak ETag is `"v<version>"`). */
+export function ifMatch(version: number): string {
+  return `"v${version}"`;
+}
+
 /** `Idempotency-Key` header for creating POSTs (doc 11; one key per user intent, reused on retry). */
 export function idempotencyHeaders(key: string): { 'Idempotency-Key': string } {
   return { 'Idempotency-Key': key };

@@ -1,5 +1,7 @@
 export { cn } from './cn';
 export { useOnline, usePrefersReducedMotion, useAutoFocus } from './hooks';
+export { KYC_IMAGE_LIMITS, ImagePrepError, UploadPutError, fitWithin, prepareImage, putWithProgress, sha256Hex } from './image';
+export type { ImageLimits, PreparedImage, PutOptions } from './image';
 
 export { Button, IconButton } from './components/Button';
 export type { ButtonProps, ButtonVariant, ButtonSize, IconButtonProps } from './components/Button';

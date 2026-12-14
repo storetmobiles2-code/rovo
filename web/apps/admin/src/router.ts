@@ -1,10 +1,11 @@
 import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory } from '@tanstack/react-router';
-import { createElement } from 'react';
+import { type ComponentType, createElement } from 'react';
 import type { RoleName } from '@rovo/auth';
 import { RootLayout } from './layout';
 import { LoginScreen } from './login';
 import { NotFound } from './not-found';
 import { AdminScreenSkeleton } from './placeholder';
+import { RestaurantDetailRoute, RestaurantsRoute } from './restaurants/routes';
 import { ADMIN_SCREENS, type AdminPath, type AdminScreen } from './screens';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
@@ -19,14 +20,18 @@ const loginRoute = createRoute({
   component: LoginScreen,
 });
 
-/** Typed by its literal path so `<Link to>` / `navigate` stay checked; data comes from the table. */
-function screenRoute<const P extends AdminPath>(path: P) {
+/**
+ * Typed by its literal path so `<Link to>` / `navigate` stay checked; data comes from the table.
+ * Screens that have landed pass their component (it gets the row for its role guard and test
+ * id); the rest render the skeleton.
+ */
+function screenRoute<const P extends AdminPath>(path: P, Real?: ComponentType<{ screen: AdminScreen }>) {
   const screen: AdminScreen = ADMIN_SCREENS.find((s) => s.path === path)!;
   return createRoute({
     getParentRoute: () => layoutRoute,
     path,
     staticData: { roles: screen.roles },
-    component: () => createElement(AdminScreenSkeleton, { screen }),
+    component: () => createElement(Real ?? AdminScreenSkeleton, { screen }),
   });
 }
 
@@ -38,8 +43,8 @@ const routeTree = rootRoute.addChildren([
     screenRoute('/orders'),
     screenRoute('/orders/$orderId'),
     screenRoute('/dispatch'),
-    screenRoute('/restaurants'),
-    screenRoute('/restaurants/$restaurantId'),
+    screenRoute('/restaurants', RestaurantsRoute),
+    screenRoute('/restaurants/$restaurantId', RestaurantDetailRoute),
     screenRoute('/riders'),
     screenRoute('/riders/$riderId'),
     screenRoute('/customers'),

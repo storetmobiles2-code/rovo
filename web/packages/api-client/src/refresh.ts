@@ -76,14 +76,34 @@ export interface AuthFetchOptions {
 }
 
 /**
+ * 401 codes that a token refresh cannot fix: the session is valid but the action needs a fresh
+ * second factor (admin step-up, doc 12). The UI asks for the code and retries instead.
+ */
+const NO_REFRESH_CODES = new Set(['STEP_UP_REQUIRED']);
+
+async function isStepUpChallenge(response: Response): Promise<boolean> {
+  if (!/json/.test(response.headers.get('Content-Type') ?? '')) return false;
+  try {
+    const body: unknown = await response.clone().json();
+    const code =
+      typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined;
+    return typeof code === 'string' && NO_REFRESH_CODES.has(code);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Wraps fetch: on 401 it refreshes once (single-flight) and retries the original request.
  * If refresh says the session is gone, `onSessionExpired` fires and the 401 is returned.
+ * A 401 STEP_UP_REQUIRED is returned as is (a refresh would not help).
  */
 export function createAuthFetch(opts: AuthFetchOptions): (req: Request) => Promise<Response> {
   return async (request: Request) => {
     const retry = request.clone();
     const response = await opts.fetch(request);
     if (response.status !== 401 || isRefreshExempt(request.url)) return response;
+    if (await isStepUpChallenge(response)) return response;
     const result = await opts.refresher.refresh();
     if (result === 'ok') return opts.fetch(retry);
     if (result === 'expired') opts.onSessionExpired?.();
