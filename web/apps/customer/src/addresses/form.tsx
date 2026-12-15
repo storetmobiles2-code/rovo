@@ -1,6 +1,6 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { Crosshair, MapPin } from 'lucide-react';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Address, AddressInput, ApiError } from '@rovo/api-client';
 import { useTranslation } from '@rovo/i18n';
 import {
@@ -26,6 +26,8 @@ import {
 } from '../location/api';
 import { useDeliveryLocation } from '../location/store';
 import { useAddresses, useSaveAddress } from './api';
+import { usePinArea } from './map-config';
+import { PinMap } from './pin-map';
 import { pickedAddressStore } from './store';
 
 /** Select value for "my area is not in the list" (CUS-ADDR-002: free text instead). */
@@ -35,8 +37,9 @@ interface Pin {
   lat: number;
   lng: number;
   accuracyM?: number;
-  /** Where the pin came from, for the customer: their saved place or "current location". */
-  from: string;
+  /** Where the pin came from, for the customer: their saved place or "current location".
+   * Absent when they placed it on the map. */
+  from?: string;
 }
 
 interface FormState {
@@ -141,6 +144,32 @@ function AddressForm({ address }: { address?: Address }) {
   );
   const [errors, setErrors] = useState<Errors>({});
   const [locating, setLocating] = useState(false);
+  const area = usePinArea(pin);
+  const outside = area.data?.status === 'OUTSIDE_SERVICE_AREA';
+  const guess = area.data?.localityGuess ?? null;
+  const guessed = guess ? localities.data?.find((l) => l.id === guess.id) : undefined;
+  const areaName = guess ? (guessed ? localName(guessed.name, guessed.nameI18n) : guess.name) : '';
+
+  // The map starts at the pin, else the chosen area, else the city (C-12). A starting point
+  // that is not a pin is never saved: the customer has to move the map or use their location.
+  const chosenArea = localities.data?.find((l) => l.id === form.locality);
+  const city = cities.data?.find((c) => c.id === cityId);
+  const mapCenter = pin ?? chosenArea?.centroid ?? city?.centroid ?? null;
+
+  const movePin = useCallback((p: { lat: number; lng: number }) => {
+    setPin(p);
+    setErrors((e) => ({ ...e, location: undefined }));
+  }, []);
+
+  // Fill the area from the pin when the customer hasn't picked one yet.
+  useEffect(() => {
+    if (!guessed) return;
+    setForm((f) =>
+      f.locality
+        ? f
+        : { ...f, locality: guessed.id, pinCode: f.pinCode || (guessed.pinCodes?.[0] ?? '') },
+    );
+  }, [guessed]);
   const [geoError, setGeoError] = useState<GeoFailure | null>(null);
 
   const areaOptions = useMemo(
@@ -192,6 +221,7 @@ function AddressForm({ address }: { address?: Address }) {
     if (form.contactPhone)
       need('contactPhone', /^[6-9][0-9]{9}$/.test(form.contactPhone), 'INVALID_FORMAT');
     if (!pin) e.location = t('addresses.fieldError.PIN_REQUIRED');
+    else if (outside) e.location = t('addresses.areaOutside');
     return e;
   }
 
@@ -260,9 +290,24 @@ function AddressForm({ address }: { address?: Address }) {
           <h2 id="pin-h" className="font-semibold">
             {t('addresses.pinHeading')}
           </h2>
+          {mapCenter && <PinMap center={mapCenter} onMove={movePin} />}
           <p className="text-sm text-fg-muted" data-testid="address-pin">
-            {pin ? t('addresses.pinFrom', { place: pin.from }) : t('addresses.pinNone')}
+            {!pin
+              ? t('addresses.pinNone')
+              : pin.from
+                ? t('addresses.pinFrom', { place: pin.from })
+                : t('addresses.pinMoved')}
           </p>
+          {pin && area.data && !outside && guess && (
+            <p className="text-sm" data-testid="address-area">
+              {t('addresses.areaFromPin', { name: areaName })}
+            </p>
+          )}
+          {pin && outside && !errors.location && (
+            <p role="alert" className="text-sm text-danger" data-testid="address-area-outside">
+              {t('addresses.areaOutside')}
+            </p>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -399,6 +444,7 @@ function AddressForm({ address }: { address?: Address }) {
           size="lg"
           fullWidth
           loading={save.isPending}
+          disabled={outside}
           data-testid="address-save"
         >
           {t('addresses.save')}

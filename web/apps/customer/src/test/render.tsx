@@ -74,6 +74,7 @@ export const city = (): City => ({
   name: 'Mahabubnagar',
   nameI18n: { te: 'మహబూబ్‌నగర్' },
   status: 'LIVE',
+  centroid: { lat: 16.7488, lng: 78.0035 },
 });
 
 export const locality = (over: Partial<Locality> = {}): Locality => ({

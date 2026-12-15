@@ -2,6 +2,8 @@
 
 Planning-only deliverables for **rovo**, an open-source food delivery platform launching in Mahabubnagar, Telangana. No application code was written in Phase 1.
 
+**Current launch plan:** [34 — Launch plan for 31 January 2027](34-launch-plan-2027-01-31.md) replaces the dates in 28.
+
 **Start here:** [32 — Final Plan Summary (A–J)](32-final-plan-summary.md) · [33 — Phase 2 Implementation Prompt](33-phase2-implementation-prompt.md)
 
 **Precedence when documents disagree:** `00` §9 resolutions (R27–R48) › `00` §8 rulings (R1–R26) › `00` §4a user directives › the parameter-owning doc (timers → 13, seeds/config → 10, fees → 16, load → 20, cost → 25) › other docs.
@@ -42,5 +44,6 @@ Planning-only deliverables for **rovo**, an open-source food delivery platform l
 | 31 | [Review Report (red team)](31-review-report.md) | Reviewer |
 | 32 | [Final Plan Summary (A–J)](32-final-plan-summary.md) | Lead Architect |
 | 33 | [Phase 2 Implementation Prompt](33-phase2-implementation-prompt.md) | Lead Architect |
+| 34 | [Launch plan for 31 January 2027](34-launch-plan-2027-01-31.md) (replaces the calendar in 28) | Product owner |
 
 Tags used throughout: `[ASSUMPTION]` (validate), `[OPEN]` (undecided), `[LEGAL]` (needs legal/tax counsel). External facts cite a URL and an access date (2026-10-04).

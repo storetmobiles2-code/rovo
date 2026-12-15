@@ -4,7 +4,7 @@
 |---|---|
 | **Purpose** | Sequence the Phase 2 backlog (doc 27) into milestones M0–M8 with exit criteria, show dependencies (code and non-code), give an honest calendar for a small team, and name the critical path. |
 | **Owner** | Release Architect |
-| **Status** | Draft v1 (2026-10-04) — conforms to baseline §8 (R1–R26) and §9 (R27–R48, cuts C1–C20, missing items M1–M17) |
+| **Status** | **Calendar replaced 2026-12-15 by [`34-launch-plan-2027-01-31.md`](34-launch-plan-2027-01-31.md)** (launch 2027-01-31). Dependencies and exit criteria below still apply to the work moved after launch. Draft v1 (2026-10-04) — conforms to baseline §8 (R1–R26) and §9 (R27–R48, cuts C1–C20, missing items M1–M17) |
 | **Depends on** | `00-planning-baseline.md` (§4a, §8, §9); `02-v1-scope.md` (§5 gates, as amended by R47); `20-testing-strategy.md` (§17 UAT/pilot, §22 release gates, load model per R45); `21`–`25` (CI/CD, deployment, DR, observability, cost per R46); `27-implementation-backlog.md`; `31-review-report.md`. |
 | **Feeds** | `29-production-readiness-checklist.md`, `30-risks-assumptions-decisions.md`, `32-final-plan-summary.md`, `33-phase2-implementation-prompt.md`. |
 

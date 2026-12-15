@@ -88,7 +88,9 @@ export function defineRovoApp(opts: RovoAppOptions): UserConfig {
         injectManifest: {
           // App shell only. Fonts and media are runtime-cached by sw.ts.
           globPatterns: ['**/*.{js,css,html}', 'icons/icon-192.png', 'logo-*.webp', 'favicon-32.png'],
-          globIgnores: ['**/*.map'],
+          // The MapLibre chunk (~1 MB) loads only on the address screens and is cached at
+          // runtime instead, so nobody downloads it just by installing the app (doc 18 §3).
+          globIgnores: ['**/*.map', '**/map-view-*'],
           maximumFileSizeToCacheInBytes: 600 * 1024,
         },
         devOptions: { enabled: false },
