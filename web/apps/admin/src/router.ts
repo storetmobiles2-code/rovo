@@ -5,6 +5,7 @@ import { RootLayout } from './layout';
 import { LoginScreen } from './login';
 import { NotFound } from './not-found';
 import { AdminScreenSkeleton } from './placeholder';
+import { ZonesRoute } from './geography/routes';
 import { RestaurantDetailRoute, RestaurantsRoute } from './restaurants/routes';
 import { ADMIN_SCREENS, type AdminPath, type AdminScreen } from './screens';
 
@@ -53,7 +54,7 @@ const routeTree = rootRoute.addChildren([
     screenRoute('/approvals'),
     screenRoute('/finance/payouts'),
     screenRoute('/finance/payouts/$batchId'),
-    screenRoute('/zones'),
+    screenRoute('/zones', ZonesRoute),
     screenRoute('/pricing'),
     screenRoute('/support/tickets'),
     screenRoute('/support/tickets/$ticketId'),

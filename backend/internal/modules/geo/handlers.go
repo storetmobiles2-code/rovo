@@ -21,6 +21,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, deps *app.Deps) {
 		join = httpx.RateLimit(deps.RateLimit, "waitlist", waitlistRateLimit, waitlistRateWindow, s.waitlistBucket)(join)
 	}
 	mux.Handle("POST /api/v1/public/waitlist", join.ServeHTTP)
+	s.registerAdminRoutes(mux)
 }
 
 // PointFromQuery reads the required lat and lng query parameters. Other modules use it so every
