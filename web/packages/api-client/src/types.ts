@@ -73,3 +73,15 @@ export type WaitlistRequest = RequestBody<'/public/waitlist', 'post'>;
 
 // Admin restaurant review (admin host) — doc 07 §7.
 export type AdminRestaurant = Schemas['AdminRestaurant'];
+
+// Admin geography (admin host) — doc 16 §8-9, E03-S01.
+export type AdminCity = Schemas['AdminCity'];
+export type AdminLocality = Schemas['AdminLocality'];
+export type AdminZone = Schemas['AdminZone'];
+export type OutletChange = Schemas['OutletChange'];
+export type CityPatch = RequestBody<'/admin/cities/{id}', 'patch'>;
+export type LocalityCreate = RequestBody<'/admin/localities', 'post'>;
+export type LocalityPatch = RequestBody<'/admin/localities/{id}', 'patch'>;
+export type ZoneCreate = RequestBody<'/admin/zones', 'post'>;
+export type ZoneUpdate = RequestBody<'/admin/zones/{id}', 'put'>;
+export type ZonePause = RequestBody<'/admin/zones/{id}/pause', 'post'>;
