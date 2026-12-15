@@ -20,6 +20,9 @@ const RestaurantScreen = lazyRouteComponent(
 const SearchScreen = lazyRouteComponent(() => import('./discovery/search'), 'SearchScreen');
 const CartScreen = lazyRouteComponent(() => import('./cart/screen'), 'CartScreen');
 const LocationScreen = lazyRouteComponent(() => import('./location/screen'), 'LocationScreen');
+const AddressesScreen = lazyRouteComponent(() => import('./addresses/list'), 'AddressesScreen');
+const AddressNewScreen = lazyRouteComponent(() => import('./addresses/form'), 'AddressNewScreen');
+const AddressEditScreen = lazyRouteComponent(() => import('./addresses/form'), 'AddressEditScreen');
 
 const redirectSearch = (s: Record<string, unknown>): { redirect?: string } => ({
   redirect: typeof s.redirect === 'string' ? s.redirect : undefined,
@@ -116,24 +119,25 @@ const orderHelpRoute = createRoute({
   path: '/orders/$orderId/help',
   component: guarded('screens.orderHelp.title', undefined, 'order-help-screen'),
 });
+// Saved addresses (CUS-ADDR-004). `redirect` brings the customer back to the cart after picking
+// or adding one.
 const addressesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account/addresses',
-  component: guarded('screens.addresses.title', undefined, 'addresses-screen'),
+  validateSearch: redirectSearch,
+  component: AddressesScreen,
 });
 const addressNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account/addresses/new',
-  component: guarded(
-    'screens.addressNew.title',
-    'Map pin-drop loads as a lazy MapLibre chunk.',
-    'address-new-screen',
-  ),
+  validateSearch: redirectSearch,
+  component: AddressNewScreen,
 });
 const addressEditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account/addresses/$addressId',
-  component: guarded('screens.addressEdit.title', undefined, 'address-edit-screen'),
+  validateSearch: redirectSearch,
+  component: AddressEditScreen,
 });
 const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,

@@ -16,9 +16,15 @@ import {
   useLocalities,
 } from './api';
 import { type DeliveryLocation, locationStore, useDeliveryLocation } from './store';
+import { WaitlistForm } from './waitlist';
 
 /** Statuses a customer can browse with (a paused zone still lists restaurants, with a banner). */
 const BROWSABLE: ReadonlySet<Serviceability['status']> = new Set(['SERVICEABLE', 'ZONE_PAUSED']);
+/** Refusals where "tell me when you arrive" makes sense (C-04). */
+const WAITLIST: ReadonlySet<Serviceability['status']> = new Set([
+  'OUTSIDE_SERVICE_AREA',
+  'CITY_NOT_LIVE',
+]);
 
 interface Candidate {
   lat: number;
@@ -47,7 +53,9 @@ export function LocationScreen() {
   const check = useCheckServiceability();
   const [geoError, setGeoError] = useState<GeoFailure | null>(null);
   const [locating, setLocating] = useState(false);
-  const [refused, setRefused] = useState<{ result: Serviceability; label: string } | null>(null);
+  const [refused, setRefused] = useState<{ result: Serviceability; candidate: Candidate } | null>(
+    null,
+  );
 
   const done = () => void navigate({ to: safeRedirect(redirect, '/'), replace: true });
 
@@ -56,7 +64,7 @@ export function LocationScreen() {
     const result = await check.mutateAsync({ lat: c.lat, lng: c.lng }).catch(() => null);
     if (!result) return;
     if (!BROWSABLE.has(result.status)) {
-      setRefused({ result, label: c.label });
+      setRefused({ result, candidate: c });
       return;
     }
     const cityOf = (cities.data ?? []).find((x) => x.id === result.cityId) ?? city;
@@ -143,15 +151,27 @@ export function LocationScreen() {
       {refused && (
         <Card
           as="section"
-          role="status"
+          aria-labelledby="refused-h"
           data-testid="location-not-serviceable"
           className="flex flex-col gap-2"
         >
-          <h2 className="font-semibold">{t(`location.refused.${refused.result.status}.title`)}</h2>
-          <p className="text-fg-muted">
-            {t(`location.refused.${refused.result.status}.body`, { place: refused.label })}
-          </p>
-          <p className="text-sm text-fg-muted">{t('location.refused.tryAnother')}</p>
+          <div role="status" className="flex flex-col gap-2">
+            <h2 id="refused-h" className="font-semibold">
+              {t(`location.refused.${refused.result.status}.title`)}
+            </h2>
+            <p className="text-fg-muted">
+              {t(`location.refused.${refused.result.status}.body`, {
+                place: refused.candidate.label,
+              })}
+            </p>
+            <p className="text-sm text-fg-muted">{t('location.refused.tryAnother')}</p>
+          </div>
+          {WAITLIST.has(refused.result.status) && (
+            <WaitlistForm
+              key={`${refused.candidate.lat},${refused.candidate.lng}`}
+              pin={refused.candidate}
+            />
+          )}
         </Card>
       )}
 

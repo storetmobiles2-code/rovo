@@ -2,10 +2,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   type ApiError,
   type City,
+  idempotencyHeaders,
   type Locality,
   qk,
   type Serviceability,
   unwrap,
+  type WaitlistRequest,
 } from '@rovo/api-client';
 import { useApiClient } from '@rovo/api-client/react';
 
@@ -34,6 +36,21 @@ export function useCheckServiceability() {
   return useMutation<Serviceability, ApiError, { lat: number; lng: number }>({
     mutationFn: ({ lat, lng }) =>
       unwrap(api.GET('/public/serviceability', { params: { query: { lat, lng } } })),
+  });
+}
+
+/**
+ * The version of the waitlist consent the customer agrees to (C-04: one SMS when rovo starts
+ * delivering there). Change it whenever the consent wording changes.
+ */
+export const WAITLIST_NOTICE_VERSION = 'waitlist-sms-2026-12';
+
+/** Joins the area waitlist. `key` is the Idempotency-Key for this sign-up, reused on retry. */
+export function useJoinWaitlist() {
+  const { api } = useApiClient();
+  return useMutation<unknown, ApiError, { key: string; body: WaitlistRequest }>({
+    mutationFn: ({ key, body }) =>
+      unwrap(api.POST('/public/waitlist', { params: { header: idempotencyHeaders(key) }, body })),
   });
 }
 

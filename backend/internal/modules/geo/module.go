@@ -179,11 +179,17 @@ type Locality struct {
 	Centroid pgeo.Point        `json:"centroid"`
 }
 
-type service struct{ deps *app.Deps }
+type service struct {
+	deps   *app.Deps
+	limKey []byte // HMAC key for guest rate-limit and idempotency principals
+}
 
 // New constructs the geo module.
 func New(deps *app.Deps) *app.Module {
 	s := &service{deps: deps}
+	if deps.Config != nil {
+		s.limKey = deps.Config.DeriveKey("waitlist-ip-bucket")
+	}
 	return &app.Module{Name: app.ServiceGeo, Service: Service(s), Routes: s.registerRoutes, Jobs: s.registerJobs}
 }
 

@@ -394,6 +394,7 @@ components:
         - MIN_ORDER_NOT_MET
         - CART_EMPTY
         - CART_TOO_LARGE
+        - ADDRESS_LIMIT_REACHED
         - COUPON_INVALID
         - COUPON_EXPIRED
         - COUPON_NOT_APPLICABLE
@@ -683,7 +684,7 @@ components:
                         closesAt: { type: string }
     Address:
       type: object
-      required: [id, label, houseNo, landmark, pinCode, location]
+      required: [id, label, houseNo, landmark, cityName, stateName, pinCode, location, isDefault]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         label: { type: string, enum: [HOME, WORK, OTHER] }
@@ -1541,8 +1542,21 @@ paths:
                 localityId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
                 noticeVersion: { type: string }
                 captchaToken: { type: [string, 'null'] }
+      description: >-
+        A guest gives a phone number; a signed-in customer is reached through their account. A
+        second sign-up by the same person within 500 m of a pin they already wait on adds nothing
+        and still returns 201. Rate limit: 20 an hour per customer, or per client IP for guests.
       responses:
-        '201': { description: Added to the waitlist }
+        '201':
+          description: Added to the waitlist (or already on it)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [WAITING] }
+        '400': { $ref: '#/components/responses/Problem400' }
         '403': { $ref: '#/components/responses/Problem403' }
         '429': { $ref: '#/components/responses/Problem429' }
   /public/restaurant-leads:
@@ -2058,6 +2072,11 @@ paths:
       operationId: createAddress
       tags: [Customer Addresses]
       summary: Save an address (landmark + map pin required)
+      description: >-
+        The pin decides the city. A pin outside every zone is 422 OUTSIDE_SERVICE_AREA (offer the
+        waitlist); a city not live yet or a paused zone is saved, with that status in
+        serviceability. A customer keeps at most 10 addresses (422 ADDRESS_LIMIT_REACHED). The
+        first address becomes the default.
       parameters:
         - { $ref: '#/components/parameters/XRovoClient' }
       requestBody:
@@ -2072,15 +2091,21 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [address, serviceability]
                 properties:
                   address: { $ref: '#/components/schemas/Address' }
                   serviceability: { $ref: '#/components/schemas/Serviceability' }
         '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /me/addresses/{id}:
     patch:
       operationId: updateAddress
       tags: [Customer Addresses]
       summary: Update an address
+      description: >-
+        Replaces the whole address. isDefault true makes it the default; false leaves the default
+        where it is. Orders already placed keep their own copy.
       parameters:
         - { $ref: '#/components/parameters/IdPath' }
         - { $ref: '#/components/parameters/XRovoClient' }
@@ -2095,7 +2120,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Address' }
+        '400': { $ref: '#/components/responses/Problem400' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '422': { $ref: '#/components/responses/Problem422' }
     delete:
       operationId: deleteAddress
       tags: [Customer Addresses]

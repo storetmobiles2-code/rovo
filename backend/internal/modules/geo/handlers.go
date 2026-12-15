@@ -12,10 +12,15 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
 )
 
-func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
+func (s *service) registerRoutes(mux *httpx.Mux, deps *app.Deps) {
 	mux.Handle("GET /api/v1/public/cities", s.handleCities)
 	mux.Handle("GET /api/v1/public/serviceability", s.handleServiceability)
 	mux.Handle("GET /api/v1/public/localities", s.handleLocalities)
+	join := http.Handler(http.HandlerFunc(s.handleJoinWaitlist))
+	if deps.RateLimit != nil {
+		join = httpx.RateLimit(deps.RateLimit, "waitlist", waitlistRateLimit, waitlistRateWindow, s.waitlistBucket)(join)
+	}
+	mux.Handle("POST /api/v1/public/waitlist", join.ServeHTTP)
 }
 
 // PointFromQuery reads the required lat and lng query parameters. Other modules use it so every

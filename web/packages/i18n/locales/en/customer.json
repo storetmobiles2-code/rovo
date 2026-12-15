@@ -200,6 +200,71 @@
         "middle": "more to skip the",
         "after": "small cart fee."
       }
+    },
+    "deliverTo": "Deliver to {{label}}",
+    "change": "Change",
+    "changeAddress": "Change delivery address",
+    "addAddress": "Add delivery address",
+    "addAddressBody": "Add the address we should deliver to. The bill above is an estimate until then."
+  },
+  "addresses": {
+    "label": {
+      "HOME": "Home",
+      "WORK": "Work",
+      "OTHER": "Other"
+    },
+    "default": "Default",
+    "deliverHere": "Deliver here",
+    "deliveringHere": "Delivering here",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{name}}",
+    "deleteTitle": "Delete this address?",
+    "add": "Add a new address",
+    "full": "You can save up to 10 addresses. Delete one to add another.",
+    "emptyTitle": "No saved addresses yet",
+    "emptyBody": "Save the places you order to, so checkout is quicker.",
+    "notFound": "This address isn't saved any more.",
+    "pinHeading": "Delivery pin",
+    "pinFrom": "Pin set at {{place}}.",
+    "pinSaved": "your saved pin",
+    "pinNone": "No pin yet. Use your current location, or choose your area on the location screen first.",
+    "useGps": "Use my current location",
+    "labelHeading": "Save as",
+    "labelCustom": "Name for this address",
+    "houseNo": "House or flat number",
+    "buildingStreet": "Building and street",
+    "area": "Area",
+    "areaPlaceholder": "Choose your area",
+    "otherArea": "My area isn't listed",
+    "areaText": "Area name",
+    "landmark": "Landmark",
+    "landmarkHint": "A shop, temple or school nearby helps the rider find you.",
+    "pinCode": "PIN code",
+    "instructions": "Instructions for the rider",
+    "contactHeading": "Someone else receiving the order?",
+    "contactName": "Their name",
+    "contactPhone": "Their phone number",
+    "optional": "Optional",
+    "makeDefault": "Make this my default address",
+    "save": "Save address",
+    "fieldError": {
+      "REQUIRED": "Please fill this in.",
+      "TOO_SHORT": "Please add a little more detail.",
+      "TOO_LONG": "This is too long.",
+      "INVALID_FORMAT": "Please check this.",
+      "INVALID_VALUE": "Please check this.",
+      "PIN_REQUIRED": "Set a delivery pin first."
     }
+  },
+  "waitlist": {
+    "heading": "Want a message when we start delivering here?",
+    "phone": "Your phone number",
+    "consent": "I agree to receive one SMS when rovo starts delivering here.",
+    "consentNeeded": "Tick the box to agree to the SMS first.",
+    "phoneInvalid": "Enter a 10-digit mobile number.",
+    "submit": "Notify me",
+    "joined": "Thanks! We'll text you once."
   }
 }

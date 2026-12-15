@@ -65,5 +65,11 @@ export type Quote = Schemas['Quote'];
 export type QuoteIssue = Schemas['QuoteIssue'];
 export type LatLng = Schemas['LatLng'];
 
+// Saved addresses and the area waitlist (customer host) — CUS-ADDR, C-04.
+export type Address = Schemas['Address'];
+export type AddressInput = Schemas['CreateAddressRequest'];
+export type SavedAddress = SuccessBody<'/me/addresses', 'post'>;
+export type WaitlistRequest = RequestBody<'/public/waitlist', 'post'>;
+
 // Admin restaurant review (admin host) — doc 07 §7.
 export type AdminRestaurant = Schemas['AdminRestaurant'];

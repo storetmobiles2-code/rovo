@@ -2209,7 +2209,10 @@ export interface paths {
         /** List saved addresses */
         get: operations["listAddresses"];
         put?: never;
-        /** Save an address (landmark + map pin required) */
+        /**
+         * Save an address (landmark + map pin required)
+         * @description The pin decides the city. A pin outside every zone is 422 OUTSIDE_SERVICE_AREA (offer the waitlist); a city not live yet or a paused zone is saved, with that status in serviceability. A customer keeps at most 10 addresses (422 ADDRESS_LIMIT_REACHED). The first address becomes the default.
+         */
         post: operations["createAddress"];
         delete?: never;
         options?: never;
@@ -2231,7 +2234,10 @@ export interface paths {
         delete: operations["deleteAddress"];
         options?: never;
         head?: never;
-        /** Update an address */
+        /**
+         * Update an address
+         * @description Replaces the whole address. isDefault true makes it the default; false leaves the default where it is. Orders already placed keep their own copy.
+         */
         patch: operations["updateAddress"];
         trace?: never;
     };
@@ -3179,7 +3185,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Notify-me when delivery reaches a pin */
+        /**
+         * Notify-me when delivery reaches a pin
+         * @description A guest gives a phone number; a signed-in customer is reached through their account. A second sign-up by the same person within 500 m of a pin they already wait on adds nothing and still returns 201. Rate limit: 20 an hour per customer, or per client IP for guests.
+         */
         post: operations["joinWaitlist"];
         delete?: never;
         options?: never;
@@ -3730,13 +3739,13 @@ export interface components {
         Address: {
             areaText?: string | null;
             buildingStreet?: string | null;
-            cityName?: string;
+            cityName: string;
             contactName?: string | null;
             contactPhone?: components["schemas"]["Phone"] | null;
             deliveryInstructions?: string | null;
             houseNo: string;
             id: components["schemas"]["Uuid"];
-            isDefault?: boolean;
+            isDefault: boolean;
             /** @enum {string} */
             label: "HOME" | "WORK" | "OTHER";
             labelCustom?: string | null;
@@ -3744,7 +3753,7 @@ export interface components {
             localityId?: components["schemas"]["Uuid"] | null;
             location: components["schemas"]["LatLng"];
             pinCode: components["schemas"]["PinCode"];
-            stateName?: string;
+            stateName: string;
         };
         AdminRecoveryCodes: {
             recoveryCodes: string[];
@@ -4240,7 +4249,7 @@ export interface components {
          * @description Stable, machine-readable error code (§1.8). Clients branch only on this.
          * @enum {string}
          */
-        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "UPLOAD_REJECTED" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
+        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "ADDRESS_LIMIT_REACHED" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "UPLOAD_REJECTED" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
         Quote: {
             bill: components["schemas"]["Bill"];
             coupon?: {
@@ -9527,12 +9536,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        address?: components["schemas"]["Address"];
-                        serviceability?: components["schemas"]["Serviceability"];
+                        address: components["schemas"]["Address"];
+                        serviceability: components["schemas"]["Serviceability"];
                     };
                 };
             };
             400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            422: components["responses"]["Problem422"];
         };
     };
     deleteAddress: {
@@ -9587,7 +9598,9 @@ export interface operations {
                     "application/json": components["schemas"]["Address"];
                 };
             };
+            400: components["responses"]["Problem400"];
             404: components["responses"]["Problem404"];
+            422: components["responses"]["Problem422"];
         };
     };
     listNotifications: {
@@ -11548,13 +11561,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Added to the waitlist */
+            /** @description Added to the waitlist (or already on it) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "WAITING";
+                    };
+                };
             };
+            400: components["responses"]["Problem400"];
             403: components["responses"]["Problem403"];
             429: components["responses"]["Problem429"];
         };
