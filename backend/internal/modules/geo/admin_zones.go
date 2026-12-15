@@ -153,7 +153,7 @@ func (s *service) checkGeometry(ctx context.Context, cityID uuid.UUID, raw json.
 		return "", geometryErr("Some points are more than 50 km from the city centre. Check that longitude comes before latitude.").
 			With("farthestKm", int(farM/1000))
 	case !valid:
-		return "", geometryErr("The polygon is not valid: " + reason + ".").With("reason", reason)
+		return "", geometryErr("The polygon is not valid: "+reason+".").With("reason", reason)
 	case vertices > maxZoneVertices:
 		return "", geometryErr(fmt.Sprintf("The polygon has %d points; the limit is %d.", vertices, maxZoneVertices))
 	case areaM2 < minZoneAreaM2 || areaM2 > maxZoneAreaM2:
