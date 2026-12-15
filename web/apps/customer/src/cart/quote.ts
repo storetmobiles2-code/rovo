@@ -4,12 +4,18 @@ import { useApiClient } from '@rovo/api-client/react';
 import type { DeliveryLocation } from '../location/store';
 import type { Cart } from './store';
 
+/** Where the cart goes: a saved address (an orderable quote) or a pin (a guest preview). */
+export type QuoteTarget = { addressId: string } | Pick<DeliveryLocation, 'lat' | 'lng'>;
+
 /**
- * The quote body for a device cart. Until saved addresses arrive the cart is priced for the
- * saved pin, which the server returns as a preview (quoteId null). The bill is shown for online
- * payment; COD limits are checked again at checkout.
+ * The quote body for a device cart. A signed-in customer's cart is priced for their saved
+ * address, which gives an orderable quote; otherwise it is priced for the browsing pin, which the
+ * server returns as a preview (quoteId null). The bill is shown for online payment; COD limits
+ * are checked again at checkout.
  */
-export function quoteRequest(cart: Cart, loc: Pick<DeliveryLocation, 'lat' | 'lng'>): QuoteRequest {
+export function quoteRequest(cart: Cart, to: QuoteTarget): QuoteRequest {
+  const where =
+    'addressId' in to ? { addressId: to.addressId } : { location: { lat: to.lat, lng: to.lng } };
   return {
     restaurantId: cart.restaurantId,
     lines: cart.lines.map((l) => ({
@@ -18,14 +24,14 @@ export function quoteRequest(cart: Cart, loc: Pick<DeliveryLocation, 'lat' | 'ln
       addonIds: l.addonIds,
       quantity: l.qty,
     })),
-    location: { lat: loc.lat, lng: loc.lng },
+    ...where,
     paymentMethod: 'ONLINE',
   };
 }
 
-export function useQuote(cart: Cart | null, loc: DeliveryLocation | null) {
+export function useQuote(cart: Cart | null, to: QuoteTarget | null) {
   const { api } = useApiClient();
-  const body = cart && loc ? quoteRequest(cart, loc) : null;
+  const body = cart && to ? quoteRequest(cart, to) : null;
   return useQuery<Quote, ApiError>({
     queryKey: qk.quote(body ? JSON.stringify(body) : ''),
     enabled: Boolean(body),

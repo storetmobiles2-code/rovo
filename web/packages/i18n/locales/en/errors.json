@@ -52,5 +52,6 @@
     "invalidOtp": "Enter the 6-digit code.",
     "invalidEmail": "Enter a valid email address.",
     "invalidPin": "Enter a valid 6-digit PIN code."
-  }
+  },
+  "ADDRESS_LIMIT_REACHED": "You can save up to 10 addresses. Delete one to add another."
 }

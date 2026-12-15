@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import type {
+  Address,
   City,
   Locality,
   MenuItem,
@@ -14,6 +15,7 @@ import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import { configure, render } from '@rovo/testing';
 import { HttpResponse } from '@rovo/testing/msw';
+import { pickedAddressStore } from '../addresses/store';
 import { cartStore } from '../cart/store';
 import { type DeliveryLocation, locationStore } from '../location/store';
 import { createAppRouter } from '../router';
@@ -44,6 +46,7 @@ export function renderAt(path: string) {
 export function resetStores() {
   cartStore.reset();
   locationStore.reset();
+  pickedAddressStore.reset();
 }
 
 export const problem = (status: number, code: string, extra: Record<string, unknown> = {}) =>
@@ -98,6 +101,28 @@ export function savedLocation(over: Partial<DeliveryLocation> = {}): DeliveryLoc
   locationStore.set(loc);
   return loc;
 }
+
+export const ADDR_HOME = '0193a000-0000-7000-8000-0000000000d1';
+export const ADDR_WORK = '0193a000-0000-7000-8000-0000000000d2';
+export const address = (over: Partial<Address> = {}): Address => ({
+  id: ADDR_HOME,
+  label: 'HOME',
+  labelCustom: null,
+  houseNo: '4-1-12',
+  buildingStreet: null,
+  localityId: locality().id,
+  areaText: null,
+  landmark: 'Near Hanuman temple',
+  cityName: 'Mahabubnagar',
+  stateName: 'Telangana',
+  pinCode: '509001',
+  location: { lat: 16.737, lng: 77.985 },
+  contactName: null,
+  contactPhone: null,
+  deliveryInstructions: null,
+  isDefault: true,
+  ...over,
+});
 
 export const card = (over: Partial<RestaurantCard> = {}): RestaurantCard => ({
   id: R1,

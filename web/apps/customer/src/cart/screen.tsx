@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { isApiError, type Quote, type QuoteIssue } from '@rovo/api-client';
 import { useSession } from '@rovo/auth';
@@ -14,12 +14,15 @@ import {
   Skeleton,
   VegMarker,
 } from '@rovo/ui';
+import { addressLine, deliveryAddress, useAddresses } from '../addresses/api';
+import { useAddressLabel } from '../addresses/label';
+import { usePickedAddressId } from '../addresses/store';
 import { formatClock } from '../lib/format';
 import { localName } from '../lib/names';
 import { Screen } from '../lib/screen';
 import { useDeliveryLocation } from '../location/store';
 import { vegToFood } from '../restaurant/diet';
-import { useQuote } from './quote';
+import { type QuoteTarget, useQuote } from './quote';
 import {
   type Cart,
   type CartLine,
@@ -49,7 +52,6 @@ export function CartScreen() {
   const { t } = useTranslation('customer');
   const navigate = useNavigate();
   const cart = useCart();
-  const loc = useDeliveryLocation();
 
   if (!cart) {
     return (
@@ -63,16 +65,27 @@ export function CartScreen() {
       </Screen>
     );
   }
-  return <CartBody cart={cart} hasLocation={Boolean(loc)} />;
+  return <CartBody cart={cart} />;
 }
 
-function CartBody({ cart, hasLocation }: { cart: Cart; hasLocation: boolean }) {
+function CartBody({ cart }: { cart: Cart }) {
   const { t, i18n } = useTranslation('customer');
   const lang = i18n.language ?? 'en';
   const navigate = useNavigate();
   const loc = useDeliveryLocation();
   const session = useSession();
-  const quote = useQuote(cart, loc);
+  const signedIn = session.status === 'authenticated';
+  const addresses = useAddresses();
+  const picked = usePickedAddressId();
+  const labelOf = useAddressLabel();
+  const address = signedIn ? deliveryAddress(addresses.data, picked) : undefined;
+  // A signed-in cart is priced for the saved address, so wait for the list rather than price it
+  // twice; a guest's, or one with no saved address yet, is a preview for the browsing pin.
+  const waiting = session.status === 'loading' || (signedIn && addresses.isPending);
+  const target: QuoteTarget | null = waiting ? null : address ? { addressId: address.id } : loc;
+  const hasLocation = Boolean(address || loc);
+  const needsAddress = signedIn && !addresses.isPending && !address;
+  const quote = useQuote(cart, target);
   const q = quote.data;
   // Only trust a quote for the cart as it is now (a placeholder can be for the previous cart).
   const fresh = q && !quote.isPlaceholderData ? q : undefined;
@@ -120,7 +133,9 @@ function CartBody({ cart, hasLocation }: { cart: Cart; hasLocation: boolean }) {
   }
 
   function checkout() {
-    if (session.status === 'authenticated') void navigate({ to: '/checkout' });
+    if (needsAddress)
+      void navigate({ to: '/account/addresses/new', search: { redirect: '/cart' } });
+    else if (signedIn) void navigate({ to: '/checkout' });
     else void navigate({ to: '/login', search: { redirect: '/cart' } });
   }
 
@@ -162,6 +177,37 @@ function CartBody({ cart, hasLocation }: { cart: Cart; hasLocation: boolean }) {
           />
         ))}
       </ul>
+
+      {address ? (
+        <Card className="flex items-start gap-3" data-testid="cart-address">
+          <MapPin aria-hidden className="mt-0.5 size-5 shrink-0 text-fg-muted" />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">
+              {t('cart.deliverTo', { label: labelOf(address) })}
+            </span>
+            <span className="text-sm text-fg-muted">{addressLine(address)}</span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              void navigate({ to: '/account/addresses', search: { redirect: '/cart' } })
+            }
+            aria-label={t('cart.changeAddress')}
+          >
+            {t('cart.change')}
+          </Button>
+        </Card>
+      ) : (
+        needsAddress && (
+          <Card
+            className="flex flex-col gap-2 border-info bg-info-bg"
+            data-testid="cart-add-address"
+          >
+            <p className="text-sm">{t('cart.addAddressBody')}</p>
+          </Card>
+        )
+      )}
 
       {!hasLocation ? (
         <Card className="flex flex-col gap-3" data-testid="cart-needs-location">
@@ -210,11 +256,15 @@ function CartBody({ cart, hasLocation }: { cart: Cart; hasLocation: boolean }) {
         <Button
           size="lg"
           fullWidth
-          disabled={!canContinue}
+          disabled={!canContinue && !needsAddress}
           onClick={checkout}
           data-testid="cart-continue"
         >
-          {session.status === 'authenticated' ? t('cart.continue') : t('cart.loginToContinue')}
+          {needsAddress
+            ? t('cart.addAddress')
+            : signedIn
+              ? t('cart.continue')
+              : t('cart.loginToContinue')}
         </Button>
         <Button
           variant="ghost"

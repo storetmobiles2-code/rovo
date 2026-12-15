@@ -11,13 +11,27 @@ import {
   setupMsw,
 } from '@rovo/testing/msw';
 import type { QuoteRequest } from '@rovo/api-client';
-import { item, problem, quote, R1, renderAt, resetStores, savedLocation } from '../test/render';
+import type { Address } from '@rovo/api-client';
+import {
+  ADDR_HOME,
+  ADDR_WORK,
+  address,
+  item,
+  problem,
+  quote,
+  R1,
+  renderAt,
+  resetStores,
+  savedLocation,
+} from '../test/render';
+import { pickedAddressStore } from '../addresses/store';
 import { addToCart, cartStore } from './store';
 
 const server = setupMsw();
 let state: FakeAuthState;
 let bodies: QuoteRequest[];
 let respond: () => Response;
+let addresses: Address[];
 const IDLI = item().id;
 
 function fillCart(qty = 2, unitPaise = 4000) {
@@ -53,14 +67,60 @@ beforeEach(() => {
   resetStores();
   bodies = [];
   respond = () => HttpResponse.json(quote());
+  addresses = [];
   state = createAuthState({ loginAs: fixtures.customer() });
   server.use(
     ...authHandlers(state),
+    http.get(`${API}/me/addresses`, () => HttpResponse.json(addresses)),
     http.post(`${API}/cart/quote`, async ({ request }) => {
       bodies.push((await request.json()) as QuoteRequest);
       return respond();
     }),
   );
+});
+
+describe('cart delivery address', () => {
+  it('prices a signed-in cart for the picked saved address', async () => {
+    state.session = fixtures.customer();
+    addresses = [address(), address({ id: ADDR_WORK, label: 'WORK', isDefault: false })];
+    pickedAddressStore.set(ADDR_WORK);
+    savedLocation();
+    fillCart();
+    renderAt('/cart');
+    expect(await screen.findByTestId('cart-address')).toHaveTextContent('Deliver to Work');
+    await screen.findByText('Item total');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({ addressId: ADDR_WORK });
+    expect(bodies[0]).not.toHaveProperty('location');
+    await expectNoAxeViolations();
+  });
+
+  it('falls back to the default address when the picked one is gone', async () => {
+    state.session = fixtures.customer();
+    addresses = [address()];
+    pickedAddressStore.set(ADDR_WORK);
+    savedLocation();
+    fillCart();
+    renderAt('/cart');
+    await screen.findByText('Item total');
+    expect(bodies[0]).toMatchObject({ addressId: ADDR_HOME });
+  });
+
+  it('asks a signed-in customer with no saved address to add one', async () => {
+    state.session = fixtures.customer();
+    savedLocation();
+    fillCart();
+    const router = renderAt('/cart');
+    expect(await screen.findByTestId('cart-add-address')).toBeVisible();
+    await screen.findByText('Item total');
+    expect(bodies[0]).toMatchObject({ location: { lat: 16.737, lng: 77.985 } });
+    await waitFor(() =>
+      expect(screen.getByTestId('cart-continue')).toHaveTextContent('Add delivery address'),
+    );
+    await userEvent.click(screen.getByTestId('cart-continue'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/account/addresses/new'));
+    expect(router.state.location.search).toMatchObject({ redirect: '/cart' });
+  });
 });
 
 describe('cart', () => {
@@ -98,6 +158,7 @@ describe('cart', () => {
 
   it('sends a signed-in customer on to checkout', async () => {
     state.session = fixtures.customer();
+    addresses = [address()];
     savedLocation();
     fillCart();
     const router = renderAt('/cart');

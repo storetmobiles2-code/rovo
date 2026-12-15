@@ -73,6 +73,7 @@ const (
 	CodeMinOrderNotMet            = "MIN_ORDER_NOT_MET"
 	CodeCartEmpty                 = "CART_EMPTY"
 	CodeCartTooLarge              = "CART_TOO_LARGE"
+	CodeAddressLimitReached       = "ADDRESS_LIMIT_REACHED"
 	CodeCouponInvalid             = "COUPON_INVALID"
 	CodeCouponExpired             = "COUPON_EXPIRED"
 	CodeCouponNotApplicable       = "COUPON_NOT_APPLICABLE"

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { expectNoAxeViolations, screen, userEvent, waitFor } from '@rovo/testing';
+import { expectNoAxeViolations, screen, userEvent, waitFor, within } from '@rovo/testing';
 import {
   API,
   authHandlers,
@@ -14,12 +14,18 @@ import { locationStore } from './store';
 const server = setupMsw();
 let checked: URLSearchParams[];
 let status: string;
+let joined: { key: string | null; body: unknown }[];
 
 beforeEach(() => {
   resetStores();
   checked = [];
   status = 'SERVICEABLE';
+  joined = [];
   server.use(
+    http.post(`${API}/public/waitlist`, async ({ request }) => {
+      joined.push({ key: request.headers.get('Idempotency-Key'), body: await request.json() });
+      return HttpResponse.json({ status: 'WAITING' }, { status: 201 });
+    }),
     ...authHandlers(createAuthState()),
     http.get(`${API}/public/cities`, () => HttpResponse.json([city()])),
     http.get(`${API}/public/localities`, ({ request }) => {
@@ -111,6 +117,33 @@ describe('first open and location', () => {
     expect(await screen.findByTestId('location-not-serviceable')).toHaveTextContent(
       /don't deliver here yet/i,
     );
+    expect(locationStore.get()).toBeNull();
+    await expectNoAxeViolations();
+  });
+
+  it('lets a guest join the waitlist for an area we do not serve', async () => {
+    status = 'OUTSIDE_SERVICE_AREA';
+    renderAt('/location');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /New Town/ }, { timeout: 4000 }),
+    );
+    const form = await screen.findByTestId('waitlist-form');
+    await userEvent.type(within(form).getByLabelText('Your phone number'), '9876543210');
+    await userEvent.click(within(form).getByRole('button', { name: 'Notify me' }));
+    // Nothing is sent until the consent box is ticked.
+    expect(await within(form).findByRole('alert')).toHaveTextContent(/tick the box/i);
+    expect(joined).toHaveLength(0);
+    await userEvent.click(within(form).getByRole('checkbox'));
+    await userEvent.click(within(form).getByRole('button', { name: 'Notify me' }));
+    expect(await screen.findByTestId('waitlist-joined')).toBeVisible();
+    expect(joined).toHaveLength(1);
+    expect(joined[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(joined[0]!.body).toMatchObject({
+      location: { lat: 16.737, lng: 77.985 },
+      phone: '+919876543210',
+      localityId: locality().id,
+      noticeVersion: expect.stringMatching(/^waitlist-/),
+    });
     expect(locationStore.get()).toBeNull();
     await expectNoAxeViolations();
   });

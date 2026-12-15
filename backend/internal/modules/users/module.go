@@ -25,7 +25,7 @@ type Service interface {
 	Me(ctx context.Context, userID uuid.UUID) (Me, error)
 	// UpdateMe changes the profile fields the member may edit and returns the new profile.
 	UpdateMe(ctx context.Context, userID uuid.UUID, patch MePatch) (Me, error)
-	// ListAddresses returns a member's saved delivery addresses.
+	// ListAddresses returns a member's saved delivery addresses, the default first.
 	ListAddresses(ctx context.Context, userID uuid.UUID) ([]Address, error)
 	// Address returns one of the member's saved addresses. Another member's address is reported
 	// as not found.
@@ -157,10 +157,6 @@ func (s *service) UpdateMe(ctx context.Context, userID uuid.UUID, patch MePatch)
 	return s.Me(ctx, userID)
 }
 
-func (s *service) ListAddresses(context.Context, uuid.UUID) ([]Address, error) {
-	return nil, apperr.NotImplemented("users.ListAddresses")
-}
-
 // MaskPhone renders an E.164 number with only the country code and last two digits visible,
 // e.g. +91••••••••12 (doc 12: no full phone in API responses).
 func MaskPhone(e164 string) string {
@@ -180,6 +176,7 @@ func deref(s *string) string {
 func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/me", httpx.RequireAuth(s.handleGetMe))
 	mux.Handle("PATCH /api/v1/me", httpx.RequireAuth(s.handlePatchMe))
+	s.registerAddressRoutes(mux)
 	s.registerUploadRoutes(mux)
 }
 
