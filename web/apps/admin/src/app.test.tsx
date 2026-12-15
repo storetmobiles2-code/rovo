@@ -84,6 +84,7 @@ describe('admin console shell', () => {
     server.use(
       http.get(`${API}/admin/restaurant-applications`, empty),
       http.get(`${API}/admin/restaurants`, empty),
+      http.get(`${API}/admin/cities`, empty),
       http.get(`${API}/admin/restaurants/:id`, () => HttpResponse.json({ code: 'NOT_FOUND', status: 404 }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } })),
     );
     const router = renderAt('/');
