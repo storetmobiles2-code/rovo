@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	pgeo "github.com/storetmobiles2-code/rovo/backend/internal/platform/geo"
@@ -26,6 +27,16 @@ type Service interface {
 	// StoredQuote checks a signed quote id for userID (signature, owner, expiry, single use) and
 	// returns the stored quote. Order placement (M2) builds on it.
 	StoredQuote(ctx context.Context, quoteID string, userID uuid.UUID) (StoredQuote, error)
+	// OrderQuote checks a signed quote as StoredQuote does and returns everything order placement
+	// copies onto the order: the priced lines, the bill charges and the distances.
+	OrderQuote(ctx context.Context, quoteID string, userID uuid.UUID) (OrderQuote, error)
+	// Reprice prices a stored cart again at this moment for the same address and payment method,
+	// so placement can tell whether the bill changed. With store true the new quote is kept and
+	// carries an id the customer can order with; otherwise nothing is stored and it has no id.
+	Reprice(ctx context.Context, q OrderQuote, locale string, store bool) (Quote, error)
+	// ConsumeQuote marks a quote as used by orderID inside the placement transaction. A quote that
+	// was already used answers 409 QUOTE_ALREADY_USED.
+	ConsumeQuote(ctx context.Context, tx pgx.Tx, quoteID, orderID uuid.UUID) error
 }
 
 // QuoteTTL is how long a stored quote locks its prices (R12).
@@ -195,6 +206,28 @@ type StoredQuote struct {
 	TotalPaise    int64
 	IsOrderable   bool
 	ExpiresAt     time.Time
+}
+
+// OrderQuote is a stored quote with what an order copies from it.
+type OrderQuote struct {
+	StoredQuote
+	CityID     uuid.UUID
+	ZoneID     uuid.UUID
+	CouponCode string
+	StraightM  int
+	RoadM      int
+	ETAMinutes ETA
+	Input      []QuoteLineInput
+	Lines      []OrderLine
+	Charges    []Charge
+}
+
+// OrderLine is a priced cart line as the quote stored it. A line that is not Billed had a blocking
+// problem and is not part of the order.
+type OrderLine struct {
+	QuoteLine
+	PackagingPaise int64 `json:"packagingPaise"`
+	Billed         bool  `json:"billed"`
 }
 
 // QuoteSweepArgs deletes stored quotes a day after they expired (doc 10 retention: 24 h).

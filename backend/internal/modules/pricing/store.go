@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
@@ -128,6 +129,51 @@ func (s *service) StoredQuote(ctx context.Context, token string, userID uuid.UUI
 		return StoredQuote{}, apperr.Conflict(apperr.CodeQuoteExpired, "Your bill has expired. Please review it again.")
 	}
 	return q, nil
+}
+
+func (s *service) OrderQuote(ctx context.Context, token string, userID uuid.UUID) (OrderQuote, error) {
+	sq, err := s.StoredQuote(ctx, token, userID)
+	if err != nil {
+		return OrderQuote{}, err
+	}
+	q := OrderQuote{StoredQuote: sq}
+	var (
+		coupon                *string
+		input, lines, charges []byte
+	)
+	err = s.deps.Pool.QueryRow(ctx, `SELECT city_id, zone_id, coupon_code::text, straight_distance_m, est_road_distance_m,
+		       eta_min_minutes, eta_max_minutes, input_lines, priced_lines, charges
+		  FROM quotes WHERE id = $1`, sq.ID).
+		Scan(&q.CityID, &q.ZoneID, &coupon, &q.StraightM, &q.RoadM, &q.ETAMinutes.MinMinutes, &q.ETAMinutes.MaxMinutes,
+			&input, &lines, &charges)
+	if err != nil {
+		return OrderQuote{}, err
+	}
+	if coupon != nil {
+		q.CouponCode = *coupon
+	}
+	if err := json.Unmarshal(input, &q.Input); err != nil {
+		return OrderQuote{}, fmt.Errorf("pricing: quote %s input: %w", sq.ID, err)
+	}
+	if err := json.Unmarshal(lines, &q.Lines); err != nil {
+		return OrderQuote{}, fmt.Errorf("pricing: quote %s lines: %w", sq.ID, err)
+	}
+	if err := json.Unmarshal(charges, &q.Charges); err != nil {
+		return OrderQuote{}, fmt.Errorf("pricing: quote %s charges: %w", sq.ID, err)
+	}
+	return q, nil
+}
+
+func (s *service) ConsumeQuote(ctx context.Context, tx pgx.Tx, quoteID, orderID uuid.UUID) error {
+	tag, err := tx.Exec(ctx, `UPDATE quotes SET consumed_at = $3, order_id = $2 WHERE id = $1 AND consumed_at IS NULL`,
+		quoteID, orderID, s.deps.Clock.Now())
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return apperr.Conflict(apperr.CodeQuoteAlreadyUsed, "This quote was already used for an order.")
+	}
+	return nil
 }
 
 // quoteRetention is how long an expired, unused quote is kept (doc 10 §16: 24 h).

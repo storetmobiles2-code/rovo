@@ -10,7 +10,11 @@ const layoutRoute = createRoute({ getParentRoute: () => rootRoute, id: 'layout',
 const tab = <const P extends string>(path: P, title: string, testId: string) =>
   createRoute({ getParentRoute: () => layoutRoute, path, component: makeScreen(title, undefined, testId) });
 
-const inbox = tab('/inbox', 'screens.inbox.title', 'inbox-screen');
+const inbox = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/inbox',
+  component: lazyRouteComponent(() => import('./inbox/screen'), 'InboxScreen'),
+});
 // Hours and menu are real screens, in one lazy chunk with the item editor.
 type OutletExport = 'HoursScreen' | 'MenuScreen' | 'NewItemRoute' | 'EditItemRoute';
 const outletScreen = (name: OutletExport) => lazyRouteComponent(() => import('./outlet/routes'), name);

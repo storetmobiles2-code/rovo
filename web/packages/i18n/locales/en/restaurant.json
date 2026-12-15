@@ -272,5 +272,63 @@
       "UNKNOWN_CATEGORY": "Choose a category from the list.",
       "INVALID_ENUM": "Choose one of the options."
     }
+  },
+  "inbox": {
+    "views": "Order lists",
+    "view": {
+      "NEW": "New",
+      "PREPARING": "Preparing",
+      "READY": "Ready",
+      "HISTORY": "History"
+    },
+    "empty": {
+      "NEW": "No new orders",
+      "PREPARING": "Nothing being prepared",
+      "READY": "Nothing waiting for pickup",
+      "HISTORY": "No past orders yet"
+    },
+    "emptyNewBody": "Keep this screen open. New orders show up here.",
+    "paused": "Your outlet isn't taking orders right now.",
+    "customer": "For {{name}}",
+    "acceptWithin": "Accept within",
+    "note": "Customer note: {{note}}",
+    "total": "Total",
+    "cod": "Collect cash",
+    "youGet": "You get",
+    "readyBy": "Ready by {{time}}",
+    "waitingRider": "Waiting for the rider to pick up.",
+    "markReady": "Mark food ready",
+    "prepTime": "Preparation time",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "accept": "Accept order",
+    "reject": "Reject",
+    "rejectTitle": "Reject order {{code}}?",
+    "rejectBody": "The customer is told straight away and pays nothing.",
+    "rejectReason": "Reason",
+    "rejectConfirm": "Reject order",
+    "rejectReasons": {
+      "ITEMS_OUT_OF_STOCK": "Items out of stock",
+      "TOO_BUSY": "Too busy right now",
+      "CLOSING_SOON": "Closing soon",
+      "KITCHEN_ISSUE": "Kitchen problem",
+      "RESTAURANT_OTHER": "Something else"
+    },
+    "whichItems": "Which items are out of stock?",
+    "outOfStockHint": "These items are marked out of stock until you switch them back on.",
+    "pauseFor": "Stop new orders for",
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PLACED": "New",
+      "ACCEPTED": "Accepted",
+      "PREPARING": "Preparing",
+      "READY_FOR_PICKUP": "Ready",
+      "PICKED_UP": "Picked up",
+      "DELIVERED": "Delivered",
+      "PAYMENT_FAILED": "Payment failed",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "UNDELIVERABLE": "Not delivered"
+    }
   }
 }

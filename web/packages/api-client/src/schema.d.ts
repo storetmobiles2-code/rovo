@@ -4159,6 +4159,7 @@ export interface components {
                 reasonCodes?: string[];
             };
             cancelReasonCode?: string | null;
+            customerNote?: string | null;
             delivery?: {
                 riderFirstName?: string | null;
                 status?: components["schemas"]["DeliveryStatus"];
@@ -4167,12 +4168,14 @@ export interface components {
                 [key: string]: unknown;
             };
             deliveryCode?: string | null;
+            deliveryInstructions?: string | null;
             /** Format: date-time */
             etaAt?: string | null;
             items: components["schemas"]["QuoteLine"][];
             paymentStatus: components["schemas"]["PaymentStatus"];
             /** @enum {string} */
             placedVia?: "CUSTOMER_APP" | "OPS_ASSISTED";
+            prepTimeMinutes?: number | null;
             refunds?: components["schemas"]["Refund"][];
             timeline: {
                 at: components["schemas"]["Timestamp"];
@@ -4209,6 +4212,7 @@ export interface components {
         PartnerOrder: {
             /** Format: date-time */
             acceptBy?: string | null;
+            cancelReasonCode?: string | null;
             code: string;
             customerFirstName: string;
             customerNote?: string | null;
@@ -4225,6 +4229,7 @@ export interface components {
             /** Format: date-time */
             readyBy?: string | null;
             status: components["schemas"]["OrderStatus"];
+            total?: components["schemas"]["Money"];
             version: number;
         };
         /** @description An outlet as its owner or staff see it, at any stage from draft to live. */

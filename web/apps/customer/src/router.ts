@@ -23,6 +23,9 @@ const LocationScreen = lazyRouteComponent(() => import('./location/screen'), 'Lo
 const AddressesScreen = lazyRouteComponent(() => import('./addresses/list'), 'AddressesScreen');
 const AddressNewScreen = lazyRouteComponent(() => import('./addresses/form'), 'AddressNewScreen');
 const AddressEditScreen = lazyRouteComponent(() => import('./addresses/form'), 'AddressEditScreen');
+const CheckoutScreen = lazyRouteComponent(() => import('./checkout/screen'), 'CheckoutScreen');
+const OrdersScreen = lazyRouteComponent(() => import('./orders/list'), 'OrdersScreen');
+const OrderScreen = lazyRouteComponent(() => import('./orders/tracking'), 'OrderScreen');
 
 const redirectSearch = (s: Record<string, unknown>): { redirect?: string } => ({
   redirect: typeof s.redirect === 'string' ? s.redirect : undefined,
@@ -72,7 +75,7 @@ const cartRoute = createRoute({
 const ordersRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: '/orders',
-  component: guarded('screens.orders.title', undefined, 'orders-screen'),
+  component: OrdersScreen,
 });
 const accountRoute = createRoute({
   getParentRoute: () => layoutRoute,
@@ -97,7 +100,7 @@ const locationRoute = createRoute({
 const checkoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/checkout',
-  component: guarded('screens.checkout.title', undefined, 'checkout-screen'),
+  component: CheckoutScreen,
 });
 const payRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -107,7 +110,7 @@ const payRoute = createRoute({
 const orderDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/orders/$orderId',
-  component: guarded('screens.orderTracking.title', undefined, 'order-tracking-screen'),
+  component: OrderScreen,
 });
 const orderRateRoute = createRoute({
   getParentRoute: () => rootRoute,

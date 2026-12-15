@@ -118,6 +118,20 @@ func display(name string, i18n map[string]string, locale string) string {
 }
 
 func (s *service) Quote(ctx context.Context, req QuoteRequest) (Quote, error) {
+	return s.quote(ctx, req, true)
+}
+
+// Reprice prices the stored cart again for the same address and payment method.
+func (s *service) Reprice(ctx context.Context, q OrderQuote, locale string, store bool) (Quote, error) {
+	return s.quote(ctx, QuoteRequest{
+		UserID: q.UserID, RestaurantID: q.RestaurantID, AddressID: q.AddressID, Lines: q.Input,
+		PaymentMethod: q.PaymentMethod, CouponCode: q.CouponCode, Locale: locale,
+	}, store)
+}
+
+// quote prices a cart. With persist false a signed-in cart is priced and judged orderable but not
+// stored.
+func (s *service) quote(ctx context.Context, req QuoteRequest, persist bool) (Quote, error) {
 	if err := validate(req); err != nil {
 		return Quote{}, err
 	}
@@ -273,6 +287,9 @@ func (s *service) Quote(ctx context.Context, req QuoteRequest) (Quote, error) {
 	}
 
 	q.IsOrderable = !blocked
+	if !persist {
+		return q, nil
+	}
 	id := s.deps.IDs.NewID()
 	row := storedQuoteRow{
 		id: id, userID: req.UserID, cityID: cov.CityID, restaurantID: pm.RestaurantID, zoneID: cov.ZoneID,
@@ -328,17 +345,10 @@ func canonicalInput(req QuoteRequest) (lines, hash []byte, err error) {
 	return lines, sum[:], nil
 }
 
-// storedLine is a priced line as kept on the quote (the order snapshot reuses it in M2).
-type storedLine struct {
-	QuoteLine
-	PackagingPaise int64 `json:"packagingPaise"`
-	Billed         bool  `json:"billed"`
-}
-
-func storedLines(lines []QuoteLine, eng []EngineLine) []storedLine {
-	out := make([]storedLine, len(lines))
+func storedLines(lines []QuoteLine, eng []EngineLine) []OrderLine {
+	out := make([]OrderLine, len(lines))
 	for i, l := range lines {
-		out[i] = storedLine{QuoteLine: l, PackagingPaise: eng[i].PackagingPaise, Billed: !eng[i].Excluded}
+		out[i] = OrderLine{QuoteLine: l, PackagingPaise: eng[i].PackagingPaise, Billed: !eng[i].Excluded}
 	}
 	return out
 }

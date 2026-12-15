@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expectNoAxeViolations, screen, waitFor } from '@rovo/testing';
 import { API, authHandlers, createAuthState, type FakeAuthState, fixtures, http, HttpResponse, setupMsw } from '@rovo/testing/msw';
-import { renderAt } from './test/render';
+import { partnerRestaurant, renderAt } from './test/render';
 
 let state: FakeAuthState;
 const server = setupMsw();
 
 beforeEach(() => {
   state = createAuthState({ loginAs: fixtures.restaurantOwner() });
-  server.use(...authHandlers(state));
+  server.use(
+    ...authHandlers(state),
+    http.get(`${API}/partner/restaurants`, () =>
+      HttpResponse.json([partnerRestaurant({ id: 'rst_1', status: 'ACTIVE', acceptingOrders: true })]),
+    ),
+    http.get(`${API}/partner/restaurants/:id/orders`, () => HttpResponse.json({ items: [], nextCursor: null })),
+  );
 });
 
 describe('restaurant app shell', () => {

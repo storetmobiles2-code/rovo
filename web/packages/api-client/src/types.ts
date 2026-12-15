@@ -1,4 +1,4 @@
-import type { components, paths } from './schema';
+import type { components, operations, paths } from './schema';
 
 /** JSON body of a 2xx response for `path` + `method`, derived from the OpenAPI contract. */
 type Json<R> = R extends { content: { 'application/json': infer B } } ? B : never;
@@ -85,3 +85,18 @@ export type LocalityPatch = RequestBody<'/admin/localities/{id}', 'patch'>;
 export type ZoneCreate = RequestBody<'/admin/zones', 'post'>;
 export type ZoneUpdate = RequestBody<'/admin/zones/{id}', 'put'>;
 export type ZonePause = RequestBody<'/admin/zones/{id}/pause', 'post'>;
+
+// Orders (customer and restaurant hosts) — doc 13, E18/E19.
+export type Order = Schemas['Order'];
+export type OrderSummary = Schemas['OrderSummary'];
+export type OrderStatus = Schemas['OrderStatus'];
+export type CreateOrderRequest = Schemas['CreateOrderRequest'];
+export type CreateOrderResponse = Schemas['CreateOrderResponse'];
+export type PartnerOrder = Schemas['PartnerOrder'];
+export type PartnerOrderView = NonNullable<
+  NonNullable<operations['listPartnerOrders']['parameters']['query']>['view']
+>;
+export type RejectOrderRequest = RequestBody<
+  '/partner/restaurants/{restaurantId}/orders/{orderId}/reject',
+  'post'
+>;
