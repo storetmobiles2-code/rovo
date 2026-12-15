@@ -999,6 +999,9 @@ components:
             deliveryCode: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
             placedVia: { type: string, enum: [CUSTOMER_APP, OPS_ASSISTED] }
             refunds: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+            customerNote: { type: [string, 'null'] }
+            deliveryInstructions: { type: [string, 'null'] }
+            prepTimeMinutes: { type: [integer, 'null'] }
     PaymentSession:
       type: object
       required: [paymentId, provider, providerOrderId, amount, expiresAt, checkout]
@@ -1203,6 +1206,8 @@ components:
         customerFirstName: { type: string }
         customerNote: { type: [string, 'null'] }
         paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+        total: { $ref: '#/components/schemas/Money' }
+        cancelReasonCode: { type: [string, 'null'] }
         earnings:
           type: object
           properties:

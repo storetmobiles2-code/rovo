@@ -279,5 +279,82 @@
     "phoneInvalid": "Enter a 10-digit mobile number.",
     "submit": "Notify me",
     "joined": "Thanks! We'll text you once."
+  },
+  "checkout": {
+    "cod": "Cash on delivery",
+    "codBody": "Pay in cash when your food arrives.",
+    "noteLabel": "Note for the restaurant",
+    "noteHint": "For example, less spicy. Up to 200 characters.",
+    "instructionsLabel": "Delivery instructions",
+    "instructionsHint": "For example, call when you reach the gate.",
+    "place": "Place order",
+    "placeWithTotal": "Place order · {{total}}",
+    "changedTitle": "Your bill changed",
+    "changedBody": "Prices or availability changed while you were checking out. Check the new bill and place the order again.",
+    "fixCart": "Something in your cart needs a change before you can order.",
+    "backToCart": "Back to cart",
+    "issue": {
+      "COD_NOT_AVAILABLE": "Cash on delivery isn't available here right now.",
+      "COD_DISABLED_FOR_CUSTOMER": "Cash on delivery isn't available on your account. Please contact support.",
+      "COD_LIMIT_EXCEEDED": "Cash on delivery is available for orders up to {{limit}}. Remove a few items to continue."
+    }
+  },
+  "orders": {
+    "code": "Order {{code}}",
+    "active": "On the way",
+    "past": "Past orders",
+    "more": "Show more",
+    "emptyTitle": "No orders yet",
+    "emptyBody": "Your orders will show here once you place one.",
+    "etaBy": "Arriving by {{time}}",
+    "codDue": "Pay {{total}} in cash when your order arrives.",
+    "yourNote": "Your note: {{note}}",
+    "cancel": "Cancel order",
+    "cancelUntil": "You can cancel until {{time}}.",
+    "cancelTitle": "Cancel this order?",
+    "cancelBody": "Tell us why, so we can do better.",
+    "cancelReason": "Reason",
+    "cancelConfirm": "Yes, cancel order",
+    "cancelReasons": {
+      "CUSTOMER_CHANGED_MIND": "I changed my mind",
+      "CUSTOMER_ORDERED_BY_MISTAKE": "I ordered by mistake",
+      "CUSTOMER_WRONG_ADDRESS": "The address is wrong",
+      "CUSTOMER_TAKING_TOO_LONG": "It's taking too long",
+      "CUSTOMER_OTHER": "Something else"
+    },
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PLACED": "Placed",
+      "ACCEPTED": "Accepted",
+      "PREPARING": "Preparing",
+      "READY_FOR_PICKUP": "Ready",
+      "PICKED_UP": "On the way",
+      "DELIVERED": "Delivered",
+      "PAYMENT_FAILED": "Payment failed",
+      "REJECTED": "Declined",
+      "CANCELLED": "Cancelled",
+      "UNDELIVERABLE": "Not delivered"
+    },
+    "headline": {
+      "PLACED": "Waiting for the restaurant to accept your order",
+      "ACCEPTED": "The restaurant accepted your order",
+      "PREPARING": "Your food is being prepared",
+      "READY_FOR_PICKUP": "Your food is ready and waiting for a rider",
+      "PICKED_UP": "Your order is on the way",
+      "DELIVERED": "Your order was delivered. Enjoy your meal!",
+      "REJECTED": "The restaurant couldn't take your order. You don't need to pay anything.",
+      "CANCELLED": "This order was cancelled. You don't need to pay anything.",
+      "CANCELLED_UNRESPONSIVE": "The restaurant didn't respond, so we cancelled this order. You don't need to pay anything.",
+      "UNDELIVERABLE": "We couldn't deliver this order. Our team will contact you.",
+      "generic": "We're updating your order"
+    },
+    "step": {
+      "PLACED": "Order placed",
+      "ACCEPTED": "Accepted by the restaurant",
+      "PREPARING": "Being prepared",
+      "READY_FOR_PICKUP": "Ready for pickup",
+      "PICKED_UP": "On the way",
+      "DELIVERED": "Delivered"
+    }
   }
 }

@@ -55,5 +55,12 @@
   },
   "ADDRESS_LIMIT_REACHED": "You can save up to 10 addresses. Delete one to add another.",
   "ZONE_OVERLAP": "This zone overlaps another active zone. Change the outline first.",
-  "ZONE_GEOMETRY_INVALID": "This outline can't be used."
+  "ZONE_GEOMETRY_INVALID": "This outline can't be used.",
+  "FEATURE_DISABLED": "This isn't available yet.",
+  "QUOTE_ALREADY_USED": "This bill was already used for an order. Please check your orders.",
+  "CANCEL_GRACE_EXPIRED": "It's too late to cancel this order now. Please contact support.",
+  "ORDER_NOT_CANCELLABLE": "This order can't be cancelled now.",
+  "ORDER_INVALID_TRANSITION": "This order has moved on. Refresh to see where it stands.",
+  "ORDER_STATE_CONFLICT": "This order changed while you were looking. Refresh and try again.",
+  "ACCEPT_WINDOW_CLOSED": "The time to accept this order has passed."
 }

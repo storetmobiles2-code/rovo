@@ -32,6 +32,16 @@ type Service interface {
 	MarkPaid(ctx context.Context, payoutID uuid.UUID, utr string, paidAt time.Time) error
 	// RecordCODDeposit records cash handed over by a rider, pending finance verification.
 	RecordCODDeposit(ctx context.Context, d CODDeposit) (uuid.UUID, error)
+	// CommissionPlan returns the outlet's commission plan in force at `at`; Found is false when it
+	// has none.
+	CommissionPlan(ctx context.Context, restaurantID uuid.UUID, at time.Time) (CommissionPlan, error)
+}
+
+// CommissionPlan is the commission rate an order records at placement.
+type CommissionPlan struct {
+	ID    uuid.UUID
+	Bps   int
+	Found bool
 }
 
 // AccountCode is a chart-of-accounts code (doc 14 §10.2).

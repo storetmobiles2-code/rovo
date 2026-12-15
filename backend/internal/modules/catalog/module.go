@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/geo"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
@@ -40,6 +41,20 @@ type Service interface {
 	// PricingMenu returns what the quote engine needs to price a cart at a live restaurant: its
 	// ordering state, location and packaging policy, and the requested items as listed now.
 	PricingMenu(ctx context.Context, restaurantID uuid.UUID, itemIDs []uuid.UUID) (PricingMenu, error)
+
+	// OrderAccess checks that userID works at the outlet (an approved member of a live or
+	// suspended outlet). Anyone else gets 404 so outlet ids do not leak.
+	OrderAccess(ctx context.Context, userID, restaurantID uuid.UUID) error
+	// MissedOrder counts an order the outlet let time out and pauses it: for pauseFor after the
+	// first miss in a row, until the owner resumes after the second (R1). It runs inside tx.
+	MissedOrder(ctx context.Context, tx pgx.Tx, restaurantID uuid.UUID, pauseFor time.Duration) error
+	// OrderAccepted clears the outlet's missed-order count inside tx.
+	OrderAccepted(ctx context.Context, tx pgx.Tx, restaurantID uuid.UUID) error
+	// BusyPause pauses the outlet for d after it turned an order away as too busy, inside tx.
+	BusyPause(ctx context.Context, tx pgx.Tx, restaurantID, userID uuid.UUID, d time.Duration) error
+	// ItemsOutOfStock switches off the outlet's listed items after it turned an order away for
+	// them, inside tx. They stay off until the outlet switches them back on.
+	ItemsOutOfStock(ctx context.Context, tx pgx.Tx, restaurantID uuid.UUID, itemIDs []uuid.UUID) error
 }
 
 // PricingMenu is a live restaurant as the quote engine sees it (doc 10 §5.1).

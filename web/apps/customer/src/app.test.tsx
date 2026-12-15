@@ -5,7 +5,16 @@ import { createApiClient } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import { expectNoAxeViolations, render, screen } from '@rovo/testing';
-import { authHandlers, createAuthState, type FakeAuthState, fixtures, setupMsw } from '@rovo/testing/msw';
+import {
+  API,
+  authHandlers,
+  createAuthState,
+  type FakeAuthState,
+  fixtures,
+  http,
+  HttpResponse,
+  setupMsw,
+} from '@rovo/testing/msw';
 import { createAppRouter } from './router';
 
 let state: FakeAuthState;
@@ -13,7 +22,10 @@ const server = setupMsw();
 
 beforeEach(() => {
   state = createAuthState({ loginAs: fixtures.customer() });
-  server.use(...authHandlers(state));
+  server.use(
+    ...authHandlers(state),
+    http.get(`${API}/orders`, () => HttpResponse.json({ items: [], nextCursor: null })),
+  );
 });
 
 function renderAt(path: string) {
