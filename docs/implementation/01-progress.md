@@ -49,6 +49,10 @@ Toolchain: Go bumped to **1.26.12** and `golang.org/x/net` to v0.64.0 (govulnche
 - Docker image builds unverified *in this sandbox* (proxy CA untrusted inside build) — should build in normal CI.
 - Seed: admin TOTP needs `ROVO_FIELD_ENCRYPTION_KEY` set (else sealed with an ephemeral key); demo customers/historical orders/notification templates not seeded.
 
-## Next: feature phase (see `docs/planning/28` milestones, `27` backlog)
+## Next: launch version for 31 January 2027
+
+The build order and scope are in `docs/planning/34-launch-plan-2027-01-31.md`, which replaces the calendar in `28`. The milestone line below is the full plan; items `34` moves to after launch follow the launch.
+
+### Full plan (see `docs/planning/28` milestones, `27` backlog)
 
 Implement module logic + handlers + jobs behind the OpenAPI contract, milestone by milestone: **M1** identity/geo/catalog/discovery → **M2** ordering+cart/quote+COD → **M3** dispatch+delivery (decide OQ-34 batching/`trips` first) → **M4** payments+ledger+settlement → **M5** admin/ops+notifications+reviews+hardening → QA golden flow + reviews + release. Apply auth/audience middleware to the public mux and mount `GET /stream` early in M1.
