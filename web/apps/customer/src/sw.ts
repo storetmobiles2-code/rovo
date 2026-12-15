@@ -4,6 +4,7 @@
  * - precache the app shell; SPA navigations fall back to index.html (except /api, /media, /r)
  * - public catalog GETs: StaleWhileRevalidate (read-only offline browsing)
  * - media images: CacheFirst
+ * - the lazy MapLibre chunk: CacheFirst at runtime, never precached
  * - auth / payments / orders POST / stream / me: NEVER cached (enforced here and tested)
  */
 import { cacheNames, clientsClaim } from 'workbox-core';
@@ -19,6 +20,8 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<{ url: str
 export const NEVER_CACHE = [/\/api\/v1\/auth\//, /\/api\/v1\/payments\//, /\/api\/v1\/stream/, /\/api\/v1\/me(\/|$)/];
 const PUBLIC_CATALOG = /\/api\/v1\/public\//;
 const MEDIA = /\/media\//;
+/** Lazy chunks left out of the precache (see `globIgnores` in @rovo/config/vite). */
+const LAZY_CHUNKS = /\/assets\/map-view-[^/]+\.(?:js|css)$/;
 
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -57,6 +60,19 @@ registerRoute(
     plugins: [
       new CacheableResponsePlugin({ statuses: [0, 200] }),
       new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 7 * 24 * 60 * 60, purgeOnQuotaError: true }),
+    ],
+  }),
+  'GET',
+);
+
+// Hashed names make CacheFirst safe for the lazy map chunk.
+registerRoute(
+  LAZY_CHUNKS,
+  new CacheFirst({
+    cacheName: 'chunks',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({ maxEntries: 30, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true }),
     ],
   }),
   'GET',
