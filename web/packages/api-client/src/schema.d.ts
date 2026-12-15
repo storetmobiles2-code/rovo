@@ -257,7 +257,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update a city (status LIVE gate) */
+        /**
+         * Update a city (status LIVE gate)
+         * @description Changing status needs ADMIN_SUPER and a recent step-up. LIVE needs an ACTIVE zone and an approved fee config in force (422 with `missing`).
+         */
         patch: operations["adminUpdateCity"];
         trace?: never;
     };
@@ -683,7 +686,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List localities for a city */
+        /**
+         * List localities for a city
+         * @description Every locality of the city, active or not (up to 500; nextCursor is always null).
+         */
         get: operations["adminListLocalities"];
         put?: never;
         /** Create a locality */
@@ -3755,6 +3761,37 @@ export interface components {
             pinCode: components["schemas"]["PinCode"];
             stateName: string;
         };
+        AdminCity: {
+            activeZones: number;
+            centroid: components["schemas"]["LatLng"];
+            code: string;
+            gstStateCode: string;
+            /** @description An approved fee config is in force for the city. */
+            hasFeeConfig: boolean;
+            id: components["schemas"]["Uuid"];
+            launchedAt: components["schemas"]["Timestamp"] | null;
+            localities: number;
+            name: string;
+            nameI18n: components["schemas"]["I18nText"];
+            slug: string;
+            stateName: string;
+            /** @enum {string} */
+            status: "PLANNED" | "LIVE" | "PAUSED" | "RETIRED";
+            timezone: string;
+            version: number;
+        };
+        AdminLocality: {
+            centroid: components["schemas"]["LatLng"];
+            cityId: components["schemas"]["Uuid"];
+            id: components["schemas"]["Uuid"];
+            isActive: boolean;
+            name: string;
+            nameI18n: components["schemas"]["I18nText"];
+            pinCodes: components["schemas"]["PinCode"][];
+            searchAliases: string[];
+            slug: string;
+            version: number;
+        };
         AdminRecoveryCodes: {
             recoveryCodes: string[];
         };
@@ -3806,6 +3843,38 @@ export interface components {
             totpSecret: string;
             /** @description otpauth:// URI for the QR code */
             totpUri: string;
+        };
+        AdminZone: {
+            activeOutlets: number;
+            areaKm2: number;
+            cityId: components["schemas"]["Uuid"];
+            code: string;
+            /** @description GeoJSON MultiPolygon */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** @description An approved fee config (zone or city default) is in force. */
+            hasFeeConfig: boolean;
+            id: components["schemas"]["Uuid"];
+            name: string;
+            nameI18n: components["schemas"]["I18nText"];
+            /** @description Restaurants whose zone this write changed (write responses only). */
+            outletChanges?: components["schemas"]["OutletChange"][];
+            paused: boolean;
+            pausedUntil: components["schemas"]["Timestamp"] | null;
+            pauseMessageI18n: components["schemas"]["I18nText"];
+            /** @enum {string|null} */
+            pauseReason: "RAIN" | "RIDER_SHORTAGE" | "LAW_AND_ORDER" | "FESTIVAL" | "TECHNICAL" | "OTHER" | null;
+            priority: number;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "INACTIVE";
+            updatedAt: components["schemas"]["Timestamp"];
+            version: number;
+            vertices: number;
+        };
+        AdminZoneList: {
+            items: components["schemas"]["AdminZone"][];
+            nextCursor: null;
         };
         ApplicationCreated: {
             /** @description True when the pin is outside every live zone; the outlet is placed in the nearest city */
@@ -4125,6 +4194,13 @@ export interface components {
             };
             status: components["schemas"]["OrderStatus"];
             total: components["schemas"]["Money"];
+        };
+        OutletChange: {
+            fromZoneId: components["schemas"]["Uuid"] | null;
+            name: string;
+            restaurantId: components["schemas"]["Uuid"];
+            status: string;
+            toZoneId: components["schemas"]["Uuid"] | null;
         };
         Page: {
             items: unknown[];
@@ -4515,6 +4591,10 @@ export interface components {
         Uuid: string;
         /** @enum {string} */
         VegType: "VEG" | "NON_VEG" | "EGG";
+        /** @description GeoJSON (RFC 7946, longitude first) Polygon or MultiPolygon, or a Feature or a one-feature FeatureCollection wrapping one. Checked and normalised on save (doc 16 §8.2): every point within 50 km of the city centre, valid, at most 2,000 points, 0.25 to 500 km²; stored as a MultiPolygon with counter-clockwise rings on a 1e-6° grid. 422 ZONE_GEOMETRY_INVALID otherwise. */
+        ZoneGeometryInput: {
+            [key: string]: unknown;
+        };
     };
     responses: {
         /** @description Validation failed or malformed request. */
@@ -4640,9 +4720,13 @@ export type SchemaAcceptOrderRequest = components['schemas']['AcceptOrderRequest
 export type SchemaAddon = components['schemas']['Addon'];
 export type SchemaAddonGroup = components['schemas']['AddonGroup'];
 export type SchemaAddress = components['schemas']['Address'];
+export type SchemaAdminCity = components['schemas']['AdminCity'];
+export type SchemaAdminLocality = components['schemas']['AdminLocality'];
 export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
 export type SchemaAdminRestaurant = components['schemas']['AdminRestaurant'];
 export type SchemaAdminTotpEnrolment = components['schemas']['AdminTOTPEnrolment'];
+export type SchemaAdminZone = components['schemas']['AdminZone'];
+export type SchemaAdminZoneList = components['schemas']['AdminZoneList'];
 export type SchemaApplicationCreated = components['schemas']['ApplicationCreated'];
 export type SchemaApprovalRequest = components['schemas']['ApprovalRequest'];
 export type SchemaBill = components['schemas']['Bill'];
@@ -4680,6 +4764,7 @@ export type SchemaOperatingDay = components['schemas']['OperatingDay'];
 export type SchemaOrder = components['schemas']['Order'];
 export type SchemaOrderStatus = components['schemas']['OrderStatus'];
 export type SchemaOrderSummary = components['schemas']['OrderSummary'];
+export type SchemaOutletChange = components['schemas']['OutletChange'];
 export type SchemaPage = components['schemas']['Page'];
 export type SchemaPartnerOrder = components['schemas']['PartnerOrder'];
 export type SchemaPartnerRestaurant = components['schemas']['PartnerRestaurant'];
@@ -4712,6 +4797,7 @@ export type SchemaUploadedFile = components['schemas']['UploadedFile'];
 export type SchemaUploadTicket = components['schemas']['UploadTicket'];
 export type SchemaUuid = components['schemas']['Uuid'];
 export type SchemaVegType = components['schemas']['VegType'];
+export type SchemaZoneGeometryInput = components['schemas']['ZoneGeometryInput'];
 export type ResponseProblem400 = components['responses']['Problem400'];
 export type ResponseProblem401 = components['responses']['Problem401'];
 export type ResponseProblem403 = components['responses']['Problem403'];
@@ -5254,9 +5340,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            [key: string]: unknown;
-                        }[];
+                        items: components["schemas"]["AdminCity"][];
                         nextCursor: string | null;
                     };
                 };
@@ -5292,15 +5376,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Created */
+            /** @description Created as PLANNED */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminCity"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -5333,15 +5416,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated resource */
+            /** @description Updated city */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminCity"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -6309,10 +6391,8 @@ export interface operations {
     };
     adminListLocalities: {
         parameters: {
-            query?: {
-                cityId?: components["parameters"]["CityIdQuery"];
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
+            query: {
+                cityId: components["schemas"]["Uuid"];
                 q?: string;
             };
             header?: never;
@@ -6328,9 +6408,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            [key: string]: unknown;
-                        }[];
+                        items: components["schemas"]["AdminLocality"][];
                         nextCursor: string | null;
                     };
                 };
@@ -6369,12 +6447,11 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminLocality"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -6410,20 +6487,20 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated resource */
+            /** @description Updated locality */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminLocality"];
                 };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
         };
@@ -8715,8 +8792,8 @@ export interface operations {
     };
     adminListZones: {
         parameters: {
-            query?: {
-                cityId?: components["parameters"]["CityIdQuery"];
+            query: {
+                cityId: components["schemas"]["Uuid"];
             };
             header?: never;
             path?: never;
@@ -8724,19 +8801,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Zones (GeoJSON geometry) */
+            /** @description The city's zones with their polygons */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminZoneList"];
                 };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     adminCreateZone: {
@@ -8756,22 +8832,29 @@ export interface operations {
                 "application/json": {
                     cityId: components["schemas"]["Uuid"];
                     code: string;
-                    /** @description GeoJSON Polygon/MultiPolygon */
-                    geometry: {
-                        [key: string]: unknown;
-                    };
+                    geometry: components["schemas"]["ZoneGeometryInput"];
                     name: string;
+                    nameI18n?: components["schemas"]["I18nText"];
+                    priority?: number;
                 };
             };
         };
         responses: {
-            /** @description Created */
+            /** @description Created as DRAFT */
             201: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminZone"];
+                };
             };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -8791,7 +8874,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @description Must equal the current code if sent. */
+                    code?: string;
+                    /** @default false */
+                    confirmOutletImpact?: boolean;
+                    geometry?: components["schemas"]["ZoneGeometryInput"];
+                    name: string;
+                    nameI18n?: components["schemas"]["I18nText"];
+                    priority?: number;
                 };
             };
         };
@@ -8799,10 +8889,18 @@ export interface operations {
             /** @description Updated */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminZone"];
+                };
             };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             412: components["responses"]["Problem412"];
             422: components["responses"]["Problem422"];
         };
@@ -8823,21 +8921,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Command applied; the updated zone */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminZone"];
                 };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
         };
     };
     adminDeactivateZone: {
@@ -8862,15 +8960,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Command applied; the updated zone */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminZone"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -8905,15 +9002,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Command applied; the updated zone */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminZone"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -8939,15 +9035,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Command applied; the updated resource */
+            /** @description Command applied; the updated zone */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminZone"];
                 };
             };
             401: components["responses"]["Problem401"];
