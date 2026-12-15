@@ -1431,11 +1431,14 @@ paths:
       operationId: getRestaurant
       tags: [Public]
       summary: Restaurant detail with serviceability for a pin
+      description: >-
+        The pin is optional so a shared link opens before the customer has set a location; send
+        both lat and lng or neither. Without a pin there is no fee, ETA or serviceability.
       security: []
       parameters:
         - { $ref: '#/components/parameters/RestaurantIdPath' }
-        - { $ref: '#/components/parameters/LatQuery' }
-        - { $ref: '#/components/parameters/LngQuery' }
+        - { name: lat, in: query, required: false, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: false, schema: { type: number, minimum: -180, maximum: 180 } }
       responses:
         '200':
           description: Restaurant detail

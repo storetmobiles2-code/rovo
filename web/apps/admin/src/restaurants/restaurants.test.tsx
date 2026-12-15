@@ -189,7 +189,8 @@ describe('admin restaurants', () => {
   it('lists submitted applications and searches all restaurants (axe)', async () => {
     const user = userEvent.setup();
     const router = renderAt('/restaurants');
-    const link = await screen.findByRole('link', { name: 'Sri Sai Tiffins' });
+    // First test in the file: it pays the cold start (session check, first render), which can pass 1 s on CI.
+    const link = await screen.findByRole('link', { name: 'Sri Sai Tiffins' }, { timeout: 5000 });
     expect(fake.listQueries[0]).toBe('applications?status=SUBMITTED&limit=50');
     await expectNoAxeViolations();
 

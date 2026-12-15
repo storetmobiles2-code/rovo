@@ -1,8 +1,29 @@
-import { createRootRoute, createRoute, createRouter, Link, Outlet, type RouterHistory } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  Link,
+  Outlet,
+  type RouterHistory,
+} from '@tanstack/react-router';
 import { RootLayout } from './layout';
 import { LoginScreen } from './login';
 import { NotFound } from './not-found';
 import { guarded, publicScreen } from './route-screens';
+// Each customer screen is its own lazy chunk so the first load stays inside the budget (doc 17 §12).
+const HomeScreen = lazyRouteComponent(() => import('./discovery/home'), 'HomeScreen');
+const RestaurantScreen = lazyRouteComponent(
+  () => import('./restaurant/screen'),
+  'RestaurantScreen',
+);
+const SearchScreen = lazyRouteComponent(() => import('./discovery/search'), 'SearchScreen');
+const CartScreen = lazyRouteComponent(() => import('./cart/screen'), 'CartScreen');
+const LocationScreen = lazyRouteComponent(() => import('./location/screen'), 'LocationScreen');
+
+const redirectSearch = (s: Record<string, unknown>): { redirect?: string } => ({
+  redirect: typeof s.redirect === 'string' ? s.redirect : undefined,
+});
 
 const rootRoute = createRootRoute({
   component: Outlet,
@@ -10,37 +31,133 @@ const rootRoute = createRootRoute({
 });
 
 // Layout route hosts the tabbed, public-shell pages.
-const layoutRoute = createRoute({ getParentRoute: () => rootRoute, id: 'layout', component: RootLayout });
+const layoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'layout',
+  component: RootLayout,
+});
 
-const indexRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/', component: publicScreen('screens.home.title', 'home-screen') });
-const cityRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/$city', component: publicScreen('screens.city.title', 'city-screen') });
-const restaurantRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/$city/r/$restaurantSlug', component: publicScreen('screens.restaurant.title', 'restaurant-screen') });
-const searchRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/search', component: publicScreen('screens.search.title', 'search-screen') });
-const cartRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/cart', component: publicScreen('screens.cart.title', 'cart-screen') });
-const ordersRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/orders', component: guarded('screens.orders.title', undefined, 'orders-screen') });
-const accountRoute = createRoute({ getParentRoute: () => layoutRoute, path: '/account', component: guarded('screens.account.title', undefined, 'account-screen') });
+const indexRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/',
+  component: HomeScreen,
+});
+const cityRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/$city',
+  component: HomeScreen,
+});
+// The last segment is the restaurant id: the public API looks restaurants up by id (doc 11).
+const restaurantRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/$city/r/$restaurantId',
+  validateSearch: (s: Record<string, unknown>): { item?: string } => ({
+    item: typeof s.item === 'string' ? s.item : undefined,
+  }),
+  component: RestaurantScreen,
+});
+const searchRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/search',
+  component: SearchScreen,
+});
+const cartRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/cart',
+  component: CartScreen,
+});
+const ordersRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/orders',
+  component: guarded('screens.orders.title', undefined, 'orders-screen'),
+});
+const accountRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: '/account',
+  component: guarded('screens.account.title', undefined, 'account-screen'),
+});
 
 // Full-screen routes (no bottom nav).
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
-  validateSearch: (s: Record<string, unknown>): { redirect?: string } => ({ redirect: typeof s.redirect === 'string' ? s.redirect : undefined }),
+  validateSearch: redirectSearch,
   component: LoginScreen,
 });
-const checkoutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/checkout', component: guarded('screens.checkout.title', undefined, 'checkout-screen') });
-const payRoute = createRoute({ getParentRoute: () => rootRoute, path: '/checkout/pay/$orderId', component: guarded('screens.payment.title', undefined, 'payment-screen') });
-const orderDetailRoute = createRoute({ getParentRoute: () => rootRoute, path: '/orders/$orderId', component: guarded('screens.orderTracking.title', undefined, 'order-tracking-screen') });
-const orderRateRoute = createRoute({ getParentRoute: () => rootRoute, path: '/orders/$orderId/rate', component: guarded('screens.orderRate.title', undefined, 'order-rate-screen') });
-const orderHelpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/orders/$orderId/help', component: guarded('screens.orderHelp.title', undefined, 'order-help-screen') });
-const addressesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/account/addresses', component: guarded('screens.addresses.title', undefined, 'addresses-screen') });
-const addressNewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/account/addresses/new', component: guarded('screens.addressNew.title', 'Map pin-drop loads as a lazy MapLibre chunk.', 'address-new-screen') });
-const addressEditRoute = createRoute({ getParentRoute: () => rootRoute, path: '/account/addresses/$addressId', component: guarded('screens.addressEdit.title', undefined, 'address-edit-screen') });
-const privacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/account/privacy', component: guarded('screens.privacy.title', undefined, 'privacy-screen') });
-const legalRoute = createRoute({ getParentRoute: () => rootRoute, path: '/legal/$doc', component: publicScreen('screens.legal.title', 'legal-screen') });
+// First open and "change location" (E17-S01): full screen, no tab bar.
+const locationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/location',
+  validateSearch: redirectSearch,
+  component: LocationScreen,
+});
+const checkoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/checkout',
+  component: guarded('screens.checkout.title', undefined, 'checkout-screen'),
+});
+const payRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/checkout/pay/$orderId',
+  component: guarded('screens.payment.title', undefined, 'payment-screen'),
+});
+const orderDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$orderId',
+  component: guarded('screens.orderTracking.title', undefined, 'order-tracking-screen'),
+});
+const orderRateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$orderId/rate',
+  component: guarded('screens.orderRate.title', undefined, 'order-rate-screen'),
+});
+const orderHelpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/orders/$orderId/help',
+  component: guarded('screens.orderHelp.title', undefined, 'order-help-screen'),
+});
+const addressesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/addresses',
+  component: guarded('screens.addresses.title', undefined, 'addresses-screen'),
+});
+const addressNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/addresses/new',
+  component: guarded(
+    'screens.addressNew.title',
+    'Map pin-drop loads as a lazy MapLibre chunk.',
+    'address-new-screen',
+  ),
+});
+const addressEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/addresses/$addressId',
+  component: guarded('screens.addressEdit.title', undefined, 'address-edit-screen'),
+});
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account/privacy',
+  component: guarded('screens.privacy.title', undefined, 'privacy-screen'),
+});
+const legalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/legal/$doc',
+  component: publicScreen('screens.legal.title', 'legal-screen'),
+});
 
 const routeTree = rootRoute.addChildren([
-  layoutRoute.addChildren([indexRoute, cityRoute, restaurantRoute, searchRoute, cartRoute, ordersRoute, accountRoute]),
+  layoutRoute.addChildren([
+    indexRoute,
+    cityRoute,
+    restaurantRoute,
+    searchRoute,
+    cartRoute,
+    ordersRoute,
+    accountRoute,
+  ]),
   loginRoute,
+  locationRoute,
   checkoutRoute,
   payRoute,
   orderDetailRoute,
@@ -55,7 +172,13 @@ const routeTree = rootRoute.addChildren([
 
 /** `history` is injectable so tests can drive the app with a memory history. */
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, history, defaultPreload: 'intent', defaultNotFoundComponent: NotFound, scrollRestoration: true });
+  return createRouter({
+    routeTree,
+    history,
+    defaultPreload: 'intent',
+    defaultNotFoundComponent: NotFound,
+    scrollRestoration: true,
+  });
 }
 
 export const router = createAppRouter();

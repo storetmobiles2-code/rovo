@@ -3106,7 +3106,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Restaurant detail with serviceability for a pin */
+        /**
+         * Restaurant detail with serviceability for a pin
+         * @description The pin is optional so a shared link opens before the customer has set a location; send both lat and lng or neither. Without a pin there is no fee, ETA or serviceability.
+         */
         get: operations["getRestaurant"];
         put?: never;
         post?: never;
@@ -11411,9 +11414,9 @@ export interface operations {
     };
     getRestaurant: {
         parameters: {
-            query: {
-                lat: components["parameters"]["LatQuery"];
-                lng: components["parameters"]["LngQuery"];
+            query?: {
+                lat?: number;
+                lng?: number;
             };
             header?: never;
             path: {
