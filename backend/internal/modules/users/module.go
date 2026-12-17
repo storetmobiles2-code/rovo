@@ -33,6 +33,11 @@ type Service interface {
 	// CODStanding reports whether the member may pay cash on delivery and whether their next
 	// order would be their first (R5, R6).
 	CODStanding(ctx context.Context, userID uuid.UUID) (CODStanding, error)
+	// ContactPhone returns a member's phone number for a purpose-limited call button (doc 06
+	// §9: the rider calls the customer). Callers never show it as text.
+	ContactPhone(ctx context.Context, userID uuid.UUID) (string, error)
+	// RiderContact returns a member's name and phone (ops call a rider, doc 07).
+	RiderContact(ctx context.Context, userID uuid.UUID) (name *string, phone string, err error)
 }
 
 // CODStanding is a customer's cash-on-delivery position.

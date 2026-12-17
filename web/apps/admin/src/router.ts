@@ -7,6 +7,7 @@ import { NotFound } from './not-found';
 import { AdminScreenSkeleton } from './placeholder';
 import { ZonesRoute } from './geography/routes';
 import { RestaurantDetailRoute, RestaurantsRoute } from './restaurants/routes';
+import { DispatchRoute, RiderDetailRoute, RidersRoute } from './riders/routes';
 import { ADMIN_SCREENS, type AdminPath, type AdminScreen } from './screens';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
@@ -43,11 +44,11 @@ const routeTree = rootRoute.addChildren([
     screenRoute('/live'),
     screenRoute('/orders'),
     screenRoute('/orders/$orderId'),
-    screenRoute('/dispatch'),
+    screenRoute('/dispatch', DispatchRoute),
     screenRoute('/restaurants', RestaurantsRoute),
     screenRoute('/restaurants/$restaurantId', RestaurantDetailRoute),
-    screenRoute('/riders'),
-    screenRoute('/riders/$riderId'),
+    screenRoute('/riders', RidersRoute),
+    screenRoute('/riders/$riderId', RiderDetailRoute),
     screenRoute('/customers'),
     screenRoute('/customers/$customerId'),
     screenRoute('/coupons'),

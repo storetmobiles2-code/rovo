@@ -6,6 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
 )
 
 // The hooks below let the ordering module act on an outlet when an order changes (doc 13 O-06 to
@@ -33,6 +36,16 @@ func (s *service) OrderAccepted(ctx context.Context, tx pgx.Tx, restaurantID uui
 	_, err := tx.Exec(ctx, `UPDATE restaurants SET consecutive_missed_orders = 0
 		 WHERE id = $1 AND consecutive_missed_orders <> 0`, restaurantID)
 	return err
+}
+
+func (s *service) PickupContact(ctx context.Context, restaurantID uuid.UUID) (PickupContact, error) {
+	var c PickupContact
+	err := s.deps.Pool.QueryRow(ctx, `SELECT phone_e164, address_line, landmark FROM restaurants WHERE id = $1`,
+		restaurantID).Scan(&c.Phone, &c.AddressLine, &c.Landmark)
+	if db.IsNoRows(err) {
+		return c, apperr.NotFound("Restaurant not found.")
+	}
+	return c, err
 }
 
 func (s *service) BusyPause(ctx context.Context, tx pgx.Tx, restaurantID, userID uuid.UUID, d time.Duration) error {

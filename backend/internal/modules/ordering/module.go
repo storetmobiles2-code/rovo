@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/pricing"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/money"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
 )
@@ -52,6 +54,14 @@ type Service interface {
 	// AutoPrepare moves an accepted order to PREPARING after 60 s (doc 13 O-10). It is the
 	// timer's work and a no-op once the order has moved on.
 	AutoPrepare(ctx context.Context, orderID uuid.UUID) error
+
+	// DeliveryOrder reads an order for the dispatch module through q (doc 13 §3.2 rule 2).
+	DeliveryOrder(ctx context.Context, q db.Querier, orderID uuid.UUID) (DeliveryOrder, error)
+	// RiderPickedUp mirrors the rider's pickup on the order inside tx (doc 13 O-14, O-15) and
+	// reports whether the restaurant skipped "ready".
+	RiderPickedUp(ctx context.Context, tx pgx.Tx, orderID, riderUserID uuid.UUID, now time.Time) (bool, error)
+	// RiderDelivered mirrors the rider's handover on the order inside tx (doc 13 O-17).
+	RiderDelivered(ctx context.Context, tx pgx.Tx, orderID, riderUserID uuid.UUID, now time.Time) error
 }
 
 // PlaceRequest is the order-placement input (schema CreateOrderRequest).

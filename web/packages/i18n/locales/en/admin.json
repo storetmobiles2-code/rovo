@@ -461,5 +461,158 @@
       "NOT_ALLOWED": "This isn't allowed here.",
       "INVALID": "This isn't valid."
     }
+  },
+  "riderStatus": {
+    "APPLIED": "Applying",
+    "UNDER_REVIEW": "Waiting for review",
+    "CHANGES_REQUESTED": "Changes requested",
+    "ACTIVE": "Active",
+    "SUSPENDED": "Suspended",
+    "REJECTED": "Rejected",
+    "OFFBOARDED": "Offboarded"
+  },
+  "riderState": {
+    "OFFLINE": "Offline",
+    "AVAILABLE": "Online",
+    "ON_DELIVERY": "On a delivery"
+  },
+  "deliveryStatus": {
+    "UNASSIGNED": "Unassigned",
+    "OFFERED": "Offered",
+    "ASSIGNED": "Assigned",
+    "AT_RESTAURANT": "At restaurant",
+    "PICKED_UP": "Picked up",
+    "AT_DROP": "At customer",
+    "DELIVERED": "Delivered",
+    "FAILED": "Failed",
+    "CANCELLED": "Cancelled"
+  },
+  "vehicleType": {
+    "BICYCLE": "Bicycle",
+    "MOTORCYCLE": "Motorcycle",
+    "SCOOTER": "Scooter",
+    "EV_SCOOTER": "Electric scooter",
+    "EV_CYCLE": "Electric cycle"
+  },
+  "ridersScreen": {
+    "statusFilter": "Status",
+    "anyStatus": "Any status",
+    "search": "Search by name or phone",
+    "searchButton": "Search",
+    "empty": "No delivery partners match.",
+    "unnamed": "Name not given",
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "availability": "Right now",
+      "phone": "Phone",
+      "vehicle": "Vehicle",
+      "cash": "Cash in hand"
+    }
+  },
+  "riderDetail": {
+    "back": "Back to delivery partners",
+    "notSet": "Not given",
+    "statusReason": "Reason",
+    "profile": "Profile",
+    "phone": "Phone",
+    "legalName": "Legal name",
+    "dateOfBirth": "Date of birth",
+    "vehicle": "Vehicle",
+    "residence": "Lives in",
+    "gigId": "Gig worker ID",
+    "endingIn": "Ending {{last4}}",
+    "emergency": "Emergency contact",
+    "appliedAt": "Applied on",
+    "approvedAt": "Approved on",
+    "cash": "Cash",
+    "cashInHand": "Cash in hand",
+    "cashLimit": "Cash limit",
+    "codBlocked": "Cash limit reached. This partner gets no cash orders until cash is handed in."
+  },
+  "riderActions": {
+    "title": "Decision",
+    "approve": "Approve partner",
+    "approveTitle": "Approve {{name}}?",
+    "approveBody": "Check their documents by hand first. Once approved they can go online and take deliveries.",
+    "approved": "{{name}} approved",
+    "reject": "Reject application",
+    "rejectTitle": "Reject {{name}}",
+    "rejectReason": "Why is the application rejected?",
+    "rejected": "Application rejected",
+    "suspend": "Suspend",
+    "suspendTitle": "Suspend {{name}}",
+    "suspendBody": "They go offline at once and cannot take deliveries.",
+    "suspended": "{{name}} suspended",
+    "reinstate": "Reinstate",
+    "reinstateTitle": "Reinstate {{name}}",
+    "reinstateReason": "Why are they being reinstated?",
+    "reinstated": "{{name}} reinstated",
+    "reasonHint": "Kept in the audit log. 3 to 500 characters.",
+    "note": "Note",
+    "noteHint": "Required when the reason is Other. Up to 500 characters.",
+    "readOnly": "Only operations and super admins can review partners.",
+    "noActions": "No review actions for a partner in this state.",
+    "missing": "Not ready to approve. Missing:",
+    "missingItems": {
+      "VEHICLE_REG_NO": "Vehicle registration number",
+      "GIG_REGISTRATION": "Legal name and date of birth"
+    }
+  },
+  "riderSuspendReasons": {
+    "SAFETY": "Safety",
+    "FRAUD": "Fraud",
+    "CASH_NOT_DEPOSITED": "Cash not handed in",
+    "POLICY_VIOLATION": "Policy violation",
+    "DOCUMENTS_EXPIRED": "Documents expired",
+    "OTHER": "Other"
+  },
+  "cashDialog": {
+    "open": "Record cash",
+    "title": "Record cash for {{name}}",
+    "body": "Every change is saved in the audit log with your name.",
+    "kind": "What happened?",
+    "DECREASE": "Partner handed in cash",
+    "INCREASE": "Add to cash in hand (correction)",
+    "amount": "Amount in rupees",
+    "amountInvalid": "Enter an amount above zero.",
+    "reason": "Reason",
+    "save": "Save",
+    "saved": "Saved. {{name}} now holds {{amount}}."
+  },
+  "dispatch": {
+    "intro": "Orders the restaurant accepted that still need a delivery partner, oldest first.",
+    "empty": "Every open delivery has a partner.",
+    "prepaid": "Paid online",
+    "noPartner": "No partner yet",
+    "assign": "Assign",
+    "assignFor": "Assign order {{code}}",
+    "unassign": "Unassign",
+    "unassignFor": "Unassign order {{code}}",
+    "columns": {
+      "order": "Order",
+      "restaurant": "Restaurant",
+      "status": "Status",
+      "waiting": "Accepted",
+      "cod": "Cash to collect",
+      "partner": "Partner",
+      "actions": "Actions"
+    },
+    "assignTitle": "Assign order {{code}}",
+    "assignBody": "Pick an online partner near {{restaurant}}.",
+    "partners": "Online partners, nearest first",
+    "noneOnline": "No partners are online right now.",
+    "noLocation": "Location not known",
+    "km": "{{km}} km away",
+    "cashHeld": "holds {{amount}}",
+    "pickPartner": "Choose a partner.",
+    "reason": "Reason",
+    "reasonHint": "Kept in the audit log. 3 to 500 characters.",
+    "override": "Assign anyway",
+    "overrideHint": "This partner is at their cash limit. Tick to assign this cash order anyway.",
+    "assigned": "Order {{code}} assigned to {{name}}",
+    "unassignTitle": "Unassign order {{code}}",
+    "unassignBody": "{{name}} is taken off this order and it goes back to unassigned.",
+    "unassigned": "Order {{code}} is unassigned again"
   }
 }

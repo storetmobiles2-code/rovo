@@ -1,18 +1,27 @@
 // Package dispatch owns rider onboarding/approval, online/offline + location pings, the two-tier
 // candidate search (R34), offers with the 45 s timeout cascade (River) and REVOKED, admin manual
 // assign, delivery milestones, the delivery OTP (prepaid ≥ ₹300, R39), COD collection + cash-in-
-// hand limit (R6) and undeliverable handling (charter §3, doc 06). Feature engineer C implements
-// the service; this file fixes the contract and the offer-timer job-arg type.
+// hand limit (R6) and undeliverable handling (charter §3, doc 06).
+//
+// The launch version (doc 34 step 3) runs on manual assignment: ops assign each delivery to an
+// online rider from the admin app, and the rider moves it through arrived, picked up and
+// delivered from the rider app. Offers and the automatic cascade come later; StartDispatch and
+// AcceptOffer stay unimplemented until then.
 package dispatch
 
 import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/adminaudit"
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/catalog"
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/identity"
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/ordering"
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/users"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
-	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
 )
 
@@ -22,6 +31,10 @@ type Service interface {
 	StartDispatch(ctx context.Context, orderID uuid.UUID) error
 	// AcceptOffer assigns a delivery to the accepting rider.
 	AcceptOffer(ctx context.Context, offerID, riderID uuid.UUID) (Delivery, error)
+	// OrderAccepted creates the order's delivery, UNASSIGNED, inside the accept transaction (D-01).
+	OrderAccepted(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
+	// OrderClosed cancels the order's open delivery and frees its rider (D-15).
+	OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 }
 
 // Delivery is the delivery aggregate view.
@@ -66,5 +79,41 @@ func (s *service) AcceptOffer(context.Context, uuid.UUID, uuid.UUID) (Delivery, 
 	return Delivery{}, apperr.NotImplemented("dispatch.AcceptOffer")
 }
 
-func (s *service) registerRoutes(_ *httpx.Mux, _ *app.Deps)    {}
 func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}
+
+func (s *service) ordering() (ordering.Service, error) {
+	o, ok := s.deps.Service(app.ServiceOrdering).(ordering.Service)
+	if !ok {
+		return nil, apperr.Unavailable("", "Orders are unavailable right now.")
+	}
+	return o, nil
+}
+
+func (s *service) catalog() (catalog.Service, error) {
+	c, ok := s.deps.Service(app.ServiceCatalog).(catalog.Service)
+	if !ok {
+		return nil, apperr.Unavailable("", "Restaurants are unavailable right now.")
+	}
+	return c, nil
+}
+
+func (s *service) users() (users.Service, error) {
+	u, ok := s.deps.Service(app.ServiceUsers).(users.Service)
+	if !ok {
+		return nil, apperr.Unavailable("", "Accounts are unavailable right now.")
+	}
+	return u, nil
+}
+
+func (s *service) identity() (identity.Service, error) {
+	i, ok := s.deps.Service(app.ServiceIdentity).(identity.Service)
+	if !ok {
+		return nil, apperr.Unavailable("", "Sign-in service unavailable.")
+	}
+	return i, nil
+}
+
+func (s *service) audit() (adminaudit.Service, bool) {
+	a, ok := s.deps.Service(app.ServiceAdminAudit).(adminaudit.Service)
+	return a, ok
+}
