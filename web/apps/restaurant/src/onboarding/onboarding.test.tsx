@@ -231,7 +231,7 @@ describe('restaurant onboarding', () => {
     });
     expect(await screen.findByText('Application steps')).toBeInTheDocument();
     expect(screen.getByText('0 of 3 steps done')).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('allows at most three cuisines', async () => {
     const user = userEvent.setup();

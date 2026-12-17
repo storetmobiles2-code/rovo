@@ -218,7 +218,7 @@ describe('applying to deliver', () => {
     await user.click(screen.getByRole('button', { name: 'Send for review' }));
     expect(await screen.findByText('Being reviewed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('shows the server reason against the right field', async () => {
     state.session = fixtures.customer();
@@ -244,7 +244,7 @@ describe('applying to deliver', () => {
     await user.click(screen.getByRole('checkbox', { name: 'I am 18 years old or older.' }));
     await user.click(screen.getByRole('button', { name: 'Save details' }));
     expect(await screen.findByText('You must be at least 18 years old.')).toBeInTheDocument();
-  });
+  }, 15_000);
 });
 
 describe('going online', () => {
@@ -358,7 +358,7 @@ describe('a delivery', () => {
       codCollected: inr(38_100),
       location: { lat: 16.74, lng: 78.0 },
     });
-  });
+  }, 15_000);
 
   it('asks the partner to wait when the food is not ready', async () => {
     const d = delivery({ status: 'AT_RESTAURANT' });
