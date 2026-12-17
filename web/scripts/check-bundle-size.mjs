@@ -31,7 +31,10 @@ for (const [app, warnKB, failKB] of BUDGETS) {
   }
   const files = readdirSync(assets).filter((f) => f.endsWith('.js'));
   const entry = files.find((f) => f.startsWith('index-'));
-  const initial = files.filter((f) => f.startsWith('index-') || /^(common|errors|auth|customer|restaurant|rider|admin)-/.test(f));
+  // Only this app's own namespace counts: every app's catalogs are emitted as lazy chunks, but
+  // another app's are never loaded here.
+  const eager = new RegExp(`^(common|errors|auth|${app})-`);
+  const initial = files.filter((f) => f.startsWith('index-') || eager.test(f));
   const entryGz = entry ? gz(join(assets, entry)) : 0;
   const initialGz = initial.reduce((sum, f) => sum + gz(join(assets, f)), 0);
   const kb = initialGz / 1024;

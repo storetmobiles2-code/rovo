@@ -1,0 +1,166 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type ApiError,
+  idempotencyHeaders,
+  isApiError,
+  qk,
+  type RiderApplicationInput,
+  type RiderApplicationResult,
+  type RiderCash,
+  type RiderDelivery,
+  type RiderProfile,
+  unwrap,
+} from '@rovo/api-client';
+import { useApiClient } from '@rovo/api-client/react';
+import { newIdempotencyKey } from '@rovo/utils';
+import { currentPosition } from './geo';
+
+const meKey = () => [...qk.rider.state(), 'me'] as const;
+const activeKey = () => [...qk.rider.state(), 'active'] as const;
+const cashKey = () => [...qk.rider.state(), 'cash'] as const;
+
+/** The partner's own record, or null when they have not applied yet (the API answers 404). */
+export function useRiderMe() {
+  const { api } = useApiClient();
+  return useQuery<RiderProfile | null, ApiError>({
+    queryKey: meKey(),
+    queryFn: async () => {
+      try {
+        return await unwrap(api.GET('/rider/me'));
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useApply() {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<RiderApplicationResult, ApiError, RiderApplicationInput>({
+    mutationFn: (body) => unwrap(api.POST('/rider/applications', { body })),
+    onSuccess: (res) => queryClient.setQueryData(meKey(), res.rider),
+  });
+}
+
+export function useSubmitApplication() {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<RiderProfile, ApiError, void>({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/rider/applications/submit', {
+          params: { header: idempotencyHeaders(newIdempotencyKey()) },
+        }),
+      ),
+    onSuccess: (rider) => queryClient.setQueryData(meKey(), rider),
+  });
+}
+
+/** Goes online or offline with a fresh GPS fix (the API needs one either way). */
+export function useSetAvailability() {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<RiderProfile, unknown, 'AVAILABLE' | 'OFFLINE'>({
+    mutationFn: async (state) => {
+      const location = await currentPosition();
+      return unwrap(
+        api.PUT('/rider/availability', {
+          params: { header: idempotencyHeaders(newIdempotencyKey()) },
+          body: { state, location },
+        }),
+      );
+    },
+    onSuccess: (rider) => {
+      queryClient.setQueryData(meKey(), rider);
+      void queryClient.invalidateQueries({ queryKey: activeKey() });
+    },
+  });
+}
+
+/** The delivery the partner is on, or null. Polled so a new assignment shows up by itself. */
+export function useActiveDelivery(enabled: boolean) {
+  const { api } = useApiClient();
+  return useQuery<RiderDelivery | null, ApiError>({
+    queryKey: activeKey(),
+    queryFn: async () => (await unwrap(api.GET('/rider/deliveries/active'))) ?? null,
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useRiderDelivery(id: string) {
+  const { api } = useApiClient();
+  return useQuery<RiderDelivery, ApiError>({
+    queryKey: qk.rider.delivery(id),
+    queryFn: () =>
+      unwrap(api.GET('/rider/deliveries/{deliveryId}', { params: { path: { deliveryId: id } } })),
+    refetchInterval: 15_000,
+  });
+}
+
+export type Milestone = 'arrived-at-restaurant' | 'picked-up' | 'arrived-at-drop' | 'delivered';
+
+/**
+ * Records one step of the delivery with the partner's position. The event id doubles as the
+ * idempotency key, so a retry after a dropped connection is answered with the same result.
+ */
+export function useMilestone(delivery: RiderDelivery) {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<RiderDelivery, unknown, { step: Milestone; eventId: string }>({
+    mutationFn: async ({ step, eventId }) => {
+      const location = await currentPosition();
+      const base = {
+        clientEventId: eventId,
+        occurredAt: new Date().toISOString(),
+        location,
+        expectedVersion: delivery.version,
+      };
+      const params = {
+        path: { deliveryId: delivery.id },
+        header: idempotencyHeaders(eventId),
+      };
+      switch (step) {
+        case 'arrived-at-restaurant':
+          return unwrap(
+            api.POST('/rider/deliveries/{deliveryId}/arrived-at-restaurant', {
+              params,
+              body: base,
+            }),
+          );
+        case 'picked-up':
+          return unwrap(
+            api.POST('/rider/deliveries/{deliveryId}/picked-up', { params, body: base }),
+          );
+        case 'arrived-at-drop':
+          return unwrap(
+            api.POST('/rider/deliveries/{deliveryId}/arrived-at-drop', { params, body: base }),
+          );
+        case 'delivered':
+          return unwrap(
+            api.POST('/rider/deliveries/{deliveryId}/delivered', {
+              params,
+              body: {
+                ...base,
+                codCollected: delivery.cod.required ? delivery.cod.amount : null,
+              },
+            }),
+          );
+      }
+    },
+    onSuccess: (next) => {
+      queryClient.setQueryData(qk.rider.delivery(next.id), next);
+      void queryClient.invalidateQueries({ queryKey: qk.rider.state() });
+    },
+  });
+}
+
+export function useCash() {
+  const { api } = useApiClient();
+  return useQuery<RiderCash, ApiError>({
+    queryKey: cashKey(),
+    queryFn: () => unwrap(api.GET('/rider/cash')),
+  });
+}

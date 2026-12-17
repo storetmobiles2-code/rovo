@@ -1139,7 +1139,7 @@ components:
             deliveryCode: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
     RiderDelivery:
       type: object
-      required: [id, orderId, orderCode, status, version, pickup, drop, cod, milestones]
+      required: [id, orderId, orderCode, status, version, pickup, drop, cod, requiresDeliveryCode, distanceM, milestones]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         orderId: { $ref: '#/components/schemas/Uuid' }
@@ -1148,16 +1148,18 @@ components:
         version: { type: integer }
         pickup:
           type: object
+          required: [restaurantName, address, landmark, location, phone, orderStatus, itemCount]
           properties:
             restaurantName: { type: string }
             address: { type: string }
             landmark: { type: [string, 'null'] }
             location: { $ref: '#/components/schemas/LatLng' }
-            phone: { type: string }
+            phone: { type: [string, 'null'], description: The restaurant's number while the rider is on the way to pick up; null otherwise. Shown as a call button only. }
             orderStatus: { $ref: '#/components/schemas/OrderStatus' }
             itemCount: { type: integer }
         drop:
           type: object
+          required: [customerFirstName, houseNo, buildingStreet, landmark, locality, pinCode, location, contactPhoneMasked, contactPhone, instructions]
           properties:
             customerFirstName: { type: string }
             houseNo: { type: string }
@@ -1167,10 +1169,11 @@ components:
             pinCode: { $ref: '#/components/schemas/PinCode' }
             location: { $ref: '#/components/schemas/LatLng' }
             contactPhoneMasked: { type: string }
+            contactPhone: { type: [string, 'null'], description: The customer's number from pickup until handover; null otherwise. Shown as a call button only. }
             instructions: { type: [string, 'null'] }
         cod:
           type: object
-          required: [required]
+          required: [required, amount]
           properties:
             required: { type: boolean }
             amount: { $ref: '#/components/schemas/Money' }
@@ -1184,6 +1187,111 @@ components:
             properties:
               status: { $ref: '#/components/schemas/DeliveryStatus' }
               at: { $ref: '#/components/schemas/Timestamp' }
+    RiderAvailability:
+      type: object
+      required: [state, activeDeliveryCount, cashInHand, codBlocked]
+      properties:
+        state: { type: string, enum: [OFFLINE, AVAILABLE, ON_DELIVERY] }
+        onlineSince: { type: [string, 'null'], format: date-time }
+        lastLocation: { oneOf: [ { $ref: '#/components/schemas/LatLng' }, { type: 'null' } ] }
+        lastLocationAt: { type: [string, 'null'], format: date-time }
+        activeDeliveryCount: { type: integer }
+        cashInHand: { $ref: '#/components/schemas/Money' }
+        codBlocked: { type: boolean }
+    RiderProfile:
+      type: object
+      required: [id, userId, cityId, status, vehicleType, emergencyContact, cashLimit, version, createdAt, availability]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        userId: { $ref: '#/components/schemas/Uuid' }
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        status: { type: string, enum: [APPLIED, UNDER_REVIEW, CHANGES_REQUESTED, ACTIVE, SUSPENDED, REJECTED, OFFBOARDED] }
+        statusReason: { type: [string, 'null'] }
+        vehicleType: { type: string, enum: [BICYCLE, MOTORCYCLE, SCOOTER, EV_SCOOTER, EV_CYCLE] }
+        vehicleRegNo: { type: [string, 'null'] }
+        emergencyContact:
+          type: object
+          required: [name, phone]
+          properties:
+            name: { type: string }
+            phone: { type: string }
+        legalName: { type: [string, 'null'] }
+        dateOfBirth: { type: [string, 'null'], format: date }
+        gender: { type: [string, 'null'] }
+        residentialState: { type: [string, 'null'] }
+        residentialDistrict: { type: [string, 'null'] }
+        portalWorkerIdLast4: { type: [string, 'null'] }
+        cashLimit: { $ref: '#/components/schemas/Money' }
+        approvedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        availability: { oneOf: [ { $ref: '#/components/schemas/RiderAvailability' }, { type: 'null' } ] }
+        name: { type: [string, 'null'], description: Admin views only }
+        phone: { type: [string, 'null'], description: Admin views only }
+    RiderApplicationResult:
+      type: object
+      required: [riderId, status, rider]
+      properties:
+        riderId: { $ref: '#/components/schemas/Uuid' }
+        status: { type: string }
+        rider: { $ref: '#/components/schemas/RiderProfile' }
+    RiderCash:
+      type: object
+      required: [cashInHand, cashLimit, codBlocked]
+      properties:
+        cashInHand: { $ref: '#/components/schemas/Money' }
+        cashLimit: { $ref: '#/components/schemas/Money' }
+        codBlocked: { type: boolean }
+    AdminRiderPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/RiderProfile' } }
+        nextCursor: { type: [string, 'null'] }
+    AdminDelivery:
+      type: object
+      required: [id, orderId, orderCode, orderStatus, status, version, cityId, restaurantName, dropPinCode, distanceM, cod, rider, createdAt, pickupLocation, total]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        orderId: { $ref: '#/components/schemas/Uuid' }
+        orderCode: { type: string }
+        orderStatus: { $ref: '#/components/schemas/OrderStatus' }
+        status: { $ref: '#/components/schemas/DeliveryStatus' }
+        version: { type: integer }
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        restaurantName: { type: string }
+        dropPinCode: { type: string }
+        distanceM: { type: integer }
+        cod:
+          type: object
+          required: [required, amount]
+          properties:
+            required: { type: boolean }
+            amount: { $ref: '#/components/schemas/Money' }
+        rider:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name, phone]
+              properties:
+                id: { $ref: '#/components/schemas/Uuid' }
+                name: { type: [string, 'null'] }
+                phone: { type: [string, 'null'] }
+        prepMinutes: { type: [integer, 'null'] }
+        acceptedAt: { type: [string, 'null'], format: date-time }
+        readyAt: { type: [string, 'null'], format: date-time }
+        assignedAt: { type: [string, 'null'], format: date-time }
+        pickedUpAt: { type: [string, 'null'], format: date-time }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        pickupLocation: { $ref: '#/components/schemas/LatLng' }
+        total: { $ref: '#/components/schemas/Money' }
+    AdminDeliveryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminDelivery' } }
+        nextCursor: { type: [string, 'null'] }
     AcceptOrderRequest:
       type: object
       additionalProperties: false
@@ -3629,11 +3737,16 @@ paths:
                     residentialDistrict: { type: string }
                     portalWorkerId: { type: [string, 'null'] }
       responses:
+        '200':
+          description: Application updated (still with the applicant)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderApplicationResult' }
         '201':
           description: Application created
           content:
             application/json:
-              schema: { type: object, properties: { riderId: { $ref: '#/components/schemas/Uuid' }, status: { type: string } } }
+              schema: { $ref: '#/components/schemas/RiderApplicationResult' }
         '409': { $ref: '#/components/responses/Problem409' }
   /rider/applications/submit:
     post:
@@ -3644,7 +3757,12 @@ paths:
         - { $ref: '#/components/parameters/IdempotencyKey' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Submitted }
+        '200':
+          description: Submitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /rider/me:
     get:
@@ -3652,11 +3770,12 @@ paths:
       tags: [Rider]
       summary: Rider profile, availability, cash and earnings snapshot
       responses:
+        '404': { $ref: '#/components/responses/Problem404' }
         '200':
           description: Rider
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /rider/availability:
@@ -3679,7 +3798,11 @@ paths:
                 state: { type: string, enum: [AVAILABLE, OFFLINE] }
                 location: { $ref: '#/components/schemas/LatLng' }
       responses:
-        '200': { description: Availability updated }
+        '200':
+          description: Availability updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '422': { $ref: '#/components/responses/Problem422' }
   /rider/location:
     post:
@@ -3948,7 +4071,7 @@ paths:
           description: Cash
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderCash' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /rider/cash-deposits:
@@ -4071,6 +4194,22 @@ paths:
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/deliveries:
+    get:
+      operationId: adminListDeliveries
+      tags: [Admin Orders]
+      summary: Deliveries in the admin's cities, oldest first (open ones by default)
+      parameters:
+        - { name: status, in: query, required: false, description: Comma-separated delivery statuses, schema: { type: string } }
+      responses:
+        '200':
+          description: Deliveries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDeliveryPage' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
   /admin/deliveries/{deliveryId}/assign:
     post:
       operationId: adminAssignDelivery
@@ -4097,8 +4236,9 @@ paths:
           description: Assigned
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RiderDelivery' }
+              schema: { $ref: '#/components/schemas/AdminDelivery' }
         '409': { $ref: '#/components/responses/Problem409' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/deliveries/{deliveryId}/undeliverable/confirm:
     post:
       operationId: confirmUndeliverable
@@ -4596,13 +4736,14 @@ paths:
       parameters:
         - { name: status, in: query, required: false, schema: { type: string } }
         - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 60 } }
         - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
           description: Riders
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminRiderPage' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /admin/riders/{id}/approve:
@@ -4615,7 +4756,12 @@ paths:
         - { $ref: '#/components/parameters/IdempotencyKey' }
         - { $ref: '#/components/parameters/XRovoClient' }
       responses:
-        '200': { description: Approved }
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/riders/{id}/suspend:
     post:
@@ -4632,7 +4778,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReasonCodeRequest' }
       responses:
-        '200': { description: Suspended }
+        '200':
+          description: Suspended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5134,7 +5285,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminDelivery' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5732,7 +5883,7 @@ paths:
           description: Resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5760,7 +5911,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5790,7 +5941,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5883,7 +6034,7 @@ paths:
           description: Applied without approval
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderProfile' }
         '202':
           description: Approval required (maker-checker, R31)
           content:

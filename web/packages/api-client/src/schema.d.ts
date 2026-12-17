@@ -418,6 +418,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deliveries in the admin's cities, oldest first (open ones by default) */
+        get: operations["adminListDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deliveries/{deliveryId}/assign": {
         parameters: {
             query?: never;
@@ -3780,6 +3797,45 @@ export interface components {
             timezone: string;
             version: number;
         };
+        AdminDelivery: {
+            /** Format: date-time */
+            acceptedAt?: string | null;
+            /** Format: date-time */
+            assignedAt?: string | null;
+            cityId: components["schemas"]["Uuid"];
+            cod: {
+                amount: components["schemas"]["Money"];
+                required: boolean;
+            };
+            createdAt: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            distanceM: number;
+            dropPinCode: string;
+            id: components["schemas"]["Uuid"];
+            orderCode: string;
+            orderId: components["schemas"]["Uuid"];
+            orderStatus: components["schemas"]["OrderStatus"];
+            /** Format: date-time */
+            pickedUpAt?: string | null;
+            pickupLocation: components["schemas"]["LatLng"];
+            prepMinutes?: number | null;
+            /** Format: date-time */
+            readyAt?: string | null;
+            restaurantName: string;
+            rider: null | {
+                id: components["schemas"]["Uuid"];
+                name: string | null;
+                phone: string | null;
+            };
+            status: components["schemas"]["DeliveryStatus"];
+            total: components["schemas"]["Money"];
+            version: number;
+        };
+        AdminDeliveryPage: {
+            items: components["schemas"]["AdminDelivery"][];
+            nextCursor: string | null;
+        };
         AdminLocality: {
             centroid: components["schemas"]["LatLng"];
             cityId: components["schemas"]["Uuid"];
@@ -3835,6 +3891,10 @@ export interface components {
             submittedAt?: string | null;
             version: number;
             zoneId?: components["schemas"]["Uuid"] | null;
+        };
+        AdminRiderPage: {
+            items: components["schemas"]["RiderProfile"][];
+            nextCursor: string | null;
         };
         AdminTOTPEnrolment: {
             /** Format: email */
@@ -4482,22 +4542,46 @@ export interface components {
         };
         /** @enum {string} */
         RestaurantStatus: "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "ACTIVE" | "SUSPENDED" | "REJECTED" | "OFFBOARDED";
+        RiderApplicationResult: {
+            rider: components["schemas"]["RiderProfile"];
+            riderId: components["schemas"]["Uuid"];
+            status: string;
+        };
+        RiderAvailability: {
+            activeDeliveryCount: number;
+            cashInHand: components["schemas"]["Money"];
+            codBlocked: boolean;
+            lastLocation?: components["schemas"]["LatLng"] | null;
+            /** Format: date-time */
+            lastLocationAt?: string | null;
+            /** Format: date-time */
+            onlineSince?: string | null;
+            /** @enum {string} */
+            state: "OFFLINE" | "AVAILABLE" | "ON_DELIVERY";
+        };
+        RiderCash: {
+            cashInHand: components["schemas"]["Money"];
+            cashLimit: components["schemas"]["Money"];
+            codBlocked: boolean;
+        };
         RiderDelivery: {
             cod: {
-                amount?: components["schemas"]["Money"];
+                amount: components["schemas"]["Money"];
                 required: boolean;
             };
-            distanceM?: number;
+            distanceM: number;
             drop: {
-                buildingStreet?: string | null;
-                contactPhoneMasked?: string;
-                customerFirstName?: string;
-                houseNo?: string;
-                instructions?: string | null;
-                landmark?: string;
-                locality?: string | null;
-                location?: components["schemas"]["LatLng"];
-                pinCode?: components["schemas"]["PinCode"];
+                buildingStreet: string | null;
+                /** @description The customer's number from pickup until handover; null otherwise. Shown as a call button only. */
+                contactPhone: string | null;
+                contactPhoneMasked: string;
+                customerFirstName: string;
+                houseNo: string;
+                instructions: string | null;
+                landmark: string;
+                locality: string | null;
+                location: components["schemas"]["LatLng"];
+                pinCode: components["schemas"]["PinCode"];
             };
             estimatedEarnings?: components["schemas"]["Money"];
             id: components["schemas"]["Uuid"];
@@ -4508,16 +4592,49 @@ export interface components {
             orderCode: string;
             orderId: components["schemas"]["Uuid"];
             pickup: {
-                address?: string;
-                itemCount?: number;
-                landmark?: string | null;
-                location?: components["schemas"]["LatLng"];
-                orderStatus?: components["schemas"]["OrderStatus"];
-                phone?: string;
-                restaurantName?: string;
+                address: string;
+                itemCount: number;
+                landmark: string | null;
+                location: components["schemas"]["LatLng"];
+                orderStatus: components["schemas"]["OrderStatus"];
+                /** @description The restaurant's number while the rider is on the way to pick up; null otherwise. Shown as a call button only. */
+                phone: string | null;
+                restaurantName: string;
             };
-            requiresDeliveryCode?: boolean;
+            requiresDeliveryCode: boolean;
             status: components["schemas"]["DeliveryStatus"];
+            version: number;
+        };
+        RiderProfile: {
+            /** Format: date-time */
+            approvedAt?: string | null;
+            availability: components["schemas"]["RiderAvailability"] | null;
+            cashLimit: components["schemas"]["Money"];
+            cityId: components["schemas"]["Uuid"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** Format: date */
+            dateOfBirth?: string | null;
+            emergencyContact: {
+                name: string;
+                phone: string;
+            };
+            gender?: string | null;
+            id: components["schemas"]["Uuid"];
+            legalName?: string | null;
+            /** @description Admin views only */
+            name?: string | null;
+            /** @description Admin views only */
+            phone?: string | null;
+            portalWorkerIdLast4?: string | null;
+            residentialDistrict?: string | null;
+            residentialState?: string | null;
+            /** @enum {string} */
+            status: "APPLIED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "ACTIVE" | "SUSPENDED" | "REJECTED" | "OFFBOARDED";
+            statusReason?: string | null;
+            userId: components["schemas"]["Uuid"];
+            vehicleRegNo?: string | null;
+            /** @enum {string} */
+            vehicleType: "BICYCLE" | "MOTORCYCLE" | "SCOOTER" | "EV_SCOOTER" | "EV_CYCLE";
             version: number;
         };
         /** @enum {string} */
@@ -4726,9 +4843,12 @@ export type SchemaAddon = components['schemas']['Addon'];
 export type SchemaAddonGroup = components['schemas']['AddonGroup'];
 export type SchemaAddress = components['schemas']['Address'];
 export type SchemaAdminCity = components['schemas']['AdminCity'];
+export type SchemaAdminDelivery = components['schemas']['AdminDelivery'];
+export type SchemaAdminDeliveryPage = components['schemas']['AdminDeliveryPage'];
 export type SchemaAdminLocality = components['schemas']['AdminLocality'];
 export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
 export type SchemaAdminRestaurant = components['schemas']['AdminRestaurant'];
+export type SchemaAdminRiderPage = components['schemas']['AdminRiderPage'];
 export type SchemaAdminTotpEnrolment = components['schemas']['AdminTOTPEnrolment'];
 export type SchemaAdminZone = components['schemas']['AdminZone'];
 export type SchemaAdminZoneList = components['schemas']['AdminZoneList'];
@@ -4793,7 +4913,11 @@ export type SchemaRefund = components['schemas']['Refund'];
 export type SchemaRestaurantCard = components['schemas']['RestaurantCard'];
 export type SchemaRestaurantDetail = components['schemas']['RestaurantDetail'];
 export type SchemaRestaurantStatus = components['schemas']['RestaurantStatus'];
+export type SchemaRiderApplicationResult = components['schemas']['RiderApplicationResult'];
+export type SchemaRiderAvailability = components['schemas']['RiderAvailability'];
+export type SchemaRiderCash = components['schemas']['RiderCash'];
 export type SchemaRiderDelivery = components['schemas']['RiderDelivery'];
+export type SchemaRiderProfile = components['schemas']['RiderProfile'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaServiceability = components['schemas']['Serviceability'];
 export type SchemaTicket = components['schemas']['Ticket'];
@@ -5761,6 +5885,32 @@ export interface operations {
             403: components["responses"]["Problem403"];
         };
     };
+    adminListDeliveries: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated delivery statuses */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deliveries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeliveryPage"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+        };
+    };
     adminAssignDelivery: {
         parameters: {
             query?: never;
@@ -5791,10 +5941,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RiderDelivery"];
+                    "application/json": components["schemas"]["AdminDelivery"];
                 };
             };
             409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
         };
     };
     adminDeliveryMilestone: {
@@ -5866,9 +6017,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminDelivery"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7893,6 +8042,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: components["parameters"]["Cursor"];
+                q?: string;
                 state?: string;
                 status?: string;
             };
@@ -7908,9 +8058,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminRiderPage"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7934,9 +8082,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderProfile"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7965,8 +8111,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RiderProfile"];
+                };
             };
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -8001,9 +8150,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderProfile"];
                 };
             };
             /** @description Approval required (maker-checker, R31) */
@@ -8131,9 +8278,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderProfile"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -8171,9 +8316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderProfile"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -8208,11 +8351,14 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RiderProfile"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -11740,16 +11886,22 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Application updated (still with the applicant) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderApplicationResult"];
+                };
+            };
             /** @description Application created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        riderId?: components["schemas"]["Uuid"];
-                        status?: string;
-                    };
+                    "application/json": components["schemas"]["RiderApplicationResult"];
                 };
             };
             409: components["responses"]["Problem409"];
@@ -11774,8 +11926,11 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RiderProfile"];
+                };
             };
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -11806,7 +11961,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RiderProfile"];
+                };
             };
             422: components["responses"]["Problem422"];
         };
@@ -11826,9 +11983,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderCash"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -12197,13 +12352,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderProfile"];
                 };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     getRiderOffer: {

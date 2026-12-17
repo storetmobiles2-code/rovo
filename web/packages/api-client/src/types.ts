@@ -100,3 +100,17 @@ export type RejectOrderRequest = RequestBody<
   '/partner/restaurants/{restaurantId}/orders/{orderId}/reject',
   'post'
 >;
+
+// Riders and deliveries (rider and admin hosts) — doc 06, doc 13 §4, launch plan step 3.
+export type RiderProfile = Schemas['RiderProfile'];
+export type RiderAvailability = Schemas['RiderAvailability'];
+export type RiderStatus = Schemas['RiderProfile']['status'];
+export type VehicleType = Schemas['RiderProfile']['vehicleType'];
+export type RiderApplicationInput = RequestBody<'/rider/applications', 'post'>;
+export type RiderApplicationResult = Schemas['RiderApplicationResult'];
+export type RiderCash = Schemas['RiderCash'];
+export type RiderDelivery = Schemas['RiderDelivery'];
+export type DeliveryStatus = Schemas['DeliveryStatus'];
+export type DeliveredRequest = Schemas['DeliveredRequest'];
+export type AdminDelivery = Schemas['AdminDelivery'];
+export type Money = Schemas['Money'];

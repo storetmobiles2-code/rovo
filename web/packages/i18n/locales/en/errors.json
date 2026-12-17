@@ -62,5 +62,14 @@
   "ORDER_NOT_CANCELLABLE": "This order can't be cancelled now.",
   "ORDER_INVALID_TRANSITION": "This order has moved on. Refresh to see where it stands.",
   "ORDER_STATE_CONFLICT": "This order changed while you were looking. Refresh and try again.",
-  "ACCEPT_WINDOW_CLOSED": "The time to accept this order has passed."
+  "ACCEPT_WINDOW_CLOSED": "The time to accept this order has passed.",
+  "RIDER_NOT_ELIGIBLE": "This partner can't take deliveries right now.",
+  "RIDER_NOT_ONLINE": "This partner is not online. Ask them to go online, or pick someone else.",
+  "RIDER_HAS_ACTIVE_DELIVERY": "This partner is already on a delivery.",
+  "RIDER_CASH_LIMIT_REACHED": "This partner holds too much cash for another cash order.",
+  "DELIVERY_INVALID_TRANSITION": "This delivery has moved on. Refresh to see where it stands.",
+  "COD_AMOUNT_MISMATCH": "The cash amount doesn't match what the customer owes.",
+  "INVALID_LOCATION": "We couldn't read your location. Turn on location and try again.",
+  "UNDERAGE": "Delivery partners must be at least 18 years old.",
+  "PRECONDITION_FAILED": "This changed while you were looking. Refresh and try again."
 }

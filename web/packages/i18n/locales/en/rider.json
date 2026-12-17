@@ -7,15 +7,33 @@
     "profile": "Profile"
   },
   "screens": {
-    "home": { "title": "Go online" },
-    "onboarding": { "title": "Get ready to deliver" },
-    "offer": { "title": "New delivery offer" },
-    "delivery": { "title": "Active delivery" },
-    "earnings": { "title": "Earnings" },
-    "cash": { "title": "Cash in hand" },
-    "history": { "title": "Delivery history" },
-    "profile": { "title": "Profile and settings" },
-    "help": { "title": "Help" }
+    "home": {
+      "title": "Go online"
+    },
+    "onboarding": {
+      "title": "Get ready to deliver"
+    },
+    "offer": {
+      "title": "New delivery offer"
+    },
+    "delivery": {
+      "title": "Active delivery"
+    },
+    "earnings": {
+      "title": "Earnings"
+    },
+    "cash": {
+      "title": "Cash in hand"
+    },
+    "history": {
+      "title": "Delivery history"
+    },
+    "profile": {
+      "title": "Profile and settings"
+    },
+    "help": {
+      "title": "Help"
+    }
   },
   "steps": {
     "toRestaurant": "Go to restaurant",
@@ -23,5 +41,144 @@
     "pickedUp": "Picked up",
     "atDrop": "At customer",
     "delivered": "Delivered"
+  },
+  "vehicleType": {
+    "BICYCLE": "Bicycle",
+    "MOTORCYCLE": "Motorcycle",
+    "SCOOTER": "Scooter",
+    "EV_SCOOTER": "Electric scooter",
+    "EV_CYCLE": "Electric cycle"
+  },
+  "deliveryStatus": {
+    "UNASSIGNED": "Waiting for a partner",
+    "OFFERED": "Offered",
+    "ASSIGNED": "Go to the restaurant",
+    "AT_RESTAURANT": "At the restaurant",
+    "PICKED_UP": "On the way to the customer",
+    "AT_DROP": "At the customer",
+    "DELIVERED": "Delivered",
+    "FAILED": "Not delivered",
+    "CANCELLED": "Cancelled"
+  },
+  "onboarding": {
+    "statusHeading": "Your application",
+    "status": {
+      "APPLIED": "Not sent yet",
+      "UNDER_REVIEW": "Being reviewed",
+      "CHANGES_REQUESTED": "Changes needed",
+      "ACTIVE": "Approved",
+      "SUSPENDED": "Suspended",
+      "REJECTED": "Not approved",
+      "OFFBOARDED": "Closed"
+    },
+    "statusBody": {
+      "APPLIED": "Your details are saved. Send them to the rovo team when you are ready.",
+      "UNDER_REVIEW": "The rovo team is checking your details. We will call you to check your documents.",
+      "CHANGES_REQUESTED": "Please fix your details and send them again.",
+      "ACTIVE": "You are approved. You can go online and take deliveries.",
+      "SUSPENDED": "Your account is paused. Please call the rovo team.",
+      "REJECTED": "Your application was not approved.",
+      "OFFBOARDED": "This account is closed."
+    },
+    "reason": "Reason:",
+    "submit": "Send for review",
+    "edit": "Change details",
+    "start": "Start delivering",
+    "formHeading": "Your details",
+    "formIntro": "We need these to register you as a delivery partner.",
+    "vehicleType": "Vehicle",
+    "vehicleRegNo": "Vehicle number",
+    "vehicleRegNoHint": "As on the number plate, for example TS07AB1234.",
+    "legalName": "Full name",
+    "legalNameHint": "As on your Aadhaar card.",
+    "dateOfBirth": "Date of birth",
+    "gender": "Gender",
+    "choose": "Choose",
+    "genders": {
+      "FEMALE": "Female",
+      "MALE": "Male",
+      "TRANSGENDER": "Transgender",
+      "UNDISCLOSED": "Prefer not to say"
+    },
+    "residentialState": "State",
+    "residentialDistrict": "District",
+    "portalWorkerId": "Gig worker ID (optional)",
+    "portalWorkerIdHint": "If you registered on the government gig worker portal.",
+    "emergency": "Emergency contact",
+    "contactName": "Name",
+    "contactPhone": "Mobile number",
+    "adult": "I am 18 years old or older.",
+    "save": "Save details",
+    "fieldErrors": {
+      "REQUIRED": "This field is required.",
+      "OUT_OF_RANGE": "This is too short or too long.",
+      "INVALID_FORMAT": "Please check the format.",
+      "UNDERAGE": "You must be at least 18 years old.",
+      "INVALID_ENUM": "Choose an option from the list.",
+      "NOT_FOUND": "We don't deliver in this city yet."
+    }
+  },
+  "location": {
+    "denied": "Location is off for rovo. Allow location in your phone settings to continue.",
+    "unavailable": "We couldn't find your location. Move to an open spot and try again.",
+    "timeout": "Finding your location took too long. Please try again.",
+    "unsupported": "This phone can't share its location with rovo."
+  },
+  "home": {
+    "youAre": "You are",
+    "state": {
+      "OFFLINE": "Offline",
+      "AVAILABLE": "Online",
+      "ON_DELIVERY": "On a delivery"
+    },
+    "stateBody": {
+      "OFFLINE": "Go online to get delivery orders.",
+      "AVAILABLE": "Waiting for an order. Keep the app open.",
+      "ON_DELIVERY": "Finish this delivery to get the next one."
+    },
+    "goOnline": "Go online",
+    "goOffline": "Go offline",
+    "cashBlocked": "You hold {{amount}} in cash. Hand it in to get cash orders again.",
+    "seeCash": "See cash in hand",
+    "newDelivery": "Your delivery",
+    "pickupFrom": "Pick up from {{name}}",
+    "collectCash": "collect {{amount}}",
+    "openDelivery": "Open delivery"
+  },
+  "delivery": {
+    "notReady": "The restaurant hasn't started this order yet. Please wait and try again.",
+    "done": {
+      "DELIVERED": "Delivered. Well done!",
+      "CANCELLED": "This order was cancelled.",
+      "FAILED": "This delivery was stopped."
+    },
+    "cashNote": "Keep the {{amount}} safe and hand it in with your other cash.",
+    "backHome": "You can go back and take the next order.",
+    "home": "Back to home",
+    "pickup": "Pick up",
+    "drop": "Deliver to",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "instructions": "Note: {{text}}",
+    "callRestaurant": "Call restaurant",
+    "callCustomer": "Call {{name}}",
+    "directions": "Directions",
+    "codAhead": "Collect {{amount}} in cash at the door.",
+    "collect": "Collect {{amount}} in cash",
+    "collected": "I collected {{amount}}",
+    "action": {
+      "arrived-at-restaurant": "I've reached the restaurant",
+      "picked-up": "I've picked up the order",
+      "arrived-at-drop": "I've reached the customer",
+      "delivered": "Mark delivered"
+    },
+    "progress": "Delivery progress",
+    "stepDone": "done"
+  },
+  "cash": {
+    "inHand": "Cash you hold",
+    "limit": "Your limit is {{amount}}.",
+    "blocked": "You've reached your limit, so you won't get cash orders until you hand in cash.",
+    "howTo": "Hand in cash at the rovo office. The team records it and your balance updates here."
   }
 }

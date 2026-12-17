@@ -67,6 +67,12 @@ type Service interface {
 	// GrantRestaurantRole gives a member a restaurant owner or staff role inside the caller's
 	// transaction and returns the user_roles id.
 	GrantRestaurantRole(ctx context.Context, tx pgx.Tx, userID, restaurantID uuid.UUID, role auth.Role, grantedBy uuid.UUID) (uuid.UUID, error)
+	// GrantRiderRole gives a member the RIDER role in a city inside the caller's transaction (ops
+	// approve a rider) and returns the user_roles id. A live grant is reused.
+	GrantRiderRole(ctx context.Context, tx pgx.Tx, userID, cityID, grantedBy uuid.UUID) (uuid.UUID, error)
+	// RevokeRiderRole ends a member's live RIDER grants inside the caller's transaction (ops
+	// suspend a rider).
+	RevokeRiderRole(ctx context.Context, tx pgx.Tx, userID, revokedBy uuid.UUID, reason string) error
 }
 
 // OTPSender delivers a one-time code to a phone. The composition root supplies the adapter

@@ -50,6 +50,9 @@ type Service interface {
 	MissedOrder(ctx context.Context, tx pgx.Tx, restaurantID uuid.UUID, pauseFor time.Duration) error
 	// OrderAccepted clears the outlet's missed-order count inside tx.
 	OrderAccepted(ctx context.Context, tx pgx.Tx, restaurantID uuid.UUID) error
+	// PickupContact returns what a rider needs to reach an outlet: its phone, address and
+	// landmark (doc 06 D-13).
+	PickupContact(ctx context.Context, restaurantID uuid.UUID) (PickupContact, error)
 	// BusyPause pauses the outlet for d after it turned an order away as too busy, inside tx.
 	BusyPause(ctx context.Context, tx pgx.Tx, restaurantID, userID uuid.UUID, d time.Duration) error
 	// ItemsOutOfStock switches off the outlet's listed items after it turned an order away for
@@ -169,6 +172,13 @@ type RestaurantDetail struct {
 	Logo           *files.Image            `json:"logo"`
 	Cover          *files.Image            `json:"cover"`
 	MenuVersion    int                     `json:"-"`
+}
+
+// PickupContact is how a rider finds and calls an outlet.
+type PickupContact struct {
+	Phone       string
+	AddressLine string
+	Landmark    *string
 }
 
 // DiscoverQuery is a discovery request.

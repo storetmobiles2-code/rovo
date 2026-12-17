@@ -50,3 +50,20 @@ func (s *service) CODStanding(ctx context.Context, userID uuid.UUID) (CODStandin
 	}
 	return CODStanding{Disabled: status != "ENABLED", FirstOrder: firstOrder}, nil
 }
+
+func (s *service) ContactPhone(ctx context.Context, userID uuid.UUID) (string, error) {
+	_, phone, err := s.RiderContact(ctx, userID)
+	return phone, err
+}
+
+func (s *service) RiderContact(ctx context.Context, userID uuid.UUID) (*string, string, error) {
+	var (
+		name  *string
+		phone string
+	)
+	err := s.deps.Pool.QueryRow(ctx, `SELECT full_name, COALESCE(phone_e164, '') FROM users WHERE id = $1`, userID).Scan(&name, &phone)
+	if db.IsNoRows(err) {
+		return nil, "", apperr.NotFound("User not found.")
+	}
+	return name, phone, err
+}

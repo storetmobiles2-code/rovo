@@ -136,6 +136,23 @@ func (s *service) timerOpts(at time.Time) queue.InsertOpts {
 	return queue.InsertOpts{Queue: queue.QueueDefault, ScheduledAt: at, UniqueByArgs: true, UniquePeriod: 24 * time.Hour}
 }
 
+// DeliveryHooks is the part of the dispatch module that ordering calls inside a transition's
+// transaction: create the delivery when an order is accepted (doc 13 D-01) and cancel it when the
+// order is cancelled (D-15). Like the catalog hooks, these are direct calls in one transaction;
+// they move to domain events when automatic dispatch lands.
+type DeliveryHooks interface {
+	OrderAccepted(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
+	OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
+}
+
+func (s *service) deliveries() (DeliveryHooks, error) {
+	h, ok := s.deps.Service(app.ServiceDispatch).(DeliveryHooks)
+	if !ok {
+		return nil, fmt.Errorf("ordering: dispatch service not wired")
+	}
+	return h, nil
+}
+
 func (s *service) catalog() (catalog.Service, error) {
 	cat, ok := s.deps.Service(app.ServiceCatalog).(catalog.Service)
 	if !ok {
@@ -233,6 +250,16 @@ func (s *service) Cancel(ctx context.Context, req CancelRequest) (Order, error) 
 		if r, err = s.apply(ctx, tx, r, change{to: StatusCancelled, command: "Cancel", actor: a,
 			reason: req.ReasonCode, commandID: req.CommandID, sets: sets}, now); err != nil {
 			return err
+		}
+		if from != StatusPlaced {
+			// SM: D-15 — an accepted order has a delivery; cancel it and free its rider.
+			hooks, err := s.deliveries()
+			if err != nil {
+				return err
+			}
+			if err := hooks.OrderClosed(ctx, tx, r.ID); err != nil {
+				return err
+			}
 		}
 		return s.publish(ctx, tx, r, EventOrderCancelled, "OrderCancelled", a, map[string]any{
 			"orderId": r.ID, "fromStatus": from, "cancelledByRole": "CUSTOMER", "reasonCode": req.ReasonCode,
@@ -386,6 +413,14 @@ func (s *service) Accept(ctx context.Context, cmd Command, prep int) (PartnerOrd
 			return r, err
 		}
 		if err := cat.OrderAccepted(ctx, tx, r.RestaurantID); err != nil {
+			return r, err
+		}
+		// SM: D-01 — the delivery is created when the order is accepted.
+		hooks, err := s.deliveries()
+		if err != nil {
+			return r, err
+		}
+		if err := hooks.OrderAccepted(ctx, tx, r.ID); err != nil {
 			return r, err
 		}
 		if err := s.deps.Queue.EnqueueTx(ctx, tx, AutoPreparingArgs{OrderID: r.ID}, s.timerOpts(now.Add(AutoPreparingAfter))); err != nil {
