@@ -12,6 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/whatsapp"
+
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
@@ -26,6 +28,11 @@ type Service interface {
 	Enqueue(ctx context.Context, n Notification) error
 	// ListInbox returns a user's notification inbox page.
 	ListInbox(ctx context.Context, userID uuid.UUID, cursor string, limit int) (InboxPage, error)
+	// OrderAlert records and queues the WhatsApp messages one order event calls for (the
+	// notifications.order_alert job's work; doc 34 §1).
+	OrderAlert(ctx context.Context, a OrderAlertArgs) error
+	// SendWhatsApp sends one queued message (the notifications.send_whatsapp job's work).
+	SendWhatsApp(ctx context.Context, messageID uuid.UUID, attempt, maxAttempts int) error
 }
 
 // Notification is one inbox/notification-channel message (doc 15 §2).
@@ -97,19 +104,23 @@ type RestaurantAlertArgs struct {
 func (RestaurantAlertArgs) Kind() string { return "notifications.restaurant_alert" }
 
 type service struct {
-	deps *app.Deps
-	sms  SMSSender
-	push PushSender
+	deps   *app.Deps
+	sms    SMSSender
+	push   PushSender
+	wa     whatsapp.Sender
+	alerts AlertConfig
 }
 
-// New constructs the notifications module with the configured providers.
-func New(deps *app.Deps, sms SMSSender, push PushSender) *app.Module {
-	s := &service{deps: deps, sms: sms, push: push}
+// New constructs the notifications module with the configured providers. wa sends the WhatsApp
+// order alerts (doc 34 §1); alerts switches them.
+func New(deps *app.Deps, sms SMSSender, push PushSender, wa whatsapp.Sender, alerts AlertConfig) *app.Module {
+	s := &service{deps: deps, sms: sms, push: push, wa: wa, alerts: alerts}
 	return &app.Module{
-		Name:    app.ServiceNotifications,
-		Service: Service(s),
-		Routes:  s.registerRoutes,
-		Jobs:    s.registerJobs,
+		Name:      app.ServiceNotifications,
+		Service:   Service(s),
+		Routes:    s.registerRoutes,
+		Jobs:      s.registerJobs,
+		Subscribe: s.subscribe,
 	}
 }
 
@@ -128,8 +139,11 @@ func (s *service) ListInbox(context.Context, uuid.UUID, string, int) (InboxPage,
 // endpoints land here when the service is implemented.
 func (s *service) registerRoutes(_ *httpx.Mux, _ *app.Deps) {}
 
-// registerJobs wires the restaurant alert ladder worker (stub registration).
-func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}
+// registerJobs wires the WhatsApp order alert workers.
+func (s *service) registerJobs(reg *queue.Registry, _ *app.Deps) {
+	queue.AddWorker(reg, &orderAlertWorker{s: s})
+	queue.AddWorker(reg, &sendWhatsAppWorker{s: s})
+}
 
 // FakeSMS writes SMS to the process-local testhooks outbox so E2E tests can read them (QA-16).
 type FakeSMS struct{ Outbox *testhooks.Outbox }

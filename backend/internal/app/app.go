@@ -18,6 +18,7 @@ import (
 	botchallengefake "github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/fake"
 	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/botchallenge/turnstile"
 	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/s3blob"
+	"github.com/storetmobiles2-code/rovo/backend/internal/adapters/whatsapp"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/adminaudit"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/catalog"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/dispatch"
@@ -113,6 +114,12 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 	a := &App{Deps: deps, Outbox: &testhooks.Outbox{}, jobs: queue.NewRegistry(), work: opts.Worker}
 
 	sms := notifications.FakeSMS{Outbox: a.Outbox}
+	wa := newWhatsApp(cfg, a.Outbox)
+	otp := otpSender{channel: "SMS", sms: sms, wa: wa, template: cfg.WhatsApp.LoginTemplate,
+		lang: cfg.WhatsApp.LoginLang, outbox: a.Outbox, logger: logger}
+	if cfg.OTPChannel == "whatsapp" {
+		otp.channel = "WHATSAPP"
+	}
 	challenge, err := newBotChallenge(cfg)
 	if err != nil {
 		return nil, err
@@ -121,7 +128,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 	// Modules are constructed against deps before the queue client exists; they must not enqueue
 	// from New. Order follows the dependency direction (identity/geo first, read models last).
 	a.Modules = []*platform.Module{
-		identity.New(deps, otpSender{sms: sms, outbox: a.Outbox}, challenge),
+		identity.New(deps, otp, challenge),
 		geo.New(deps),
 		users.New(deps),
 		catalog.New(deps),
@@ -132,7 +139,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		dispatch.New(deps),
 		ledger.New(deps),
 		ratings.New(deps),
-		notifications.New(deps, sms, notifications.FakePush{Outbox: a.Outbox}),
+		notifications.New(deps, sms, notifications.FakePush{Outbox: a.Outbox}, wa, notifications.AlertConfig{Enabled: cfg.WhatsApp.Alerts}),
 		support.New(deps),
 		adminaudit.New(deps),
 		reporting.New(deps),
@@ -162,7 +169,13 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 	}
 	a.queue = qc
 	deps.Queue = qc
-	deps.Events = events.NewPublisher(events.NewRegistry(), qc, bus)
+	subs := events.NewRegistry()
+	for _, m := range a.Modules {
+		if m.Subscribe != nil {
+			m.Subscribe(subs)
+		}
+	}
+	deps.Events = events.NewPublisher(subs, qc, bus)
 	return a, nil
 }
 
@@ -226,29 +239,71 @@ func (a *App) Stop(ctx context.Context) error {
 	return nil
 }
 
-// otpSender delivers login codes through the SMS port. Outside production it also records the
-// code in the testhooks outbox so E2E tests and local developers can read it (QA-16); the code is
-// never logged.
+// otpSender delivers login codes by WhatsApp (launch, doc 34 §1) or through the SMS port.
+// Outside production it also records the code in the testhooks outbox so E2E tests and local
+// developers can read it (QA-16); the code is never logged.
 type otpSender struct {
-	sms    notifications.SMSSender
-	outbox *testhooks.Outbox
+	channel  string // WHATSAPP or SMS
+	sms      notifications.SMSSender
+	wa       whatsapp.Sender
+	template string
+	lang     string
+	outbox   *testhooks.Outbox
+	logger   *slog.Logger
 }
+
+func (o otpSender) Channel() string { return o.channel }
 
 func (o otpSender) SendOTP(ctx context.Context, phoneE164, code string, aud auth.Audience) error {
 	if o.outbox != nil {
 		o.outbox.Add(testhooks.Message{Channel: "OTP", To: phoneE164, Code: code,
-			Meta: map[string]string{"audience": string(aud)}, CreatedAt: time.Now().UTC()})
+			Meta: map[string]string{"audience": string(aud), "via": o.channel}, CreatedAt: time.Now().UTC()})
+	}
+	if o.channel == "WHATSAPP" {
+		// Authentication templates carry the code in the body and in the copy-code button.
+		_, err := o.wa.Send(ctx, whatsapp.Message{To: phoneE164, Template: o.template, Lang: o.lang,
+			Body: []string{code}, Button: code})
+		return err
 	}
 	_, err := o.sms.SendSMS(ctx, phoneE164, "otp_login", map[string]string{"code": code, "audience": string(aud)})
 	return err
 }
 
 // SendOTPLockNotice tells the phone's owner that OTP login is paused after repeated wrong codes
-// (doc 12 §2.2). The message carries no code and no link.
+// (doc 12 §2.2). The message carries no code and no link. On WhatsApp it is the approved
+// rovo_login_paused template with the time sign-in opens again.
 func (o otpSender) SendOTPLockNotice(ctx context.Context, phoneE164 string, aud auth.Audience, until time.Time) error {
+	if o.channel == "WHATSAPP" {
+		at := until.In(indiaTime).Format("3:04 PM")
+		_, err := o.wa.Send(ctx, whatsapp.Message{To: phoneE164, Template: LoginPausedTemplate, Lang: o.lang, Body: []string{at}})
+		return err
+	}
 	_, err := o.sms.SendSMS(ctx, phoneE164, "otp_locked", map[string]string{
 		"audience": string(aud), "until": until.UTC().Format(time.RFC3339)})
 	return err
+}
+
+// LoginPausedTemplate is the WhatsApp template that says sign-in is paused (body: the time it
+// opens again). Its text is in docs/runbooks/whatsapp-templates.md.
+const LoginPausedTemplate = "rovo_login_paused"
+
+// indiaTime is the launch cities' clock for times shown in messages.
+var indiaTime = func() *time.Location {
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		return time.FixedZone("IST", 5*3600+1800)
+	}
+	return loc
+}()
+
+// newWhatsApp builds the WhatsApp sender named by ROVO_WHATSAPP_PROVIDER (config validation
+// already refuses fake in prod and cloud without its id and token).
+func newWhatsApp(cfg *config.Config, outbox *testhooks.Outbox) whatsapp.Sender {
+	if cfg.WhatsApp.Provider == "cloud" {
+		return whatsapp.NewCloud(cfg.WhatsApp.APIBase, cfg.WhatsApp.APIVersion, cfg.WhatsApp.PhoneNumberID,
+			cfg.WhatsApp.AccessToken)
+	}
+	return whatsapp.Fake{Outbox: outbox}
 }
 
 // newBotChallenge builds the OTP bot challenge adapter named by ROVO_BOTCHALLENGE (config

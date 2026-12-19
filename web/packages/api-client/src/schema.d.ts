@@ -741,7 +741,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live order board */
+        /**
+         * Order board (live, today, or today's cancellations), newest first, up to 200
+         * @description Read-only. Ops, support, finance and super admins, within their cities.
+         */
         get: operations["adminListOrders"];
         put?: never;
         post?: never;
@@ -758,7 +761,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Full order view (payments, delivery, ledger, tickets, audit) */
+        /** One order with its lines, bill, status history and WhatsApp alerts */
         get: operations["adminGetOrder"];
         put?: never;
         post?: never;
@@ -1100,6 +1103,30 @@ export interface paths {
         };
         /** Report status and short-lived download URL */
         get: operations["adminGetReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/daily-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One city's cash-on-delivery day (orders, rider cash, what each restaurant is owed)
+         * @description Restaurants are paid by hand each week from this report until the ledger ships (doc 34 §1).
+         *     A restaurant is owed its food value (items and packaging less its own discount) less
+         *     commission, worked out per order as the restaurant app shows it. Cash handed in comes from
+         *     the audited cash adjustments that lowered a rider's balance; `cashInHand` is the balance now.
+         *     Ops, finance and super admins, within their cities.
+         */
+        get: operations["adminDailyCashReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2075,7 +2102,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Request a login OTP (SMS; India mobiles only)
+         * Request a login OTP (WhatsApp at launch, SMS later; India mobiles only)
          * @description The bot challenge is risk-based (doc 12 AUTH-D07, RV-034). It is asked for only when a risk
          *     signal fires: the soft per-IP limit (20 per 10 min or 100 per day) or per-subnet limit (300
          *     per day) is passed, a new device sends quickly, or global strict mode is on (the SMS budget
@@ -2086,7 +2113,10 @@ export interface paths {
          *     recent session for the phone get at most one code per 10 minutes.
          *
          *     After 10 wrong codes in an hour or 20 in a day, OTP login for the phone is locked for one
-         *     hour (429 on request and verify) and the phone gets one SMS notice per 24 hours.
+         *     hour (429 on request and verify) and the phone gets one notice per 24 hours.
+         *
+         *     The `channel` asked for is a preference: the server sends by the channel it is set up for
+         *     (`ROVO_OTP_PRIMARY`, WhatsApp at launch) and says which one in the answer.
          */
         post: operations["requestOtp"];
         delete?: never;
@@ -3848,6 +3878,66 @@ export interface components {
             slug: string;
             version: number;
         };
+        AdminOrder: components["schemas"]["AdminOrderRow"] & {
+            amounts: {
+                deliveryFee: components["schemas"]["Money"];
+                discount: components["schemas"]["Money"];
+                itemTotal: components["schemas"]["Money"];
+                packaging: components["schemas"]["Money"];
+                /** @description Platform and small-cart fees together */
+                platformFee: components["schemas"]["Money"];
+                tax: components["schemas"]["Money"];
+                total: components["schemas"]["Money"];
+            };
+            cancelledByRole: string | null;
+            cancelReasonCode: string | null;
+            customerNote: string | null;
+            history: {
+                actorType: string;
+                at: components["schemas"]["Timestamp"];
+                fromStatus: string | null;
+                reasonCode: string | null;
+                toStatus: string;
+            }[];
+            items: {
+                lineTotal: components["schemas"]["Money"];
+                name: string;
+                quantity: number;
+                variantName: string | null;
+            }[];
+            /** @description WhatsApp alerts about the order (no phone numbers). */
+            messages: {
+                createdAt: components["schemas"]["Timestamp"];
+                lastError: string | null;
+                /** @enum {string} */
+                recipientType: "CUSTOMER" | "RESTAURANT";
+                /** Format: date-time */
+                sentAt: string | null;
+                /** @enum {string} */
+                status: "QUEUED" | "SENT" | "FAILED";
+                template: string;
+            }[];
+        };
+        AdminOrderRow: {
+            cityId: components["schemas"]["Uuid"];
+            /** Format: date-time */
+            closedAt: string | null;
+            code: string;
+            customerFirstName: string;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            deliveryStatus: components["schemas"]["DeliveryStatus"] | null;
+            id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            paymentMethod: "ONLINE" | "COD";
+            /** Format: date-time */
+            placedAt: string | null;
+            restaurantId: components["schemas"]["Uuid"];
+            restaurantName: string;
+            riderName: string | null;
+            status: components["schemas"]["OrderStatus"];
+            total: components["schemas"]["Money"];
+        };
         AdminRecoveryCodes: {
             recoveryCodes: string[];
         };
@@ -4040,6 +4130,43 @@ export interface components {
         };
         /** @enum {string} */
         Currency: "INR";
+        DailyCashReport: {
+            cityId: components["schemas"]["Uuid"];
+            /** Format: date */
+            date: string;
+            generatedAt: components["schemas"]["Timestamp"];
+            orders: {
+                /** @description Cancelled, rejected or undeliverable that day */
+                cancelled: number;
+                delivered: number;
+                deliveredValue: components["schemas"]["Money"];
+                placed: number;
+            };
+            restaurants: {
+                commission: components["schemas"]["Money"];
+                delivered: number;
+                foodValue: components["schemas"]["Money"];
+                name: string;
+                owed: components["schemas"]["Money"];
+                restaurantId: components["schemas"]["Uuid"];
+            }[];
+            riders: {
+                /** @description The balance now, not at the end of that day */
+                cashInHand: components["schemas"]["Money"];
+                codCollected: components["schemas"]["Money"];
+                deliveries: number;
+                handedIn: components["schemas"]["Money"];
+                name: string;
+                riderId: components["schemas"]["Uuid"];
+            }[];
+            timezone: string;
+            totals: {
+                codCollected: components["schemas"]["Money"];
+                commission: components["schemas"]["Money"];
+                handedIn: components["schemas"]["Money"];
+                owedToRestaurants: components["schemas"]["Money"];
+            };
+        };
         DeliveredRequest: components["schemas"]["DeliveryMilestoneRequest"] & {
             codCollected?: components["schemas"]["Money"] | null;
             deliveryCode?: string | null;
@@ -4846,6 +4973,8 @@ export type SchemaAdminCity = components['schemas']['AdminCity'];
 export type SchemaAdminDelivery = components['schemas']['AdminDelivery'];
 export type SchemaAdminDeliveryPage = components['schemas']['AdminDeliveryPage'];
 export type SchemaAdminLocality = components['schemas']['AdminLocality'];
+export type SchemaAdminOrder = components['schemas']['AdminOrder'];
+export type SchemaAdminOrderRow = components['schemas']['AdminOrderRow'];
 export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
 export type SchemaAdminRestaurant = components['schemas']['AdminRestaurant'];
 export type SchemaAdminRiderPage = components['schemas']['AdminRiderPage'];
@@ -4865,6 +4994,7 @@ export type SchemaCreateOrderResponse = components['schemas']['CreateOrderRespon
 export type SchemaCreateTicketRequest = components['schemas']['CreateTicketRequest'];
 export type SchemaCuisine = components['schemas']['Cuisine'];
 export type SchemaCurrency = components['schemas']['Currency'];
+export type SchemaDailyCashReport = components['schemas']['DailyCashReport'];
 export type SchemaDeliveredRequest = components['schemas']['DeliveredRequest'];
 export type SchemaDeliveryMilestoneRequest = components['schemas']['DeliveryMilestoneRequest'];
 export type SchemaDeliveryOfferStatus = components['schemas']['DeliveryOfferStatus'];
@@ -6662,11 +6792,10 @@ export interface operations {
     adminListOrders: {
         parameters: {
             query?: {
-                cursor?: components["parameters"]["Cursor"];
-                late?: boolean;
+                cityId?: components["schemas"]["Uuid"];
+                /** @description Part of the order code */
                 q?: string;
-                status?: string;
-                zoneId?: components["schemas"]["Uuid"];
+                view?: "LIVE" | "TODAY" | "ISSUES";
             };
             header?: never;
             path?: never;
@@ -6681,11 +6810,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: components["schemas"]["OrderSummary"][];
-                        nextCursor: string | null;
+                        items: components["schemas"]["AdminOrderRow"][];
                     };
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
         };
@@ -6707,11 +6836,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminOrder"];
                 };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
         };
     };
@@ -7422,6 +7551,34 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    adminDailyCashReport: {
+        parameters: {
+            query: {
+                cityId: components["schemas"]["Uuid"];
+                /** @description The day in the city's timezone; today when left out. Not in the future. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyCashReport"];
+                };
+            };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
@@ -9474,7 +9631,7 @@ export interface operations {
                     /** @description Bot challenge token; send it only after a `captchaRequired` answer. */
                     captchaToken?: string | null;
                     /** @enum {string} */
-                    channel: "SMS";
+                    channel: "WHATSAPP" | "SMS";
                     /** @description The client's random install id (the same one sent to verify); a device with a recent session is trusted more. */
                     deviceInstallId?: string | null;
                     phone: components["schemas"]["Phone"];
@@ -9490,6 +9647,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         challengeId: components["schemas"]["Uuid"];
+                        /**
+                         * @description How the code was sent.
+                         * @enum {string}
+                         */
+                        channel: "WHATSAPP" | "SMS";
                         expiresAt: components["schemas"]["Timestamp"];
                         resendAfterSeconds: number;
                     };

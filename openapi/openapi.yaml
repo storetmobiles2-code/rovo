@@ -1235,6 +1235,126 @@ components:
         riderId: { $ref: '#/components/schemas/Uuid' }
         status: { type: string }
         rider: { $ref: '#/components/schemas/RiderProfile' }
+    AdminOrderRow:
+      type: object
+      required: [id, code, cityId, status, paymentMethod, total, restaurantId, restaurantName, customerFirstName, placedAt, deliveredAt, closedAt, deliveryStatus, riderName]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        code: { type: string }
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        paymentMethod: { type: string, enum: [ONLINE, COD] }
+        total: { $ref: '#/components/schemas/Money' }
+        restaurantId: { $ref: '#/components/schemas/Uuid' }
+        restaurantName: { type: string }
+        customerFirstName: { type: string }
+        placedAt: { type: [string, 'null'], format: date-time }
+        deliveredAt: { type: [string, 'null'], format: date-time }
+        closedAt: { type: [string, 'null'], format: date-time }
+        deliveryStatus: { oneOf: [ { $ref: '#/components/schemas/DeliveryStatus' }, { type: 'null' } ] }
+        riderName: { type: [string, 'null'] }
+    AdminOrder:
+      allOf:
+        - $ref: '#/components/schemas/AdminOrderRow'
+        - type: object
+          required: [cancelReasonCode, cancelledByRole, customerNote, items, amounts, history, messages]
+          properties:
+            cancelReasonCode: { type: [string, 'null'] }
+            cancelledByRole: { type: [string, 'null'] }
+            customerNote: { type: [string, 'null'] }
+            items:
+              type: array
+              items:
+                type: object
+                required: [name, variantName, quantity, lineTotal]
+                properties:
+                  name: { type: string }
+                  variantName: { type: [string, 'null'] }
+                  quantity: { type: integer }
+                  lineTotal: { $ref: '#/components/schemas/Money' }
+            amounts:
+              type: object
+              required: [itemTotal, packaging, deliveryFee, platformFee, discount, tax, total]
+              properties:
+                itemTotal: { $ref: '#/components/schemas/Money' }
+                packaging: { $ref: '#/components/schemas/Money' }
+                deliveryFee: { $ref: '#/components/schemas/Money' }
+                platformFee: { $ref: '#/components/schemas/Money', description: 'Platform and small-cart fees together' }
+                discount: { $ref: '#/components/schemas/Money' }
+                tax: { $ref: '#/components/schemas/Money' }
+                total: { $ref: '#/components/schemas/Money' }
+            history:
+              type: array
+              items:
+                type: object
+                required: [fromStatus, toStatus, actorType, reasonCode, at]
+                properties:
+                  fromStatus: { type: [string, 'null'] }
+                  toStatus: { type: string }
+                  actorType: { type: string }
+                  reasonCode: { type: [string, 'null'] }
+                  at: { $ref: '#/components/schemas/Timestamp' }
+            messages:
+              type: array
+              description: WhatsApp alerts about the order (no phone numbers).
+              items:
+                type: object
+                required: [recipientType, template, status, lastError, createdAt, sentAt]
+                properties:
+                  recipientType: { type: string, enum: [CUSTOMER, RESTAURANT] }
+                  template: { type: string }
+                  status: { type: string, enum: [QUEUED, SENT, FAILED] }
+                  lastError: { type: [string, 'null'] }
+                  createdAt: { $ref: '#/components/schemas/Timestamp' }
+                  sentAt: { type: [string, 'null'], format: date-time }
+    DailyCashReport:
+      type: object
+      required: [cityId, date, timezone, generatedAt, orders, riders, restaurants, totals]
+      properties:
+        cityId: { $ref: '#/components/schemas/Uuid' }
+        date: { type: string, format: date }
+        timezone: { type: string }
+        generatedAt: { $ref: '#/components/schemas/Timestamp' }
+        orders:
+          type: object
+          required: [placed, delivered, cancelled, deliveredValue]
+          properties:
+            placed: { type: integer }
+            delivered: { type: integer }
+            cancelled: { type: integer, description: 'Cancelled, rejected or undeliverable that day' }
+            deliveredValue: { $ref: '#/components/schemas/Money' }
+        riders:
+          type: array
+          items:
+            type: object
+            required: [riderId, name, deliveries, codCollected, handedIn, cashInHand]
+            properties:
+              riderId: { $ref: '#/components/schemas/Uuid' }
+              name: { type: string }
+              deliveries: { type: integer }
+              codCollected: { $ref: '#/components/schemas/Money' }
+              handedIn: { $ref: '#/components/schemas/Money' }
+              cashInHand: { $ref: '#/components/schemas/Money', description: 'The balance now, not at the end of that day' }
+        restaurants:
+          type: array
+          items:
+            type: object
+            required: [restaurantId, name, delivered, foodValue, commission, owed]
+            properties:
+              restaurantId: { $ref: '#/components/schemas/Uuid' }
+              name: { type: string }
+              delivered: { type: integer }
+              foodValue: { $ref: '#/components/schemas/Money' }
+              commission: { $ref: '#/components/schemas/Money' }
+              owed: { $ref: '#/components/schemas/Money' }
+        totals:
+          type: object
+          required: [codCollected, handedIn, owedToRestaurants, commission]
+          properties:
+            codCollected: { $ref: '#/components/schemas/Money' }
+            handedIn: { $ref: '#/components/schemas/Money' }
+            owedToRestaurants: { $ref: '#/components/schemas/Money' }
+            commission: { $ref: '#/components/schemas/Money' }
     RiderCash:
       type: object
       required: [cashInHand, cashLimit, codBlocked]
@@ -1789,7 +1909,7 @@ paths:
     post:
       operationId: requestOtp
       tags: [Auth]
-      summary: Request a login OTP (SMS; India mobiles only)
+      summary: Request a login OTP (WhatsApp at launch, SMS later; India mobiles only)
       description: |
         The bot challenge is risk-based (doc 12 AUTH-D07, RV-034). It is asked for only when a risk
         signal fires: the soft per-IP limit (20 per 10 min or 100 per day) or per-subnet limit (300
@@ -1801,7 +1921,10 @@ paths:
         recent session for the phone get at most one code per 10 minutes.
 
         After 10 wrong codes in an hour or 20 in a day, OTP login for the phone is locked for one
-        hour (429 on request and verify) and the phone gets one SMS notice per 24 hours.
+        hour (429 on request and verify) and the phone gets one notice per 24 hours.
+
+        The `channel` asked for is a preference: the server sends by the channel it is set up for
+        (`ROVO_OTP_PRIMARY`, WhatsApp at launch) and says which one in the answer.
       security: []
       requestBody:
         required: true
@@ -1813,7 +1936,7 @@ paths:
               required: [phone, channel]
               properties:
                 phone: { $ref: '#/components/schemas/Phone' }
-                channel: { type: string, enum: [SMS] }
+                channel: { type: string, enum: [WHATSAPP, SMS] }
                 captchaToken:
                   type: [string, 'null']
                   maxLength: 2048
@@ -1829,11 +1952,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [challengeId, resendAfterSeconds, expiresAt]
+                required: [challengeId, resendAfterSeconds, expiresAt, channel]
                 properties:
                   challengeId: { $ref: '#/components/schemas/Uuid' }
                   resendAfterSeconds: { type: integer }
                   expiresAt: { $ref: '#/components/schemas/Timestamp' }
+                  channel: { type: string, enum: [WHATSAPP, SMS], description: How the code was sent. }
         '400':
           description: Invalid input, or the bot challenge is needed or did not pass (`CAPTCHA_FAILED`)
           content:
@@ -4121,13 +4245,12 @@ paths:
     get:
       operationId: adminListOrders
       tags: [Admin Orders]
-      summary: Live order board
+      summary: Order board (live, today, or today's cancellations), newest first, up to 200
+      description: Read-only. Ops, support, finance and super admins, within their cities.
       parameters:
-        - { name: status, in: query, required: false, schema: { type: string } }
-        - { name: zoneId, in: query, required: false, schema: { $ref: '#/components/schemas/Uuid' } }
-        - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: late, in: query, required: false, schema: { type: boolean } }
-        - { $ref: '#/components/parameters/Cursor' }
+        - { name: view, in: query, required: false, schema: { type: string, enum: [LIVE, TODAY, ISSUES], default: LIVE } }
+        - { name: cityId, in: query, required: false, schema: { $ref: '#/components/schemas/Uuid' } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 20 }, description: Part of the order code }
       responses:
         '200':
           description: Orders
@@ -4135,17 +4258,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, nextCursor]
+                required: [items]
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/OrderSummary' } }
-                  nextCursor: { type: [string, 'null'] }
+                  items: { type: array, items: { $ref: '#/components/schemas/AdminOrderRow' } }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
   /admin/orders/{orderId}:
     get:
       operationId: adminGetOrder
       tags: [Admin Orders]
-      summary: Full order view (payments, delivery, ledger, tickets, audit)
+      summary: One order with its lines, bill, status history and WhatsApp alerts
       parameters:
         - { $ref: '#/components/parameters/OrderIdPath' }
       responses:
@@ -4153,7 +4276,9 @@ paths:
           description: Order
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminOrder' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
   /admin/orders/{orderId}/cancel:
     post:
@@ -5094,6 +5219,30 @@ paths:
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/reports/daily-cash:
+    get:
+      operationId: adminDailyCashReport
+      tags: [Admin Reports]
+      summary: One city's cash-on-delivery day (orders, rider cash, what each restaurant is owed)
+      description: |
+        Restaurants are paid by hand each week from this report until the ledger ships (doc 34 §1).
+        A restaurant is owed its food value (items and packaging less its own discount) less
+        commission, worked out per order as the restaurant app shows it. Cash handed in comes from
+        the audited cash adjustments that lowered a rider's balance; `cashInHand` is the balance now.
+        Ops, finance and super admins, within their cities.
+      parameters:
+        - { name: cityId, in: query, required: true, schema: { $ref: '#/components/schemas/Uuid' } }
+        - { name: date, in: query, required: false, schema: { type: string, format: date }, description: The day in the city's timezone; today when left out. Not in the future. }
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DailyCashReport' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /admin/reports:
     post:
       operationId: adminCreateReport

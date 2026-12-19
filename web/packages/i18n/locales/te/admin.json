@@ -614,5 +614,135 @@
     "unassignTitle": "ఆర్డర్ {{code}} కేటాయింపు తీసివేయండి",
     "unassignBody": "{{name}} ఈ ఆర్డర్ నుండి తీసివేయబడతారు, ఆర్డర్ మళ్ళీ కేటాయించని స్థితికి వెళ్తుంది.",
     "unassigned": "ఆర్డర్ {{code}} మళ్ళీ కేటాయించని స్థితిలో ఉంది"
+  },
+  "orderStatus": {
+    "PENDING_PAYMENT": "చెల్లింపు కోసం వేచి ఉంది",
+    "PLACED": "కొత్తది",
+    "ACCEPTED": "అంగీకరించబడింది",
+    "PREPARING": "తయారవుతోంది",
+    "READY_FOR_PICKUP": "తీసుకోవడానికి సిద్ధం",
+    "PICKED_UP": "డెలివరీకి బయలుదేరింది",
+    "DELIVERED": "డెలివరీ అయింది",
+    "PAYMENT_FAILED": "చెల్లింపు విఫలమైంది",
+    "REJECTED": "తిరస్కరించబడింది",
+    "CANCELLED": "రద్దు అయింది",
+    "UNDELIVERABLE": "డెలివరీ చేయలేకపోయాం"
+  },
+  "ordersScreen": {
+    "views": "ఏ ఆర్డర్లు",
+    "view": {
+      "LIVE": "ప్రస్తుతం",
+      "TODAY": "ఈరోజు",
+      "ISSUES": "ఈరోజు రద్దైనవి"
+    },
+    "search": "ఆర్డర్ కోడ్",
+    "searchButton": "వెతకండి",
+    "empty": {
+      "LIVE": "ప్రస్తుతం ఎలాంటి ఆర్డర్లు లేవు.",
+      "TODAY": "ఈరోజు ఇంకా ఆర్డర్లు లేవు.",
+      "ISSUES": "ఈరోజు రద్దైన ఆర్డర్లు లేవు."
+    },
+    "columns": {
+      "code": "ఆర్డర్",
+      "status": "స్థితి",
+      "restaurant": "రెస్టారెంట్",
+      "customer": "కస్టమర్",
+      "placed": "ఇచ్చిన సమయం",
+      "partner": "డెలివరీ పార్టనర్",
+      "total": "మొత్తం"
+    },
+    "cod": "నగదు"
+  },
+  "orderDetail": {
+    "back": "అన్ని ఆర్డర్లు",
+    "cancelReason": "ఎందుకు రద్దు అయింది",
+    "parties": "ఎవరెవరు",
+    "restaurant": "రెస్టారెంట్",
+    "customer": "కస్టమర్",
+    "partner": "డెలివరీ పార్టనర్",
+    "noPartner": "ఇంకా కేటాయించలేదు",
+    "payment": "చెల్లింపు",
+    "paymentMethod": {
+      "COD": "క్యాష్ ఆన్ డెలివరీ",
+      "ONLINE": "ఆన్‌లైన్‌లో చెల్లించారు"
+    },
+    "placed": "ఇచ్చిన సమయం",
+    "delivered": "డెలివరీ సమయం",
+    "note": "కస్టమర్ గమనిక:",
+    "bill": "బిల్లు",
+    "amounts": {
+      "itemTotal": "ఐటమ్‌లు",
+      "packaging": "ప్యాకేజింగ్",
+      "deliveryFee": "డెలివరీ ఫీజు",
+      "platformFee": "ప్లాట్‌ఫామ్ ఫీజు",
+      "discount": "డిస్కౌంట్",
+      "tax": "పన్నులు",
+      "total": "మొత్తం"
+    },
+    "history": "ఏమి జరిగింది",
+    "actor": {
+      "CUSTOMER": "కస్టమర్",
+      "RESTAURANT": "రెస్టారెంట్",
+      "RIDER": "డెలివరీ పార్టనర్",
+      "ADMIN": "rovo టీమ్",
+      "SYSTEM": "ఆటోమేటిక్",
+      "PAYMENT_PROVIDER": "చెల్లింపు"
+    },
+    "messages": "WhatsApp సందేశాలు",
+    "noMessages": "ఈ ఆర్డర్‌కు WhatsApp సందేశాలు లేవు.",
+    "recipient": {
+      "CUSTOMER": "కస్టమర్‌కు",
+      "RESTAURANT": "రెస్టారెంట్‌కు"
+    },
+    "messageStatus": {
+      "QUEUED": "వేచి ఉంది",
+      "SENT": "పంపబడింది",
+      "FAILED": "పంపలేదు"
+    },
+    "template": {
+      "rovo_new_order": "కొత్త ఆర్డర్",
+      "rovo_order_cancelled_shop": "ఆర్డర్ రద్దు",
+      "rovo_order_accepted": "ఆర్డర్ అంగీకరించబడింది",
+      "rovo_order_on_the_way_cod": "దారిలో ఉంది, నగదుగా చెల్లించండి",
+      "rovo_order_on_the_way": "దారిలో ఉంది",
+      "rovo_order_delivered": "డెలివరీ అయింది",
+      "rovo_order_cancelled": "ఆర్డర్ రద్దు"
+    }
+  },
+  "cashReport": {
+    "title": "రోజువారీ నగదు నివేదిక",
+    "intro": "ఒక రోజు క్యాష్ ఆన్ డెలివరీ: రైడర్లు వసూలు చేసింది, అప్పగించింది, మరియు డెలివరీ అయిన ఆర్డర్లకు ప్రతి రెస్టారెంట్‌కు చెల్లించాల్సింది.",
+    "city": "నగరం",
+    "date": "రోజు",
+    "download": "CSV డౌన్‌లోడ్ చేయండి",
+    "tiles": {
+      "delivered": "డెలివరీ అయిన ఆర్డర్లు",
+      "ofPlaced": "{{placed}} ఇచ్చారు, {{cancelled}} రద్దు",
+      "codCollected": "వసూలైన నగదు",
+      "handedIn": "అప్పగించిన నగదు",
+      "owed": "రెస్టారెంట్లకు చెల్లించాల్సింది",
+      "commission": "rovo కమిషన్ {{amount}}"
+    },
+    "restaurants": "రెస్టారెంట్లు",
+    "riders": "డెలివరీ పార్టనర్లు",
+    "noDeliveries": "ఈ రోజు ఏ ఆర్డర్ డెలివరీ కాలేదు.",
+    "noCash": "ఈ రోజు నగదు వసూలు లేదా అప్పగింత జరగలేదు.",
+    "inHandNote": "చేతిలో నగదు అంటే ప్రతి పార్టనర్ ప్రస్తుత బ్యాలెన్స్, రోజు ముగింపు నాటిది కాదు.",
+    "columns": {
+      "restaurant": "రెస్టారెంట్",
+      "delivered": "డెలివరీ అయినవి",
+      "foodValue": "ఆహార విలువ",
+      "commission": "కమిషన్",
+      "owed": "చెల్లించాల్సింది",
+      "partner": "పార్టనర్",
+      "deliveries": "డెలివరీలు",
+      "collected": "వసూలు",
+      "handedIn": "అప్పగించింది",
+      "inHandNow": "ఇప్పుడు చేతిలో"
+    },
+    "csv": {
+      "restaurant": "రెస్టారెంట్",
+      "partner": "డెలివరీ పార్టనర్"
+    }
   }
 }
