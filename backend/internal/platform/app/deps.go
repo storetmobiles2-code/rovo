@@ -95,4 +95,6 @@ type Module struct {
 	Service any
 	Routes  Register
 	Jobs    RegisterJobs
+	// Subscribe adds the module's domain-event subscriptions (R42: code, not config). Optional.
+	Subscribe func(reg *events.Registry)
 }

@@ -614,5 +614,135 @@
     "unassignTitle": "Unassign order {{code}}",
     "unassignBody": "{{name}} is taken off this order and it goes back to unassigned.",
     "unassigned": "Order {{code}} is unassigned again"
+  },
+  "orderStatus": {
+    "PENDING_PAYMENT": "Awaiting payment",
+    "PLACED": "New",
+    "ACCEPTED": "Accepted",
+    "PREPARING": "Preparing",
+    "READY_FOR_PICKUP": "Ready for pickup",
+    "PICKED_UP": "Out for delivery",
+    "DELIVERED": "Delivered",
+    "PAYMENT_FAILED": "Payment failed",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "UNDELIVERABLE": "Undeliverable"
+  },
+  "ordersScreen": {
+    "views": "Which orders",
+    "view": {
+      "LIVE": "Live",
+      "TODAY": "Today",
+      "ISSUES": "Cancelled today"
+    },
+    "search": "Order code",
+    "searchButton": "Search",
+    "empty": {
+      "LIVE": "No live orders right now.",
+      "TODAY": "No orders yet today.",
+      "ISSUES": "No cancelled orders today."
+    },
+    "columns": {
+      "code": "Order",
+      "status": "Status",
+      "restaurant": "Restaurant",
+      "customer": "Customer",
+      "placed": "Placed",
+      "partner": "Delivery partner",
+      "total": "Total"
+    },
+    "cod": "cash"
+  },
+  "orderDetail": {
+    "back": "All orders",
+    "cancelReason": "Why it was cancelled",
+    "parties": "Who is involved",
+    "restaurant": "Restaurant",
+    "customer": "Customer",
+    "partner": "Delivery partner",
+    "noPartner": "Not assigned yet",
+    "payment": "Payment",
+    "paymentMethod": {
+      "COD": "Cash on delivery",
+      "ONLINE": "Paid online"
+    },
+    "placed": "Placed",
+    "delivered": "Delivered",
+    "note": "Customer's note:",
+    "bill": "Bill",
+    "amounts": {
+      "itemTotal": "Items",
+      "packaging": "Packaging",
+      "deliveryFee": "Delivery fee",
+      "platformFee": "Platform fee",
+      "discount": "Discount",
+      "tax": "Taxes",
+      "total": "Total"
+    },
+    "history": "What happened",
+    "actor": {
+      "CUSTOMER": "customer",
+      "RESTAURANT": "restaurant",
+      "RIDER": "delivery partner",
+      "ADMIN": "rovo team",
+      "SYSTEM": "automatic",
+      "PAYMENT_PROVIDER": "payment"
+    },
+    "messages": "WhatsApp messages",
+    "noMessages": "No WhatsApp messages for this order.",
+    "recipient": {
+      "CUSTOMER": "to the customer",
+      "RESTAURANT": "to the restaurant"
+    },
+    "messageStatus": {
+      "QUEUED": "Waiting",
+      "SENT": "Sent",
+      "FAILED": "Not sent"
+    },
+    "template": {
+      "rovo_new_order": "New order",
+      "rovo_order_cancelled_shop": "Order cancelled",
+      "rovo_order_accepted": "Order accepted",
+      "rovo_order_on_the_way_cod": "On the way, pay in cash",
+      "rovo_order_on_the_way": "On the way",
+      "rovo_order_delivered": "Delivered",
+      "rovo_order_cancelled": "Order cancelled"
+    }
+  },
+  "cashReport": {
+    "title": "Daily cash report",
+    "intro": "Cash on delivery for one day: what riders collected and handed in, and what each restaurant is owed for its delivered orders.",
+    "city": "City",
+    "date": "Day",
+    "download": "Download CSV",
+    "tiles": {
+      "delivered": "Delivered orders",
+      "ofPlaced": "{{placed}} placed, {{cancelled}} cancelled",
+      "codCollected": "Cash collected",
+      "handedIn": "Cash handed in",
+      "owed": "Owed to restaurants",
+      "commission": "rovo commission {{amount}}"
+    },
+    "restaurants": "Restaurants",
+    "riders": "Delivery partners",
+    "noDeliveries": "No orders were delivered on this day.",
+    "noCash": "No cash was collected or handed in on this day.",
+    "inHandNote": "Cash in hand is each partner's balance now, not at the end of the day.",
+    "columns": {
+      "restaurant": "Restaurant",
+      "delivered": "Delivered",
+      "foodValue": "Food value",
+      "commission": "Commission",
+      "owed": "Owed",
+      "partner": "Partner",
+      "deliveries": "Deliveries",
+      "collected": "Collected",
+      "handedIn": "Handed in",
+      "inHandNow": "In hand now"
+    },
+    "csv": {
+      "restaurant": "Restaurant",
+      "partner": "Delivery partner"
+    }
   }
 }

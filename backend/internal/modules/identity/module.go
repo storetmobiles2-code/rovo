@@ -76,8 +76,10 @@ type Service interface {
 }
 
 // OTPSender delivers a one-time code to a phone. The composition root supplies the adapter
-// (fake outbox locally and in CI; the DLT SMS provider in production).
+// (fake outbox locally and in CI; WhatsApp at launch, doc 34 §1; SMS later).
 type OTPSender interface {
+	// Channel is how codes go out: "WHATSAPP" or "SMS" (otp_challenges.channel).
+	Channel() string
 	SendOTP(ctx context.Context, phoneE164, code string, aud auth.Audience) error
 	// SendOTPLockNotice tells the phone that OTP login is paused until the given time after
 	// repeated wrong codes (doc 12 §2.2). It carries no code and no link.
@@ -102,6 +104,8 @@ type Challenge struct {
 	ID                 uuid.UUID
 	ExpiresAt          time.Time
 	ResendAfterSeconds int
+	// Channel is how the code went out: WHATSAPP or SMS.
+	Channel string
 }
 
 // VerifyOTPInput is an OTP verification attempt.

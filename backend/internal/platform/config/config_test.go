@@ -72,10 +72,43 @@ func TestValidationErrors(t *testing.T) {
 		"testhooks prod":      {"ROVO_ENV": "prod", "ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_TESTHOOKS_ADDR": ":1"},
 		"testhooks no secret": {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_TESTHOOKS_ADDR": ":1"},
 		"vapid half":          {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_PUSH_VAPID_PUBLIC_KEY": "x"},
+		"otp channel":         {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_OTP_PRIMARY": "pigeon"},
+		"whatsapp provider":   {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_WHATSAPP_PROVIDER": "twilio"},
+		"whatsapp no token":   {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_WHATSAPP_PROVIDER": "cloud", "ROVO_WHATSAPP_PHONE_NUMBER_ID": "1"},
+		"whatsapp http base":  {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_WHATSAPP_PROVIDER": "cloud", "ROVO_WHATSAPP_PHONE_NUMBER_ID": "1", "ROVO_WHATSAPP_ACCESS_TOKEN": "t", "ROVO_WHATSAPP_API_BASE": "http://graph.facebook.com"},
 	}
 	for name, m := range cases {
 		if _, err := Load(env(m)); err == nil {
 			t.Errorf("%s: expected error", name)
 		}
 	}
+}
+
+func TestWhatsAppDefaultsAndCloud(t *testing.T) {
+	c, err := Load(env(map[string]string{"ROVO_DATABASE_URL": "postgres://x@db/rovo"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OTPChannel != "whatsapp" || c.WhatsApp.Provider != "fake" || !c.WhatsApp.Alerts || c.WhatsApp.LoginTemplate != "rovo_login_code" {
+		t.Fatalf("defaults %+v", c.WhatsApp)
+	}
+	c, err = Load(env(map[string]string{"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_WHATSAPP_PROVIDER": "cloud",
+		"ROVO_WHATSAPP_PHONE_NUMBER_ID": "123", "ROVO_WHATSAPP_ACCESS_TOKEN": "tok", "ROVO_WHATSAPP_ALERTS": "false"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.WhatsApp.Provider != "cloud" || c.WhatsApp.Alerts {
+		t.Fatalf("cloud %+v", c.WhatsApp)
+	}
+	if strings.Contains(strings.Join(mapValues(c.Summary()), " "), "tok") {
+		t.Fatal("token leaked in summary")
+	}
+}
+
+func mapValues(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for _, v := range m {
+		out = append(out, v)
+	}
+	return out
 }

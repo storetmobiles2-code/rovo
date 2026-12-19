@@ -11,6 +11,7 @@ compromise) live in `docs/planning/23-backup-disaster-recovery.md` §8.
 | [rollback.md](rollback.md) | Backing out a bad release |
 | [backup-restore.md](backup-restore.md) | Taking and restoring database backups |
 | [incident.md](incident.md) | Responding to a page/alert (one section per alert id) |
+| [whatsapp-templates.md](whatsapp-templates.md) | Setting up the WhatsApp templates for login codes and order alerts |
 
 **On-call quick reference**
 

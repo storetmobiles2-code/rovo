@@ -175,7 +175,7 @@
       "resend": "Send a new code",
       "resendIn": "You can ask for a new code in {{seconds}} s",
       "codeSent": "We sent a 6-digit code to your phone.",
-      "codeLabel": "Code from SMS",
+      "codeLabel": "Code from WhatsApp",
       "submit": "Submit application",
       "submitted": "Application submitted",
       "acceptFirst": "Tick the agreement box to continue.",

@@ -114,3 +114,12 @@ export type DeliveryStatus = Schemas['DeliveryStatus'];
 export type DeliveredRequest = Schemas['DeliveredRequest'];
 export type AdminDelivery = Schemas['AdminDelivery'];
 export type Money = Schemas['Money'];
+
+// Admin order board and daily cash report — launch plan step 4.
+export type AdminOrderRow = Schemas['AdminOrderRow'];
+export type AdminOrder = Schemas['AdminOrder'];
+export type AdminOrderView = NonNullable<
+  NonNullable<operations['adminListOrders']['parameters']['query']>['view']
+>;
+export type DailyCashReport = Schemas['DailyCashReport'];
+export type OtpChannel = RequestBody<'/auth/otp/request', 'post'>['channel'];

@@ -101,7 +101,7 @@ export function usePhoneOtp(): UsePhoneOtpResult {
     mutationFn: async ({ phone, captchaToken }) => {
       const data = await unwrap(
         client.api.POST('/auth/otp/request', {
-          body: { phone, channel: 'SMS', deviceInstallId: getDeviceInstallId(), ...(captchaToken ? { captchaToken } : {}) },
+          body: { phone, channel: 'WHATSAPP', deviceInstallId: getDeviceInstallId(), ...(captchaToken ? { captchaToken } : {}) },
         }),
       );
       return { ...data, phone };

@@ -337,7 +337,7 @@ describe('restaurant onboarding', () => {
     await user.click(send);
     expect(await screen.findByText('Agreement version 2026-11')).toBeInTheDocument();
     await expectNoAxeViolations();
-    await user.type(screen.getByLabelText('Code from SMS'), '123456');
+    await user.type(screen.getByLabelText('Code from WhatsApp'), '123456');
     await user.click(screen.getByRole('button', { name: 'Submit application' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding/rst_new'));
@@ -360,7 +360,7 @@ describe('restaurant onboarding', () => {
       await screen.findByLabelText('I have read and accept the rovo partner agreement'),
     );
     await user.click(screen.getByRole('button', { name: 'Send code to my phone' }));
-    await user.type(await screen.findByLabelText('Code from SMS'), '123456');
+    await user.type(await screen.findByLabelText('Code from WhatsApp'), '123456');
     await user.click(screen.getByRole('button', { name: 'Submit application' }));
     expect(await screen.findByText('Photo of a cancelled cheque or passbook')).toBeInTheDocument();
   });

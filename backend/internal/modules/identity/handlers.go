@@ -34,6 +34,7 @@ type otpRequestResponse struct {
 	ChallengeID        uuid.UUID `json:"challengeId"`
 	ResendAfterSeconds int       `json:"resendAfterSeconds"`
 	ExpiresAt          time.Time `json:"expiresAt"`
+	Channel            string    `json:"channel"`
 }
 
 func (s *service) handleOTPRequest(w http.ResponseWriter, r *http.Request) {
@@ -42,8 +43,10 @@ func (s *service) handleOTPRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	if body.Channel != "SMS" {
-		httpx.Error(w, r, apperr.Validation(apperr.FieldError{Field: "channel", Code: "INVALID_CHANNEL", Detail: "must be SMS"}))
+	// The client's channel is a preference; the server sends by the channel it is set up for
+	// (WhatsApp at launch) and says which one in the answer.
+	if body.Channel != "SMS" && body.Channel != "WHATSAPP" {
+		httpx.Error(w, r, apperr.Validation(apperr.FieldError{Field: "channel", Code: "INVALID_CHANNEL", Detail: "must be WHATSAPP or SMS"}))
 		return
 	}
 	in := StartOTPInput{Phone: body.Phone, Audience: httpx.AudienceFrom(r.Context()), IP: httpx.ClientIP(r), Host: requestHost(r)}
@@ -58,7 +61,8 @@ func (s *service) handleOTPRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusAccepted, otpRequestResponse{ChallengeID: ch.ID, ResendAfterSeconds: ch.ResendAfterSeconds, ExpiresAt: ch.ExpiresAt})
+	httpx.JSON(w, http.StatusAccepted, otpRequestResponse{ChallengeID: ch.ID, ResendAfterSeconds: ch.ResendAfterSeconds,
+		ExpiresAt: ch.ExpiresAt, Channel: ch.Channel})
 }
 
 type otpVerifyBody struct {

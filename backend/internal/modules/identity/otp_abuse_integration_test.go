@@ -268,8 +268,8 @@ func TestOTPLockAfterTenFailedVerifies(t *testing.T) {
 	if ra, _ := strconv.Atoi(last.Header().Get("Retry-After")); ra < 3500 || ra > 3601 {
 		t.Errorf("Retry-After = %q, want about an hour", last.Header().Get("Retry-After"))
 	}
-	if m, ok := env.App.Outbox.Latest("SMS", p); !ok || m.Body != "otp_locked" {
-		t.Errorf("lock notice SMS = %+v %v, want template otp_locked", m, ok)
+	if m, ok := env.App.Outbox.Latest("WHATSAPP", p); !ok || m.Body != "rovo_login_paused" || m.Meta["p1"] == "" {
+		t.Errorf("lock notice = %+v %v, want WhatsApp template rovo_login_paused", m, ok)
 	}
 
 	// While locked: no new code, and no verify.

@@ -46,6 +46,22 @@ type S3 struct {
 	PublicMediaBaseURL string
 }
 
+// WhatsApp configures the WhatsApp sender (doc 34 §1, §4).
+type WhatsApp struct {
+	// Provider is "fake" (dev/test/CI, writes to the testhooks outbox) or "cloud" (Meta's API).
+	Provider      string
+	APIBase       string
+	APIVersion    string
+	PhoneNumberID string
+	AccessToken   string
+	// LoginTemplate is the approved authentication template that carries the login code.
+	LoginTemplate string
+	// LoginLang is that template's language code.
+	LoginLang string
+	// Alerts turns order alerts to restaurants and customers on or off.
+	Alerts bool
+}
+
 // Config is the validated process configuration.
 type Config struct {
 	Env                 Env
@@ -62,6 +78,10 @@ type Config struct {
 	PaymentProvider     string
 	FakePAWebhookSecret string
 	SMSProvider         string
+	// OTPChannel is how login codes go out: "whatsapp" (launch default, doc 34 §1) or "sms".
+	OTPChannel string
+	// WhatsApp is the WhatsApp Cloud API setup for login codes and order alerts.
+	WhatsApp WhatsApp
 	// BotChallenge selects the OTP bot challenge adapter: "fake" (dev/test/CI) or "turnstile".
 	BotChallenge       string
 	TurnstileSiteKey   string
@@ -107,6 +127,16 @@ func Load(getenv func(string) string) (*Config, error) {
 		PaymentProvider:     strings.ToLower(get("ROVO_PAYMENT_PROVIDER", "fake")),
 		FakePAWebhookSecret: get("ROVO_FAKEPA_WEBHOOK_SECRET", ""),
 		SMSProvider:         strings.ToLower(get("ROVO_SMS_PROVIDER", "fake")),
+		OTPChannel:          strings.ToLower(get("ROVO_OTP_PRIMARY", "whatsapp")),
+		WhatsApp: WhatsApp{
+			Provider:      strings.ToLower(get("ROVO_WHATSAPP_PROVIDER", "fake")),
+			APIBase:       get("ROVO_WHATSAPP_API_BASE", "https://graph.facebook.com"),
+			APIVersion:    get("ROVO_WHATSAPP_API_VERSION", "v21.0"),
+			PhoneNumberID: get("ROVO_WHATSAPP_PHONE_NUMBER_ID", ""),
+			AccessToken:   get("ROVO_WHATSAPP_ACCESS_TOKEN", ""),
+			LoginTemplate: get("ROVO_WHATSAPP_LOGIN_TEMPLATE", "rovo_login_code"),
+			LoginLang:     get("ROVO_WHATSAPP_LOGIN_LANG", "en"),
+		},
 		BotChallenge:        strings.ToLower(get("ROVO_BOTCHALLENGE", "fake")),
 		TurnstileSiteKey:    get("ROVO_TURNSTILE_SITE_KEY", ""),
 		TurnstileSecretKey:  get("ROVO_TURNSTILE_SECRET_KEY", ""),
@@ -210,8 +240,29 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	if c.SMSProvider != "fake" {
 		errs = append(errs, fmt.Errorf("ROVO_SMS_PROVIDER: only \"fake\" is available in this build, got %q", c.SMSProvider))
-	} else if c.Env == EnvProd {
-		errs = append(errs, errors.New("ROVO_SMS_PROVIDER=fake is not allowed in prod"))
+	} else if c.Env == EnvProd && c.OTPChannel == "sms" {
+		errs = append(errs, errors.New("ROVO_SMS_PROVIDER=fake is not allowed in prod when login codes go by SMS"))
+	}
+	if c.OTPChannel != "whatsapp" && c.OTPChannel != "sms" {
+		errs = append(errs, fmt.Errorf("ROVO_OTP_PRIMARY: want whatsapp|sms, got %q", c.OTPChannel))
+	}
+	if c.WhatsApp.Alerts, err = parseBool(get("ROVO_WHATSAPP_ALERTS", "true")); err != nil {
+		errs = append(errs, fmt.Errorf("ROVO_WHATSAPP_ALERTS: %w", err))
+	}
+	switch c.WhatsApp.Provider {
+	case "fake":
+		if c.Env == EnvProd {
+			errs = append(errs, errors.New("ROVO_WHATSAPP_PROVIDER=fake is not allowed in prod"))
+		}
+	case "cloud":
+		if c.WhatsApp.PhoneNumberID == "" || c.WhatsApp.AccessToken == "" {
+			errs = append(errs, errors.New("ROVO_WHATSAPP_PHONE_NUMBER_ID and ROVO_WHATSAPP_ACCESS_TOKEN are required with ROVO_WHATSAPP_PROVIDER=cloud"))
+		}
+		if u, err := url.Parse(c.WhatsApp.APIBase); err != nil || u.Scheme != "https" || u.Host == "" {
+			errs = append(errs, errors.New("ROVO_WHATSAPP_API_BASE must be an https URL"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ROVO_WHATSAPP_PROVIDER: unknown provider %q (want fake|cloud)", c.WhatsApp.Provider))
 	}
 
 	if c.TesthooksAddr != "" {
@@ -420,6 +471,10 @@ func summaryAttrs(c *Config) []slog.Attr {
 		slog.String("trusted_origin_secret", set(c.TrustedOriginSecret)),
 		slog.String("payment_provider", c.PaymentProvider),
 		slog.String("sms_provider", c.SMSProvider),
+		slog.String("otp_primary", c.OTPChannel),
+		slog.String("whatsapp_provider", c.WhatsApp.Provider),
+		slog.String("whatsapp_access_token", set(c.WhatsApp.AccessToken)),
+		slog.Bool("whatsapp_alerts", c.WhatsApp.Alerts),
 		slog.String("push_vapid", set(c.PushVAPIDPublicKey)),
 		slog.String("s3_endpoint", c.S3.Endpoint),
 		slog.String("s3_presign_endpoint", c.S3.PresignEndpoint),
