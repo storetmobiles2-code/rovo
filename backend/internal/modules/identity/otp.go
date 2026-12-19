@@ -76,7 +76,7 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 			Detail: "Enter a 10-digit Indian mobile number."})
 	}
 	if s.sender == nil {
-		return Challenge{}, apperr.Unavailable("", "SMS is not available right now.")
+		return Challenge{}, apperr.Unavailable("", "Login codes are not available right now.")
 	}
 	in.DeviceInstallID = strings.TrimSpace(in.DeviceInstallID)
 	if len(in.DeviceInstallID) > 100 {
@@ -163,7 +163,8 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 	if err != nil {
 		return Challenge{}, err
 	}
-	ch := Challenge{ID: s.deps.IDs.NewID(), ExpiresAt: now.Add(otpTTL), ResendAfterSeconds: int(cooldownFor(prior+1) / time.Second)}
+	ch := Challenge{ID: s.deps.IDs.NewID(), ExpiresAt: now.Add(otpTTL), ResendAfterSeconds: int(cooldownFor(prior+1) / time.Second),
+		Channel: s.sender.Channel()}
 	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		// Each new challenge invalidates earlier live ones for the phone.
 		if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET invalidated_at = $2
@@ -173,9 +174,9 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO otp_challenges
 			(id, phone_e164, purpose, audience, channel, code_hmac, max_attempts, resend_count, expires_at, request_ip, created_at)
-			VALUES ($1, $2, 'LOGIN', $3, 'SMS', $4, $5, $6, $7, $8::inet, $9)`,
+			VALUES ($1, $2, 'LOGIN', $3, $10, $4, $5, $6, $7, $8::inet, $9)`,
 			ch.ID, in.Phone, string(in.Audience), s.codeMAC(ch.ID, code), otpMaxAttempts, min(prior, 32767),
-			ch.ExpiresAt, nullIfEmpty(in.IP), now)
+			ch.ExpiresAt, nullIfEmpty(in.IP), now, s.sender.Channel())
 		return err
 	})
 	if err != nil {

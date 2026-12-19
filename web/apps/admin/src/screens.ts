@@ -26,8 +26,8 @@ const FINANCE = 'ADMIN_FINANCE';
 export const ADMIN_SCREENS = [
   { path: '/', screen: 'dashboard', nav: 'dashboard', roles: [], ids: 'A-01', testId: 'dashboard-screen' },
   { path: '/live', screen: 'live', nav: 'live', roles: [OPS, SUPPORT], ids: 'A-02', testId: 'live-board-screen' },
-  { path: '/orders', screen: 'orders', nav: 'orders', roles: [OPS, SUPPORT], ids: 'A-02', testId: 'orders-screen' },
-  { path: '/orders/$orderId', screen: 'orderDetail', roles: [OPS, SUPPORT], ids: 'A-03, A-05', testId: 'order-detail-screen' },
+  { path: '/orders', screen: 'orders', nav: 'orders', roles: [OPS, SUPPORT, FINANCE], ids: 'A-02', testId: 'orders-screen' },
+  { path: '/orders/$orderId', screen: 'orderDetail', roles: [OPS, SUPPORT, FINANCE], ids: 'A-03, A-05', testId: 'order-detail-screen' },
   { path: '/dispatch', screen: 'dispatch', nav: 'dispatch', roles: [OPS], ids: 'A-04', testId: 'dispatch-screen' },
   { path: '/restaurants', screen: 'restaurants', nav: 'restaurants', roles: [OPS, FINANCE], ids: 'A-20', testId: 'restaurants-screen' },
   { path: '/restaurants/$restaurantId', screen: 'restaurantDetail', roles: [OPS, FINANCE], ids: 'A-21 – A-28', testId: 'restaurant-detail-screen' },

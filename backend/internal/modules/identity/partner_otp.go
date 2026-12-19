@@ -25,7 +25,7 @@ func (s *service) StartAgreementOTP(ctx context.Context, userID uuid.UUID, aud a
 		return Challenge{}, apperr.Forbidden(apperr.CodeForbidden, "Agreement codes are only for partner apps.")
 	}
 	if s.sender == nil {
-		return Challenge{}, apperr.Unavailable("", "SMS is not available right now.")
+		return Challenge{}, apperr.Unavailable("", "Login codes are not available right now.")
 	}
 	now := s.deps.Clock.Now()
 	var phone string
@@ -73,7 +73,8 @@ func (s *service) StartAgreementOTP(ctx context.Context, userID uuid.UUID, aud a
 	if err != nil {
 		return Challenge{}, err
 	}
-	ch := Challenge{ID: s.deps.IDs.NewID(), ExpiresAt: now.Add(otpTTL), ResendAfterSeconds: int(agreementCooldown / time.Second)}
+	ch := Challenge{ID: s.deps.IDs.NewID(), ExpiresAt: now.Add(otpTTL), ResendAfterSeconds: int(agreementCooldown / time.Second),
+		Channel: s.sender.Channel()}
 	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET invalidated_at = $2
 			WHERE phone_e164 = $1 AND purpose = 'PARTNER_AGREEMENT' AND verified_at IS NULL AND invalidated_at IS NULL`,
@@ -82,8 +83,9 @@ func (s *service) StartAgreementOTP(ctx context.Context, userID uuid.UUID, aud a
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO otp_challenges
 			(id, phone_e164, purpose, audience, channel, code_hmac, max_attempts, expires_at, request_ip, created_at)
-			VALUES ($1, $2, 'PARTNER_AGREEMENT', $3, 'SMS', $4, $5, $6, $7::inet, $8)`,
-			ch.ID, phone, string(aud), s.codeMAC(ch.ID, code), otpMaxAttempts, ch.ExpiresAt, nullIfEmpty(ip), now)
+			VALUES ($1, $2, 'PARTNER_AGREEMENT', $3, $9, $4, $5, $6, $7::inet, $8)`,
+			ch.ID, phone, string(aud), s.codeMAC(ch.ID, code), otpMaxAttempts, ch.ExpiresAt, nullIfEmpty(ip), now,
+			s.sender.Channel())
 		return err
 	})
 	if err != nil {

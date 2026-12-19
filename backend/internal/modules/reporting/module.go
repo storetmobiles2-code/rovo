@@ -8,12 +8,14 @@ package reporting
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
 )
@@ -29,6 +31,8 @@ type Service interface {
 	RequestExport(ctx context.Context, req ExportRequest) (Export, error)
 	// GetExport returns an export; DownloadURL is set once it has SUCCEEDED and not expired.
 	GetExport(ctx context.Context, exportID uuid.UUID) (Export, error)
+	// DailyCash is one city's cash-on-delivery day for ops and finance (doc 34 §1).
+	DailyCash(ctx context.Context, p *auth.Principal, cityID uuid.UUID, date string) (DailyCash, error)
 }
 
 // Period is a named reporting window in the city timezone.
@@ -139,5 +143,9 @@ func (s *service) GetExport(context.Context, uuid.UUID) (Export, error) {
 	return Export{}, apperr.NotImplemented("reporting.GetExport")
 }
 
-func (s *service) registerRoutes(_ *httpx.Mux, _ *app.Deps)    {}
+func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
+	mux.Handle("GET /api/v1/admin/reports/daily-cash", http.HandlerFunc(s.handleDailyCash))
+	mux.Handle("GET /api/v1/admin/orders", adminRead(boardRoles, s.handleAdminOrders))
+	mux.Handle("GET /api/v1/admin/orders/{orderId}", adminRead(boardRoles, s.handleAdminOrder))
+}
 func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}

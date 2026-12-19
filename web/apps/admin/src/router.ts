@@ -7,6 +7,7 @@ import { NotFound } from './not-found';
 import { AdminScreenSkeleton } from './placeholder';
 import { ZonesRoute } from './geography/routes';
 import { RestaurantDetailRoute, RestaurantsRoute } from './restaurants/routes';
+import { OrderDetailRoute, OrdersRoute, ReportsRoute } from './orders/routes';
 import { DispatchRoute, RiderDetailRoute, RidersRoute } from './riders/routes';
 import { ADMIN_SCREENS, type AdminPath, type AdminScreen } from './screens';
 
@@ -42,8 +43,8 @@ const routeTree = rootRoute.addChildren([
   layoutRoute.addChildren([
     screenRoute('/'),
     screenRoute('/live'),
-    screenRoute('/orders'),
-    screenRoute('/orders/$orderId'),
+    screenRoute('/orders', OrdersRoute),
+    screenRoute('/orders/$orderId', OrderDetailRoute),
     screenRoute('/dispatch', DispatchRoute),
     screenRoute('/restaurants', RestaurantsRoute),
     screenRoute('/restaurants/$restaurantId', RestaurantDetailRoute),
@@ -60,7 +61,7 @@ const routeTree = rootRoute.addChildren([
     screenRoute('/support/tickets'),
     screenRoute('/support/tickets/$ticketId'),
     screenRoute('/audit-log'),
-    screenRoute('/reports'),
+    screenRoute('/reports', ReportsRoute),
   ]),
   loginRoute,
 ]);
