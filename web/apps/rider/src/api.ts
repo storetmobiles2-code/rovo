@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ApiError,
   idempotencyHeaders,
@@ -8,6 +8,7 @@ import {
   type RiderApplicationResult,
   type RiderCash,
   type RiderDelivery,
+  type RiderHistoryPage,
   type RiderProfile,
   unwrap,
 } from '@rovo/api-client';
@@ -162,5 +163,26 @@ export function useCash() {
   return useQuery<RiderCash, ApiError>({
     queryKey: cashKey(),
     queryFn: () => unwrap(api.GET('/rider/cash')),
+  });
+}
+
+const historyKey = () => [...qk.rider.state(), 'history'] as const;
+
+/** Finished deliveries, 20 a page; a finished step refreshes it with the rest of the rider state. */
+export function useHistory() {
+  const { api } = useApiClient();
+  return useInfiniteQuery<
+    RiderHistoryPage,
+    ApiError,
+    RiderHistoryPage[],
+    ReturnType<typeof historyKey>,
+    string | undefined
+  >({
+    queryKey: historyKey(),
+    initialPageParam: undefined,
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/rider/history', { params: { query: { cursor: pageParam } } })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select: (data) => data.pages,
   });
 }

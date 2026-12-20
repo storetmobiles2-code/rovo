@@ -123,3 +123,5 @@ export type AdminOrderView = NonNullable<
 >;
 export type DailyCashReport = Schemas['DailyCashReport'];
 export type OtpChannel = RequestBody<'/auth/otp/request', 'post'>['channel'];
+export type RiderHistoryPage = Schemas['RiderHistoryPage'];
+export type RiderHistoryItem = RiderHistoryPage['items'][number];

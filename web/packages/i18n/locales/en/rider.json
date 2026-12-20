@@ -180,5 +180,30 @@
     "limit": "Your limit is {{amount}}.",
     "blocked": "You've reached your limit, so you won't get cash orders until you hand in cash.",
     "howTo": "Hand in cash at the rovo office. The team records it and your balance updates here."
+  },
+  "history": {
+    "today": "Today",
+    "thisWeek": "This week",
+    "cashToday": "Cash today",
+    "emptyTitle": "No deliveries yet",
+    "emptyBody": "Your finished deliveries will show here.",
+    "status": {
+      "DELIVERED": "Delivered",
+      "FAILED": "Not delivered",
+      "CANCELLED": "Cancelled"
+    },
+    "km": "{{km}} km",
+    "cash": "Cash collected: {{amount}}",
+    "more": "Show older deliveries"
+  },
+  "profile": {
+    "partner": "Delivery partner",
+    "phone": "Mobile number",
+    "vehicle": "Vehicle",
+    "emergency": "Emergency contact",
+    "cashLimit": "Cash limit",
+    "since": "Partner since",
+    "changes": "To change your vehicle or emergency contact, please ask the rovo team.",
+    "language": "Language"
   }
 }
