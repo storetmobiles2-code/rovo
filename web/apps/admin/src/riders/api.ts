@@ -5,6 +5,7 @@ import {
   type DeliveryStatus,
   idempotencyHeaders,
   qk,
+  type RiderDocument,
   type RiderProfile,
   type RiderStatus,
   unwrap,
@@ -56,6 +57,7 @@ export function useAdminRider(id: string) {
 export type RiderAction =
   | { kind: 'approve' }
   | { kind: 'reject'; reason: string }
+  | { kind: 'changes'; reason: string }
   | { kind: 'suspend'; reasonCode: string; note: string | null }
   | { kind: 'reinstate'; reason: string }
   | { kind: 'cash'; direction: 'INCREASE' | 'DECREASE'; amountPaise: number; reason: string };
@@ -75,6 +77,13 @@ export function useRiderAction(id: string, wrap: Wrap) {
         case 'reject':
           return unwrap(
             api.POST('/admin/riders/{id}/reject', { params, body: { reason: action.reason } }),
+          );
+        case 'changes':
+          return unwrap(
+            api.POST('/admin/riders/{id}/request-changes', {
+              params: { path: { id } },
+              body: { reason: action.reason },
+            }),
           );
         case 'suspend':
           return wrap(() =>
@@ -112,6 +121,48 @@ export function useRiderAction(id: string, wrap: Wrap) {
       queryClient.setQueryData(qk.admin.detail('riders', id), rider);
       void queryClient.invalidateQueries({ queryKey: ['admin', 'riders', 'list'] });
     },
+  });
+}
+
+/** Approves or rejects one of a partner's documents and updates it on the rider in place. */
+export function useRiderDocDecision(riderId: string) {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<
+    RiderDocument,
+    ApiError,
+    { docId: string; decision: 'APPROVED' | 'REJECTED'; reason?: string }
+  >({
+    mutationFn: ({ docId, decision, reason }) =>
+      unwrap(
+        api.POST('/admin/rider-documents/{id}/decision', {
+          params: { path: { id: docId } },
+          body: { decision, reason: reason ?? null },
+        }),
+      ),
+    // The requirement badges are worked out on the server, so fetch the rider again.
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: qk.admin.detail('riders', riderId) }),
+  });
+}
+
+/**
+ * Fetches a document photo as a blob (the API streams it from private storage and audits the
+ * view). The caller turns it into an object URL, which the admin CSP allows (`img-src blob:`).
+ */
+export function useRiderDocImage(wrap: Wrap) {
+  const { api } = useApiClient();
+  return useMutation<Blob, unknown, string>({
+    mutationFn: (docId) =>
+      wrap(
+        () =>
+          unwrap(
+            api.GET('/admin/rider-documents/{id}/view', {
+              params: { path: { id: docId } },
+              parseAs: 'blob',
+            }),
+          ) as Promise<Blob>,
+      ),
   });
 }
 

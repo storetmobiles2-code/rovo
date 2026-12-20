@@ -8,6 +8,7 @@ import {
   type RiderApplicationResult,
   type RiderCash,
   type RiderDelivery,
+  type RiderDocuments,
   type RiderHistoryPage,
   type RiderProfile,
   unwrap,
@@ -19,6 +20,7 @@ import { currentPosition } from './geo';
 const meKey = () => [...qk.rider.state(), 'me'] as const;
 const activeKey = () => [...qk.rider.state(), 'active'] as const;
 const cashKey = () => [...qk.rider.state(), 'cash'] as const;
+export const documentsKey = () => [...qk.rider.state(), 'documents'] as const;
 
 /** The partner's own record, or null when they have not applied yet (the API answers 404). */
 export function useRiderMe() {
@@ -57,6 +59,23 @@ export function useSubmitApplication() {
       ),
     onSuccess: (rider) => queryClient.setQueryData(meKey(), rider),
   });
+}
+
+/** The applicant's documents and which required ones are still missing. */
+export function useRiderDocuments(enabled = true) {
+  const { api } = useApiClient();
+  return useQuery<RiderDocuments, ApiError>({
+    queryKey: documentsKey(),
+    queryFn: () => unwrap(api.GET('/rider/documents')),
+    enabled,
+  });
+}
+
+/** True when every required document is on file, so the application can be sent. */
+export function documentsReady(docs?: RiderDocuments): boolean {
+  return (
+    !!docs && docs.requirements.every((r) => r.status === 'PENDING' || r.status === 'APPROVED')
+  );
 }
 
 /** Goes online or offline with a fresh GPS fix (the API needs one either way). */

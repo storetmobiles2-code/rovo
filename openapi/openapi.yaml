@@ -1228,6 +1228,46 @@ components:
         availability: { oneOf: [ { $ref: '#/components/schemas/RiderAvailability' }, { type: 'null' } ] }
         name: { type: [string, 'null'], description: Admin views only }
         phone: { type: [string, 'null'], description: Admin views only }
+        documents: { $ref: '#/components/schemas/RiderDocuments', description: 'Admin rider detail only; finance sees bank proof only' }
+    RiderDocType:
+      type: string
+      enum: [DRIVING_LICENSE, VEHICLE_RC, PAN_CARD, OTHER_OVD, BANK_PROOF, SELFIE, VEHICLE_INSURANCE, POLICE_VERIFICATION]
+    RiderDocument:
+      type: object
+      required: [id, riderId, docType, fileId, docNumberLast4, validUntil, status, rejectionReason, reviewedAt, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        riderId: { $ref: '#/components/schemas/Uuid' }
+        docType: { $ref: '#/components/schemas/RiderDocType' }
+        fileId: { $ref: '#/components/schemas/Uuid' }
+        docNumberLast4: { type: [string, 'null'], description: 'Last four characters; the full number is stored encrypted' }
+        validUntil: { type: [string, 'null'], format: date }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, SUPERSEDED] }
+        rejectionReason: { type: [string, 'null'] }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    RiderDocumentRequirement:
+      type: object
+      required: [code, docTypes, status]
+      properties:
+        code: { type: string, enum: [SELFIE, DRIVING_LICENSE, VEHICLE_RC, ID_PROOF] }
+        docTypes:
+          type: array
+          description: Any one of these document types meets the requirement
+          items: { $ref: '#/components/schemas/RiderDocType' }
+        status: { type: string, enum: [MISSING, PENDING, APPROVED, REJECTED] }
+    RiderDocuments:
+      type: object
+      required: [items, requirements]
+      properties:
+        items:
+          type: array
+          description: Current documents, newest first within each type; superseded ones are left out
+          items: { $ref: '#/components/schemas/RiderDocument' }
+        requirements:
+          type: array
+          description: 'What this rider must provide for their vehicle: a selfie, then a driving licence and RC for a motor vehicle or one photo ID for a bicycle'
+          items: { $ref: '#/components/schemas/RiderDocumentRequirement' }
     RiderApplicationResult:
       type: object
       required: [riderId, status, rider]
@@ -3904,6 +3944,9 @@ paths:
       operationId: submitRiderApplication
       tags: [Rider]
       summary: Submit the rider application for review
+      description: |
+        Needs every required document on file (pending or approved); otherwise 422
+        KYC_INCOMPLETE with `missing` listing DOC_<requirement code>.
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKey' }
         - { $ref: '#/components/parameters/XRovoClient' }
@@ -3915,6 +3958,52 @@ paths:
               schema: { $ref: '#/components/schemas/RiderProfile' }
         '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /rider/documents:
+    get:
+      operationId: listRiderDocuments
+      tags: [Rider]
+      summary: The applicant's current documents and what is still needed
+      responses:
+        '200':
+          description: Documents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDocuments' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      operationId: fileRiderDocument
+      tags: [Rider]
+      summary: File a completed /kyc/uploads photo as a document
+      description: |
+        Only while the application is APPLIED or CHANGES_REQUESTED (409 otherwise). A new
+        document replaces the pending or approved one of the same type. Each upload backs one
+        document only. The number is stored encrypted, with its last four characters in clear.
+      parameters:
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [docType, fileId]
+              properties:
+                docType: { $ref: '#/components/schemas/RiderDocType' }
+                fileId: { $ref: '#/components/schemas/Uuid' }
+                docNumber: { type: [string, 'null'], minLength: 4, maxLength: 40 }
+                validUntil: { type: [string, 'null'], format: date, description: Must be in the future }
+      responses:
+        '201':
+          description: Filed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDocument' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
   /rider/me:
     get:
       operationId: getRiderMe
@@ -6067,6 +6156,88 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /admin/rider-documents/{id}/view:
+    get:
+      operationId: adminViewRiderDocument
+      tags: [Admin Riders]
+      summary: Stream a rider document (step-up, audited, no-store)
+      description: |
+        Ops (in city scope) and super admins see every document; finance sees bank proof only;
+        support sees none. Each view writes an audit entry.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+      responses:
+        '200':
+          description: Document image
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/rider-documents/{id}/decision:
+    post:
+      operationId: adminDecideRiderDocument
+      tags: [Admin Riders]
+      summary: Approve or reject a pending rider document (reason needed to reject)
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVED, REJECTED] }
+                reason: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200':
+          description: Command applied; the updated resource
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderDocument' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
+  /admin/riders/{id}/request-changes:
+    post:
+      operationId: adminRiderRequestChanges
+      tags: [Admin Riders]
+      summary: Send an application under review back to the rider with what to fix
+      description: |
+        Moves UNDER_REVIEW to CHANGES_REQUESTED and shows the reason to the rider, who can edit
+        the application, file new documents and submit again.
+      parameters:
+        - { $ref: '#/components/parameters/IdPath' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200':
+          description: Command applied; the updated resource
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RiderProfile' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
   /admin/riders/{id}/reject:
     post:
       operationId: adminRiderReject

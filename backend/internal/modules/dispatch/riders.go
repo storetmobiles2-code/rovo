@@ -23,8 +23,8 @@ import (
 // Riders (doc 06 §2, doc 10 §6): a signed-in person on the rider host applies with their vehicle,
 // an emergency contact and the gig-worker registration fields, then submits for review. Ops
 // approve, reject, suspend and reinstate from the admin app; approving grants the RIDER role and
-// opens the rider's availability row. KYC document review is not yet a gate for approval in the
-// launch version: ops check documents by hand before they approve.
+// opens the rider's availability row. Submitting needs the required documents on file, and
+// approving needs them approved (documents.go).
 
 // Rider statuses.
 const (
@@ -85,6 +85,7 @@ type Rider struct {
 	Availability        *Availability    `json:"availability"`
 	Name                *string          `json:"name,omitempty"`
 	Phone               *string          `json:"phone,omitempty"`
+	Documents           *Documents       `json:"documents,omitempty"`
 }
 
 // EmergencyContact is who to call if something happens to the rider.
@@ -388,8 +389,18 @@ func (s *service) Submit(ctx context.Context, userID uuid.UUID) (Rider, error) {
 		default:
 			return apperr.Conflict(apperr.CodeConflict, "Your application is "+humanStatus(r.Status)+".").With("riderStatus", r.Status)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE riders SET status = 'UNDER_REVIEW', status_reason = NULL, version = version + 1
-			WHERE id = $1`, r.ID); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM riders WHERE id = $1 FOR UPDATE`, r.ID); err != nil {
+			return err
+		}
+		docs, err := documentsOf(ctx, tx, r.ID, r.VehicleType)
+		if err != nil {
+			return err
+		}
+		if missing := unmet(docs.Requirements, DocPending, DocApproved); len(missing) > 0 {
+			return apperr.Unprocessable(apperr.CodeKYCIncomplete, "Add the missing documents before you submit.").With("missing", missing)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE riders SET status = 'UNDER_REVIEW', status_reason = NULL, kyc_status = 'PENDING',
+			version = version + 1 WHERE id = $1`, r.ID); err != nil {
 			return err
 		}
 		out, err = s.riderOf(ctx, tx, userID)
@@ -539,7 +550,24 @@ func (s *service) AdminRider(ctx context.Context, p *auth.Principal, id uuid.UUI
 	if err := viewOnly(p); err != nil {
 		return Rider{}, err
 	}
-	return s.adminLoad(ctx, s.deps.Pool, p, id)
+	r, err := s.adminLoad(ctx, s.deps.Pool, p, id)
+	if err != nil {
+		return r, err
+	}
+	docs, err := documentsOf(ctx, s.deps.Pool, r.ID, r.VehicleType)
+	if err != nil {
+		return r, err
+	}
+	// Finance sees only bank proof among the documents (12 §6.2).
+	visible := docs.Items[:0]
+	for _, d := range docs.Items {
+		if docViewer(p, d.DocType) {
+			visible = append(visible, d)
+		}
+	}
+	docs.Items = visible
+	r.Documents = &docs
+	return r, nil
 }
 
 // riderAction locks a rider, checks its status, runs change and records the decision in the
@@ -632,6 +660,11 @@ func (s *service) Approve(ctx context.Context, p *auth.Principal, id uuid.UUID) 
 			if r.LegalName == nil || r.DateOfBirth == nil {
 				missing = append(missing, "GIG_REGISTRATION")
 			}
+			docs, err := documentsOf(ctx, tx, r.ID, r.VehicleType)
+			if err != nil {
+				return nil, err
+			}
+			missing = append(missing, unmet(docs.Requirements, DocApproved)...)
 			if len(missing) > 0 {
 				return nil, apperr.Unprocessable(apperr.CodeKYCIncomplete, "This application is not ready to approve.").With("missing", missing)
 			}
@@ -642,7 +675,7 @@ func (s *service) Approve(ctx context.Context, p *auth.Principal, id uuid.UUID) 
 			if _, err := ident.GrantRiderRole(ctx, tx, r.UserID, r.CityID, p.UserID); err != nil {
 				return nil, err
 			}
-			if _, err := tx.Exec(ctx, `UPDATE riders SET status = 'ACTIVE', status_reason = NULL, approved_at = $2,
+			if _, err := tx.Exec(ctx, `UPDATE riders SET status = 'ACTIVE', status_reason = NULL, kyc_status = 'VERIFIED', approved_at = $2,
 				approved_by = $3, cash_limit_paise = coalesce(cash_limit_paise, $4) WHERE id = $1`,
 				id, now, p.UserID, int64(DefaultCashLimit)); err != nil {
 				return nil, err

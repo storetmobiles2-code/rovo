@@ -194,6 +194,7 @@ func TestRiderApplyAssignDeliver(t *testing.T) {
 		t.Errorf("portal id stored in clear")
 	}
 	want(t, r.Do(http.MethodPost, "/api/v1/rider/applications", application()), http.StatusOK, `"status":"APPLIED"`)
+	e.fileRequiredDocs(r)
 	want(t, r.Do(http.MethodPost, "/api/v1/rider/applications/submit", nil), http.StatusOK, `"status":"UNDER_REVIEW"`)
 	want(t, r.Do(http.MethodPost, "/api/v1/rider/applications", application()), http.StatusConflict)
 	want(t, r.Do(http.MethodPut, "/api/v1/rider/availability", map[string]any{"state": "AVAILABLE", "location": here}),
@@ -204,6 +205,7 @@ func TestRiderApplyAssignDeliver(t *testing.T) {
 	// Ops approve with a fresh step-up; the person becomes a rider without signing in again.
 	a := e.admin()
 	want(t, a.Do(http.MethodGet, "/api/v1/admin/riders?status=UNDER_REVIEW", nil), http.StatusOK, riderID, `"name"`)
+	e.approveDocs(a, riderID)
 	e.exec(`UPDATE sessions SET step_up_at = NULL WHERE user_id = $1`, e.seed.Admin.UserID)
 	want(t, a.Do(http.MethodPost, "/api/v1/admin/riders/"+riderID+"/approve", nil), http.StatusUnauthorized, "STEP_UP_REQUIRED")
 	e.exec(`UPDATE admin_credentials SET totp_last_step = NULL`)
