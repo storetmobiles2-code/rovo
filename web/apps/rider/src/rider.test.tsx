@@ -393,3 +393,81 @@ describe('cash in hand', () => {
     await expectNoAxeViolations();
   });
 });
+
+describe('history and profile', () => {
+  const item = (n: number, over: Record<string, unknown> = {}) => ({
+    id: `dlv_${n}`,
+    orderCode: `RV-00000${n}`,
+    status: 'DELIVERED',
+    restaurantName: 'Sri Sai Tiffins',
+    dropPinCode: '509001',
+    distanceM: 2400,
+    codCollected: inr(38_100),
+    assignedAt: '2026-12-19T08:00:00Z',
+    finishedAt: '2026-12-19T08:30:00Z',
+    ...over,
+  });
+
+  it('shows finished deliveries with today and this week, and loads older ones', async () => {
+    const cursors: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/rider/history`, ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        cursors.push(cursor);
+        const summary = { todayDeliveries: 4, weekDeliveries: 19, todayCash: inr(152_400) };
+        if (!cursor)
+          return HttpResponse.json({
+            items: [item(1), item(2, { status: 'CANCELLED', codCollected: null })],
+            nextCursor: 'c1',
+            summary,
+          });
+        return HttpResponse.json({
+          items: [item(3, { finishedAt: '2026-12-12T08:30:00Z' })],
+          nextCursor: null,
+          summary,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/history');
+    expect(await screen.findByText('RV-000001', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('19')).toBeInTheDocument();
+    expect(screen.getByText('₹1,524')).toBeInTheDocument();
+    expect(screen.getByText('Cancelled')).toBeInTheDocument();
+    expect(screen.getAllByText('Cash collected: ₹381')).toHaveLength(1);
+    await expectNoAxeViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Show older deliveries' }));
+    expect(await screen.findByText('RV-000003', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show older deliveries' })).not.toBeInTheDocument();
+    expect(cursors).toEqual([null, 'c1']);
+  });
+
+  it('says when there is nothing yet', async () => {
+    server.use(
+      http.get(`${API}/rider/history`, () =>
+        HttpResponse.json({
+          items: [],
+          nextCursor: null,
+          summary: { todayDeliveries: 0, weekDeliveries: 0, todayCash: inr(0) },
+        }),
+      ),
+    );
+    renderAt('/history');
+    expect(await screen.findByText('No deliveries yet')).toBeInTheDocument();
+  });
+
+  it('shows the profile and signs out', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/profile');
+    expect(await screen.findByRole('heading', { name: 'Ramesh' })).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
+    expect(screen.getByText('Motorcycle · TS07AB1234')).toBeInTheDocument();
+    expect(screen.getByText(/Fatima ·/)).toBeInTheDocument();
+    expect(screen.getByText('₹2,000')).toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    await user.click(screen.getByTestId('logout-button'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+});

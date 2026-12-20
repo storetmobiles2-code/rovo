@@ -12,8 +12,10 @@ import { LoginScreen } from './login';
 import { NotFound } from './not-found';
 import { CashRoute } from './cash';
 import { DeliveryRoute } from './delivery';
+import { HistoryRoute } from './history';
 import { HomeRoute } from './home';
 import { OnboardingRoute } from './onboarding';
+import { ProfileRoute } from './profile';
 import { makeScreen } from './route-screens';
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
@@ -54,8 +56,8 @@ const routeTree = rootRoute.addChildren([
     inTabs('/', HomeRoute),
     tab('/earnings', 'screens.earnings.title', 'earnings-screen'),
     inTabs('/cash', CashRoute),
-    tab('/history', 'screens.history.title', 'history-screen'),
-    tab('/profile', 'screens.profile.title', 'profile-screen'),
+    inTabs('/history', HistoryRoute),
+    inTabs('/profile', ProfileRoute),
   ]),
   loginRoute,
   fullPage('/onboarding', OnboardingRoute),

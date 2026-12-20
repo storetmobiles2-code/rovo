@@ -1355,6 +1355,33 @@ components:
             handedIn: { $ref: '#/components/schemas/Money' }
             owedToRestaurants: { $ref: '#/components/schemas/Money' }
             commission: { $ref: '#/components/schemas/Money' }
+    RiderHistoryPage:
+      type: object
+      required: [items, nextCursor, summary]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, orderCode, status, restaurantName, dropPinCode, distanceM, codCollected, assignedAt, finishedAt]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              orderCode: { type: string }
+              status: { type: string, enum: [DELIVERED, FAILED, CANCELLED] }
+              restaurantName: { type: string }
+              dropPinCode: { type: string }
+              distanceM: { type: integer }
+              codCollected: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+              assignedAt: { type: [string, 'null'], format: date-time }
+              finishedAt: { $ref: '#/components/schemas/Timestamp' }
+        nextCursor: { type: [string, 'null'] }
+        summary:
+          type: object
+          required: [todayDeliveries, weekDeliveries, todayCash]
+          properties:
+            todayDeliveries: { type: integer }
+            weekDeliveries: { type: integer }
+            todayCash: { $ref: '#/components/schemas/Money' }
     RiderCash:
       type: object
       required: [cashInHand, cashLimit, codBlocked]
@@ -4158,7 +4185,10 @@ paths:
     get:
       operationId: getRiderHistory
       tags: [Rider Deliveries]
-      summary: Completed deliveries
+      summary: Finished deliveries, newest first, with today's and this week's counts
+      description: |
+        Delivered, failed or cancelled deliveries the rider held, 20 a page. The week starts on
+        Monday and both counts are in India time. A suspended rider can still read it.
       parameters:
         - { $ref: '#/components/parameters/Cursor' }
       responses:
@@ -4166,9 +4196,10 @@ paths:
           description: History
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/RiderHistoryPage' }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /rider/earnings:
     get:
       operationId: getRiderEarnings

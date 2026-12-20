@@ -24,6 +24,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/rider/me", rd(s.handleMe))
 	mux.Handle("PUT /api/v1/rider/availability", rd(s.handleAvailability))
 	mux.Handle("GET /api/v1/rider/cash", rd(s.handleCash))
+	mux.Handle("GET /api/v1/rider/history", rd(s.handleHistory))
 	mux.Handle("GET /api/v1/rider/deliveries/active", rd(s.handleActive))
 	mux.Handle("GET /api/v1/rider/deliveries/{deliveryId}", rd(s.handleRiderDelivery))
 	for _, step := range []string{MilestoneArrivedAtRestaurant, MilestonePickedUp, MilestoneArrivedAtDrop, MilestoneDelivered} {

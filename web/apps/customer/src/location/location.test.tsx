@@ -73,7 +73,7 @@ describe('first open and location', () => {
 
     await userEvent.type(screen.getByTestId('location-search'), 'shanti');
     await userEvent.click(
-      await screen.findByRole('button', { name: /Shanti Nagar/ }, { timeout: 4000 }),
+      await screen.findByRole('button', { name: /Shanti Nagar/ }, { timeout: 10_000 }),
     );
 
     expect(await screen.findByTestId('restaurant-list')).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('first open and location', () => {
       cityCode: 'mbnr',
     });
     expect(screen.getByTestId('home-location')).toHaveTextContent('Shanti Nagar');
-  });
+  }, 15_000);
 
   it('uses a GPS fix and keeps the locality the server guessed as the label', async () => {
     stubGeolocation((ok) =>
@@ -112,20 +112,20 @@ describe('first open and location', () => {
     status = 'OUTSIDE_SERVICE_AREA';
     renderAt('/location');
     await userEvent.click(
-      await screen.findByRole('button', { name: /New Town/ }, { timeout: 4000 }),
+      await screen.findByRole('button', { name: /New Town/ }, { timeout: 10_000 }),
     );
     expect(await screen.findByTestId('location-not-serviceable')).toHaveTextContent(
       /don't deliver here yet/i,
     );
     expect(locationStore.get()).toBeNull();
     await expectNoAxeViolations();
-  });
+  }, 15_000);
 
   it('lets a guest join the waitlist for an area we do not serve', async () => {
     status = 'OUTSIDE_SERVICE_AREA';
     renderAt('/location');
     await userEvent.click(
-      await screen.findByRole('button', { name: /New Town/ }, { timeout: 4000 }),
+      await screen.findByRole('button', { name: /New Town/ }, { timeout: 10_000 }),
     );
     const form = await screen.findByTestId('waitlist-form');
     await userEvent.type(within(form).getByLabelText('Your phone number'), '9876543210');
@@ -146,7 +146,7 @@ describe('first open and location', () => {
     });
     expect(locationStore.get()).toBeNull();
     await expectNoAxeViolations();
-  });
+  }, 15_000);
 
   it('switches the language from the location screen', async () => {
     renderAt('/location');

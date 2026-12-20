@@ -3494,7 +3494,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Completed deliveries */
+        /**
+         * Finished deliveries, newest first, with today's and this week's counts
+         * @description Delivered, failed or cancelled deliveries the rider held, 20 a page. The week starts on
+         *     Monday and both counts are in India time. A suspended rider can still read it.
+         */
         get: operations["getRiderHistory"];
         put?: never;
         post?: never;
@@ -4732,6 +4736,27 @@ export interface components {
             status: components["schemas"]["DeliveryStatus"];
             version: number;
         };
+        RiderHistoryPage: {
+            items: {
+                /** Format: date-time */
+                assignedAt: string | null;
+                codCollected: components["schemas"]["Money"] | null;
+                distanceM: number;
+                dropPinCode: string;
+                finishedAt: components["schemas"]["Timestamp"];
+                id: components["schemas"]["Uuid"];
+                orderCode: string;
+                restaurantName: string;
+                /** @enum {string} */
+                status: "DELIVERED" | "FAILED" | "CANCELLED";
+            }[];
+            nextCursor: string | null;
+            summary: {
+                todayCash: components["schemas"]["Money"];
+                todayDeliveries: number;
+                weekDeliveries: number;
+            };
+        };
         RiderProfile: {
             /** Format: date-time */
             approvedAt?: string | null;
@@ -5047,6 +5072,7 @@ export type SchemaRiderApplicationResult = components['schemas']['RiderApplicati
 export type SchemaRiderAvailability = components['schemas']['RiderAvailability'];
 export type SchemaRiderCash = components['schemas']['RiderCash'];
 export type SchemaRiderDelivery = components['schemas']['RiderDelivery'];
+export type SchemaRiderHistoryPage = components['schemas']['RiderHistoryPage'];
 export type SchemaRiderProfile = components['schemas']['RiderProfile'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaServiceability = components['schemas']['Serviceability'];
@@ -12455,13 +12481,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["RiderHistoryPage"];
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
-            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
         };
     };
     recordRiderLocation: {
