@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.error === null) return this.props.children;
     if (this.props.fallback) return this.props.fallback(this.state.error, this.reset);
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-bg">
+      <div className="flex min-h-app items-center justify-center bg-bg">
         <ErrorState error={this.state.error} onRetry={() => window.location.reload()} />
       </div>
     );

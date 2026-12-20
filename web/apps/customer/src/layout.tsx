@@ -26,7 +26,7 @@ export function RootLayout() {
   }));
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-screen-sm flex-col bg-bg">
+    <div className="mx-auto flex min-h-app w-full max-w-screen-sm flex-col bg-bg">
       <OfflineBanner online={online} />
       <div className="flex-1">
         <Outlet />

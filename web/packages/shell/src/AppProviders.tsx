@@ -49,7 +49,7 @@ export function AppProviders({ app, version, namespaces, children, allowPseudo }
 
   if (!ready) {
     return (
-      <div aria-busy="true" className="flex min-h-dvh items-center justify-center bg-bg text-fg-muted">
+      <div aria-busy="true" className="flex min-h-app items-center justify-center bg-bg text-fg-muted">
         <span className="sr-only">Loading</span>
       </div>
     );

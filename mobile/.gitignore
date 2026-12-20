@@ -1,0 +1,5 @@
+node_modules/
+# Generated per app by scripts/prepare.mjs; never committed (README.md).
+native/
+.assets/
+www/offline.html

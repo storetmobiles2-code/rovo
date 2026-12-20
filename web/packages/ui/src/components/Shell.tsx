@@ -11,7 +11,7 @@ export interface PageHeaderProps {
   onBack?: () => void;
   /** Right-aligned actions. */
   actions?: ReactNode;
-  /** Sticky at the top of the scroll container. */
+  /** Sticky at the top of the scroll container, below the phone's status bar. */
   sticky?: boolean;
   className?: string;
 }
@@ -22,7 +22,8 @@ export function PageHeader({ title, onBack, actions, sticky = true, className }:
     <header
       className={cn(
         'z-20 flex min-h-14 items-center gap-2 border-b border-border-subtle bg-surface px-2 py-2',
-        sticky && 'sticky top-0',
+        // Sticks under the status bar strip in the store apps (0 in a browser tab).
+        sticky && 'sticky top-[env(safe-area-inset-top,0px)]',
         className,
       )}
     >

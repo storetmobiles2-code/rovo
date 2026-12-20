@@ -50,7 +50,7 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-screen-sm flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex min-h-app w-full max-w-screen-sm flex-col justify-center gap-6 p-6">
       <div className="flex items-center justify-between">
         <BrandLogo height={36} />
         {showLanguage && <LanguageSwitcher />}

@@ -1,0 +1,31 @@
+{
+  "name": "rovo-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "rovo store apps (Android and iOS) for the customer, restaurant and rider sides",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepare:android": "node scripts/prepare.mjs",
+    "prepare:ios": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/splash-screen": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.0",
+    "@types/node": "26.6.11",
+    "sharp": "0.35.5",
+    "typescript": "7.1.2"
+  }
+}

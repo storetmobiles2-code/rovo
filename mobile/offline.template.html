@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>rovo — no connection</title>
+    <style>
+      :root { color-scheme: light; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        display: flex; align-items: center; justify-content: center;
+        padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+        box-sizing: border-box;
+        font-family: system-ui, -apple-system, Roboto, 'Noto Sans', 'Noto Sans Telugu', sans-serif;
+        background: #f6f4ec; color: #0c1825; text-align: center; line-height: 1.5;
+      }
+      main { max-width: 22rem; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+      p { margin: 0 0 1rem; color: #4b5768; }
+      p[lang='te'] { line-height: 1.6; }
+      button {
+        min-height: 48px; min-width: 10rem; padding: 0 1.5rem; border: 0; border-radius: 0.75rem;
+        background: #c2410c; color: #fff; font: inherit; font-weight: 600;
+      }
+      button:focus-visible { outline: 3px solid #0c1825; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Can't reach rovo</h1>
+      <p>Check your mobile data or Wi‑Fi, then try again.</p>
+      <h1 lang="te">rovo అందుబాటులో లేదు</h1>
+      <p lang="te">మీ మొబైల్ డేటా లేదా Wi‑Fi చూసి, మళ్లీ ప్రయత్నించండి.</p>
+      <button id="retry" type="button">Try again · మళ్లీ ప్రయత్నించు</button>
+    </main>
+    <script>
+      // scripts/prepare.mjs writes the app's own site address here.
+      var APP_URL = '__ROVO_APP_URL__';
+      document.getElementById('retry').addEventListener('click', function () {
+        location.replace(APP_URL);
+      });
+      window.addEventListener('online', function () {
+        document.getElementById('retry').click();
+      });
+    </script>
+  </body>
+</html>
