@@ -1,7 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { type AdminDelivery, createApiClient, type RiderProfile } from '@rovo/api-client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type AdminDelivery,
+  createApiClient,
+  type RiderDocument,
+  type RiderProfile,
+} from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import { expectNoAxeViolations, render, screen, userEvent, waitFor, within } from '@rovo/testing';
@@ -48,6 +53,22 @@ function rider(over: Partial<RiderProfile> = {}): RiderProfile {
     availability: null,
     name: 'Ravi',
     phone: '+919999900021',
+    ...over,
+  };
+}
+
+function doc(over: Partial<RiderDocument> = {}): RiderDocument {
+  return {
+    id: 'doc_1',
+    riderId: 'rdr_1',
+    docType: 'SELFIE',
+    fileId: 'file_1',
+    docNumberLast4: null,
+    validUntil: null,
+    status: 'PENDING',
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: '2026-12-19T10:00:00Z',
     ...over,
   };
 }
@@ -127,6 +148,29 @@ function handlers(f: Fake) {
       };
       return HttpResponse.json(f.rider);
     }),
+    http.get(`${API}/admin/rider-documents/:id/view`, () =>
+      f.steppedUp
+        ? new HttpResponse(new Uint8Array([0xff, 0xd8, 0xff]), {
+            headers: { 'Content-Type': 'image/jpeg' },
+          })
+        : problem(401, 'STEP_UP_REQUIRED'),
+    ),
+    http.post(`${API}/admin/rider-documents/:id/decision`, async ({ request, params }) => {
+      const body = (await request.json()) as { decision: 'APPROVED' | 'REJECTED' };
+      f.bodies.decision = body;
+      const docs = f.rider.documents!;
+      const items = docs.items.map((d) =>
+        d.id === params.id ? { ...d, status: body.decision } : d,
+      );
+      f.rider = { ...f.rider, documents: { ...docs, items } };
+      return HttpResponse.json(items.find((d) => d.id === params.id));
+    }),
+    http.post(`${API}/admin/riders/:id/request-changes`, async ({ request }) => {
+      const body = (await request.json()) as { reason: string };
+      f.bodies.changes = body;
+      f.rider = { ...f.rider, status: 'CHANGES_REQUESTED', statusReason: body.reason };
+      return HttpResponse.json(f.rider);
+    }),
     http.post(`${API}/admin/riders/:id/reject`, async ({ request }) => {
       f.bodies.reject = await request.json();
       f.rider = { ...f.rider, status: 'REJECTED' };
@@ -190,6 +234,9 @@ beforeEach(() => {
     queries: [],
   };
   server.use(...authHandlers(auth), ...handlers(fake));
+  // jsdom has no object URLs; the viewer only needs a string back.
+  URL.createObjectURL = vi.fn(() => 'blob:https://admin.rovo.test/img-1');
+  URL.revokeObjectURL = vi.fn();
 });
 
 function renderAt(path: string) {
@@ -242,6 +289,61 @@ describe('admin delivery partners', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Approve partner' }));
     expect(await screen.findByText('Active')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Suspend' })).toBeInTheDocument();
+  });
+
+  it('reviews documents and sends the application back for changes (axe)', async () => {
+    const user = userEvent.setup();
+    fake.rider = rider({
+      documents: {
+        items: [
+          doc(),
+          doc({
+            id: 'doc_2',
+            docType: 'DRIVING_LICENSE',
+            docNumberLast4: '2345',
+            validUntil: '2030-01-31',
+          }),
+        ],
+        requirements: [
+          { code: 'SELFIE', docTypes: ['SELFIE'], status: 'PENDING' },
+          { code: 'DRIVING_LICENSE', docTypes: ['DRIVING_LICENSE'], status: 'PENDING' },
+          { code: 'VEHICLE_RC', docTypes: ['VEHICLE_RC'], status: 'MISSING' },
+        ],
+      },
+    });
+    renderAt('/riders/rdr_1');
+    expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    expect(screen.getByText('Vehicle RC: missing')).toBeInTheDocument();
+    expect(screen.getByText(/Number ending 2345/)).toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    // Viewing a photo needs a fresh step-up.
+    await user.click(screen.getByRole('button', { name: 'View Driving licence' }));
+    await stepUp(user);
+    const viewer = await screen.findByRole('dialog', { name: 'Driving licence' });
+    expect(
+      within(viewer).getByRole('img', { name: 'Driving licence filed by Ravi' }),
+    ).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Approve Driving licence' }));
+    await waitFor(() =>
+      expect(fake.bodies.decision).toEqual({ decision: 'APPROVED', reason: null }),
+    );
+
+    // The RC is missing, so ops send the application back with a note for the partner.
+    await user.click(screen.getByRole('button', { name: 'Send back for changes' }));
+    const dialog = await screen.findByRole('dialog', { name: "Send Ravi's application back" });
+    await user.type(
+      within(dialog).getByLabelText('What should they change?'),
+      'Please add a photo of your vehicle RC.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Send back for changes' }));
+    await waitFor(() =>
+      expect(fake.bodies.changes).toEqual({ reason: 'Please add a photo of your vehicle RC.' }),
+    );
+    expect(await screen.findByText('Please add a photo of your vehicle RC.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send back for changes' })).not.toBeInTheDocument();
   });
 
   it('rejects with a reason', async () => {

@@ -73,8 +73,8 @@
     },
     "statusBody": {
       "APPLIED": "Your details are saved. Send them to the rovo team when you are ready.",
-      "UNDER_REVIEW": "The rovo team is checking your details. We will call you to check your documents.",
-      "CHANGES_REQUESTED": "Please fix your details and send them again.",
+      "UNDER_REVIEW": "The rovo team is checking your details and documents. We will call you if we need anything.",
+      "CHANGES_REQUESTED": "Please fix what the rovo team asked for below, then send your application again.",
       "ACTIVE": "You are approved. You can go online and take deliveries.",
       "SUSPENDED": "Your account is paused. Please call the rovo team.",
       "REJECTED": "Your application was not approved.",
@@ -116,6 +116,59 @@
       "UNDERAGE": "You must be at least 18 years old.",
       "INVALID_ENUM": "Choose an option from the list.",
       "NOT_FOUND": "We don't deliver in this city yet."
+    },
+    "docs": {
+      "title": "Documents",
+      "intro": "Take a clear photo of each document. Photos only (JPEG or PNG). If you have a PDF, take a screenshot of it.",
+      "requirements": {
+        "SELFIE": "Your photo",
+        "DRIVING_LICENSE": "Driving licence",
+        "VEHICLE_RC": "Vehicle RC",
+        "ID_PROOF": "Photo ID"
+      },
+      "hints": {
+        "SELFIE": "A clear photo of your face, without sunglasses or a helmet.",
+        "DRIVING_LICENSE": "The side with your photo and licence number.",
+        "VEHICLE_RC": "The registration certificate of the vehicle you will ride.",
+        "ID_PROOF": "Your PAN card, voter ID, passport or another government photo ID. Not Aadhaar."
+      },
+      "status": {
+        "MISSING": "Not uploaded yet",
+        "PENDING": "Uploaded, waiting for review",
+        "APPROVED": "Approved",
+        "REJECTED": "Not accepted, please upload again"
+      },
+      "types": {
+        "SELFIE": "Your photo",
+        "DRIVING_LICENSE": "Driving licence",
+        "VEHICLE_RC": "Vehicle RC",
+        "PAN_CARD": "PAN card",
+        "OTHER_OVD": "Voter ID, passport or other government ID",
+        "BANK_PROOF": "Bank passbook or cancelled cheque",
+        "VEHICLE_INSURANCE": "Vehicle insurance",
+        "POLICE_VERIFICATION": "Police verification"
+      },
+      "filed": "{{doc}} uploaded on {{date}}",
+      "rejectedReason": "Reason: {{reason}}",
+      "which": "Which document",
+      "choose": "Take or choose a photo",
+      "replace": "Upload a new photo",
+      "preparing": "Preparing photo…",
+      "uploading": "Uploading {{percent}}%",
+      "uploaded": "{{doc}} uploaded",
+      "needAll": "Upload all the documents above, then send your application.",
+      "errors": {
+        "NOT_AN_IMAGE": "Choose a photo (JPEG or PNG).",
+        "UNREADABLE_IMAGE": "We couldn't read this photo. Take a new one.",
+        "TOO_LARGE": "This photo is too large. Take a new one.",
+        "UNSUPPORTED": "This browser can't prepare photos. Update Chrome and try again.",
+        "UPLOAD_FAILED": "The upload didn't finish. Check your internet and try again.",
+        "SIZE_MISMATCH": "The upload was incomplete. Please try again.",
+        "HASH_MISMATCH": "The upload was damaged on the way. Please try again.",
+        "TYPE_MISMATCH": "This file is not a JPEG or PNG photo.",
+        "TOO_MANY_PIXELS": "This photo is too large. Take a new one.",
+        "IMAGE_TOO_SMALL": "This photo is too small to read. Take a closer photo."
+      }
     }
   },
   "location": {

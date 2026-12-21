@@ -534,7 +534,7 @@
     "title": "Decision",
     "approve": "Approve partner",
     "approveTitle": "Approve {{name}}?",
-    "approveBody": "Check their documents by hand first. Once approved they can go online and take deliveries.",
+    "approveBody": "Every required document must be approved first. Once approved they can go online and take deliveries.",
     "approved": "{{name}} approved",
     "reject": "Reject application",
     "rejectTitle": "Reject {{name}}",
@@ -556,8 +556,18 @@
     "missing": "Not ready to approve. Missing:",
     "missingItems": {
       "VEHICLE_REG_NO": "Vehicle registration number",
-      "GIG_REGISTRATION": "Legal name and date of birth"
-    }
+      "GIG_REGISTRATION": "Legal name and date of birth",
+      "DOC_SELFIE": "Approved photo of the partner",
+      "DOC_DRIVING_LICENSE": "Approved driving licence",
+      "DOC_VEHICLE_RC": "Approved vehicle RC",
+      "DOC_ID_PROOF": "Approved photo ID"
+    },
+    "changes": "Send back for changes",
+    "changesTitle": "Send {{name}}'s application back",
+    "changesBody": "They see your note in the rider app, can fix their details and documents, and send it again.",
+    "changesReason": "What should they change?",
+    "changesHint": "The partner sees this note. 5 to 500 characters.",
+    "changesSent": "Sent back to {{name}} for changes"
   },
   "riderSuspendReasons": {
     "SAFETY": "Safety",
@@ -744,5 +754,36 @@
       "restaurant": "Restaurant",
       "partner": "Delivery partner"
     }
+  },
+  "riderDocs": {
+    "title": "Documents",
+    "none": "No documents filed yet.",
+    "needs": "What this partner must provide",
+    "need": "{{doc}}: {{status}}",
+    "needStatus": {
+      "MISSING": "missing",
+      "PENDING": "waiting for review",
+      "APPROVED": "approved",
+      "REJECTED": "rejected"
+    },
+    "requirements": {
+      "SELFIE": "Photo of the partner",
+      "DRIVING_LICENSE": "Driving licence",
+      "VEHICLE_RC": "Vehicle RC",
+      "ID_PROOF": "Photo ID"
+    },
+    "types": {
+      "SELFIE": "Photo of the partner",
+      "DRIVING_LICENSE": "Driving licence",
+      "VEHICLE_RC": "Vehicle RC",
+      "PAN_CARD": "PAN card",
+      "OTHER_OVD": "Government photo ID",
+      "BANK_PROOF": "Bank proof",
+      "VEHICLE_INSURANCE": "Vehicle insurance",
+      "POLICE_VERIFICATION": "Police verification"
+    },
+    "imageAlt": "{{doc}} filed by {{name}}",
+    "rejectReason": "What should the partner fix?",
+    "rejectHint": "The partner sees this note. At least 5 characters."
   }
 }

@@ -19,6 +19,7 @@ import { formatIndianMobile, newIdempotencyKey, rupeesToPaise } from '@rovo/util
 import { ConfirmDialog, ReasonDialog } from '../restaurants/dialogs';
 import { useStepUp } from '../step-up';
 import { type RiderAction, useAdminRider, useRiderAction } from './api';
+import { RiderDocumentsCard } from './documents';
 import { failure } from './failure';
 import { RiderStateBadge, RiderStatusBadge } from './status';
 
@@ -128,6 +129,15 @@ function Detail({ rider: r }: { rider: RiderProfile }) {
         </Card>
         <div className="flex flex-col gap-4">
           <Actions rider={r} name={name} canAct={canAct} wrap={stepUp.run} />
+          {r.documents && (
+            <RiderDocumentsCard
+              riderId={r.id}
+              name={name}
+              documents={r.documents}
+              canReview={canAct}
+              wrap={stepUp.run}
+            />
+          )}
           {a && (
             <Card as="section" aria-labelledby="cash-heading" className="flex flex-col gap-3">
               <h2 id="cash-heading" className="text-lg font-semibold text-fg">
@@ -159,7 +169,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-type Open = 'approve' | 'reject' | 'suspend' | 'reinstate' | null;
+type Open = 'approve' | 'changes' | 'reject' | 'suspend' | 'reinstate' | null;
 
 function Actions({
   rider: r,
@@ -193,7 +203,7 @@ function Actions({
     );
   const available: Exclude<Open, null>[] =
     r.status === 'UNDER_REVIEW'
-      ? ['approve', 'reject']
+      ? ['approve', 'changes', 'reject']
       : r.status === 'APPLIED' || r.status === 'CHANGES_REQUESTED'
         ? ['reject']
         : r.status === 'ACTIVE'
@@ -203,6 +213,7 @@ function Actions({
             : [];
   const labels: Record<Exclude<Open, null>, string> = {
     approve: t('admin:riderActions.approve'),
+    changes: t('admin:riderActions.changes'),
     reject: t('admin:riderActions.reject'),
     suspend: t('admin:riderActions.suspend'),
     reinstate: t('admin:riderActions.reinstate'),
@@ -229,7 +240,13 @@ function Actions({
           {available.map((o) => (
             <Button
               key={o}
-              variant={o === 'approve' || o === 'reinstate' ? 'primary' : 'danger'}
+              variant={
+                o === 'approve' || o === 'reinstate'
+                  ? 'primary'
+                  : o === 'changes'
+                    ? 'secondary'
+                    : 'danger'
+              }
               onClick={() => show(o)}
             >
               {labels[o]}
@@ -258,6 +275,22 @@ function Actions({
             </div>
           )}
         </ConfirmDialog>
+      )}
+      {open === 'changes' && (
+        <ReasonDialog
+          title={t('admin:riderActions.changesTitle', { name })}
+          description={t('admin:riderActions.changesBody')}
+          textLabel={t('admin:riderActions.changesReason')}
+          textHint={t('admin:riderActions.changesHint')}
+          minLength={5}
+          confirmLabel={labels.changes}
+          pending={action.isPending}
+          error={error}
+          onConfirm={(v) =>
+            run({ kind: 'changes', reason: v.text }, t('admin:riderActions.changesSent', { name }))
+          }
+          onClose={() => setOpen(null)}
+        />
       )}
       {open === 'reject' && (
         <ReasonDialog

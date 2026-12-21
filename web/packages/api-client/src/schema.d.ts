@@ -1401,6 +1401,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/rider-documents/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a pending rider document (reason needed to reject) */
+        post: operations["adminDecideRiderDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/rider-documents/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream a rider document (step-up, audited, no-store)
+         * @description Ops (in city scope) and super admins see every document; finance sees bank proof only;
+         *     support sees none. Each view writes an audit entry.
+         */
+        get: operations["adminViewRiderDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/riders": {
         parameters: {
             query?: never;
@@ -1531,6 +1569,27 @@ export interface paths {
         put?: never;
         /** Reject a rider application */
         post: operations["adminRiderReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/riders/{id}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an application under review back to the rider with what to fix
+         * @description Moves UNDER_REVIEW to CHANGES_REQUESTED and shows the reason to the rider, who can edit
+         *     the application, file new documents and submit again.
+         */
+        post: operations["adminRiderRequestChanges"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3292,7 +3351,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit the rider application for review */
+        /**
+         * Submit the rider application for review
+         * @description Needs every required document on file (pending or approved); otherwise 422
+         *     KYC_INCOMPLETE with `missing` listing DOC_<requirement code>.
+         */
         post: operations["submitRiderApplication"];
         delete?: never;
         options?: never;
@@ -3464,6 +3527,29 @@ export interface paths {
         get: operations["getActiveDelivery"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rider/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The applicant's current documents and what is still needed */
+        get: operations["listRiderDocuments"];
+        put?: never;
+        /**
+         * File a completed /kyc/uploads photo as a document
+         * @description Only while the application is APPLIED or CHANGES_REQUESTED (409 otherwise). A new
+         *     document replaces the pending or approved one of the same type. Each upload backs one
+         *     document only. The number is stored encrypted, with its last four characters in clear.
+         */
+        post: operations["fileRiderDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4736,6 +4822,38 @@ export interface components {
             status: components["schemas"]["DeliveryStatus"];
             version: number;
         };
+        /** @enum {string} */
+        RiderDocType: "DRIVING_LICENSE" | "VEHICLE_RC" | "PAN_CARD" | "OTHER_OVD" | "BANK_PROOF" | "SELFIE" | "VEHICLE_INSURANCE" | "POLICE_VERIFICATION";
+        RiderDocument: {
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Last four characters; the full number is stored encrypted */
+            docNumberLast4: string | null;
+            docType: components["schemas"]["RiderDocType"];
+            fileId: components["schemas"]["Uuid"];
+            id: components["schemas"]["Uuid"];
+            rejectionReason: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            riderId: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+            /** Format: date */
+            validUntil: string | null;
+        };
+        RiderDocumentRequirement: {
+            /** @enum {string} */
+            code: "SELFIE" | "DRIVING_LICENSE" | "VEHICLE_RC" | "ID_PROOF";
+            /** @description Any one of these document types meets the requirement */
+            docTypes: components["schemas"]["RiderDocType"][];
+            /** @enum {string} */
+            status: "MISSING" | "PENDING" | "APPROVED" | "REJECTED";
+        };
+        RiderDocuments: {
+            /** @description Current documents, newest first within each type; superseded ones are left out */
+            items: components["schemas"]["RiderDocument"][];
+            /** @description What this rider must provide for their vehicle: a selfie, then a driving licence and RC for a motor vehicle or one photo ID for a bicycle */
+            requirements: components["schemas"]["RiderDocumentRequirement"][];
+        };
         RiderHistoryPage: {
             items: {
                 /** Format: date-time */
@@ -4766,6 +4884,8 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
             /** Format: date */
             dateOfBirth?: string | null;
+            /** @description Admin rider detail only; finance sees bank proof only */
+            documents?: components["schemas"]["RiderDocuments"];
             emergencyContact: {
                 name: string;
                 phone: string;
@@ -5072,6 +5192,10 @@ export type SchemaRiderApplicationResult = components['schemas']['RiderApplicati
 export type SchemaRiderAvailability = components['schemas']['RiderAvailability'];
 export type SchemaRiderCash = components['schemas']['RiderCash'];
 export type SchemaRiderDelivery = components['schemas']['RiderDelivery'];
+export type SchemaRiderDocType = components['schemas']['RiderDocType'];
+export type SchemaRiderDocument = components['schemas']['RiderDocument'];
+export type SchemaRiderDocumentRequirement = components['schemas']['RiderDocumentRequirement'];
+export type SchemaRiderDocuments = components['schemas']['RiderDocuments'];
 export type SchemaRiderHistoryPage = components['schemas']['RiderHistoryPage'];
 export type SchemaRiderProfile = components['schemas']['RiderProfile'];
 export type SchemaRole = components['schemas']['Role'];
@@ -8221,6 +8345,69 @@ export interface operations {
             422: components["responses"]["Problem422"];
         };
     };
+    adminDecideRiderDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "APPROVED" | "REJECTED";
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Command applied; the updated resource */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderDocument"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
+    adminViewRiderDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+        };
+    };
     adminListRiders: {
         parameters: {
             query?: {
@@ -8507,6 +8694,42 @@ export interface operations {
             404: components["responses"]["Problem404"];
             409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
+        };
+    };
+    adminRiderRequestChanges: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Command applied; the updated resource */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderProfile"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
         };
     };
     adminSuspendRider: {
@@ -12435,6 +12658,68 @@ export interface operations {
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
+        };
+    };
+    listRiderDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderDocuments"];
+                };
+            };
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+        };
+    };
+    fileRiderDocument: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    docNumber?: string | null;
+                    docType: components["schemas"]["RiderDocType"];
+                    fileId: components["schemas"]["Uuid"];
+                    /**
+                     * Format: date
+                     * @description Must be in the future
+                     */
+                    validUntil?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Filed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderDocument"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
         };
     };
     getRiderEarnings: {

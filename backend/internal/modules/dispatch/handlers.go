@@ -48,6 +48,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/admin/deliveries", ad(s.handleAdminDeliveries))
 	mux.Handle("POST /api/v1/admin/deliveries/{deliveryId}/assign", ad(s.handleAssign))
 	mux.Handle("POST /api/v1/admin/deliveries/{deliveryId}/unassign", ad(s.handleUnassign))
+	s.registerDocumentRoutes(mux)
 }
 
 // riderHost serves a route on the rider host to a signed-in person. Whether they are an active

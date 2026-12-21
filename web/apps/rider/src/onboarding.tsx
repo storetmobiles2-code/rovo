@@ -26,7 +26,14 @@ import {
   SkeletonList,
 } from '@rovo/ui';
 import { normalizeIndianMobile, toNationalMobile } from '@rovo/utils';
-import { useApply, useRiderMe, useSubmitApplication } from './api';
+import {
+  documentsReady,
+  useApply,
+  useRiderDocuments,
+  useRiderMe,
+  useSubmitApplication,
+} from './api';
+import { DocumentList } from './documents';
 import { SignedIn } from './guard';
 import { errorMessage, fieldMessages } from './lib/errors';
 import { Screen } from './lib/screen';
@@ -79,6 +86,10 @@ function Status({ rider: r, onEdit }: { rider: RiderProfile; onEdit: () => void 
   const submit = useSubmitApplication();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const editable = EDITABLE.has(r.status);
+  const showDocs = editable || r.status === 'UNDER_REVIEW';
+  const docs = useRiderDocuments(showDocs);
+  const ready = documentsReady(docs.data);
   return (
     <>
       <Card as="section" aria-labelledby="status-heading" className="flex flex-col gap-3">
@@ -96,14 +107,28 @@ function Status({ rider: r, onEdit }: { rider: RiderProfile; onEdit: () => void 
           </p>
         )}
       </Card>
-      {EDITABLE.has(r.status) && (
+      {showDocs &&
+        (docs.data ? (
+          <DocumentList docs={docs.data} editable={editable} />
+        ) : docs.isError ? (
+          <ErrorState error={docs.error} onRetry={() => void docs.refetch()} />
+        ) : (
+          <SkeletonList rows={3} />
+        ))}
+      {editable && (
         <div className="flex flex-col gap-2">
+          {docs.data && !ready && <p className="text-fg-muted">{t('onboarding.docs.needAll')}</p>}
           {submit.error && (
             <p role="alert" className="font-medium text-danger">
               {errorMessage(submit.error, t)}
             </p>
           )}
-          <Button size="lg" loading={submit.isPending} onClick={() => submit.mutate()}>
+          <Button
+            size="lg"
+            loading={submit.isPending}
+            disabled={!ready}
+            onClick={() => submit.mutate()}
+          >
             {t('onboarding.submit')}
           </Button>
           <Button variant="secondary" onClick={onEdit}>

@@ -1,7 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApiClient, type RiderDelivery, type RiderProfile } from '@rovo/api-client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createApiClient,
+  type RiderDelivery,
+  type RiderDocType,
+  type RiderDocument,
+  type RiderDocuments,
+  type RiderProfile,
+} from '@rovo/api-client';
+import type * as UI from '@rovo/ui';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import { expectNoAxeViolations, render, screen, userEvent, waitFor } from '@rovo/testing';
@@ -16,6 +24,24 @@ import {
   setupMsw,
 } from '@rovo/testing/msw';
 import { createAppRouter } from './router';
+
+// jsdom has no canvas or image decoding: stand in for the browser-side image work.
+vi.mock('@rovo/ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof UI>();
+  return {
+    ...actual,
+    prepareImage: vi.fn(async () => ({
+      blob: new Blob(['x'.repeat(2048)], { type: 'image/jpeg' }),
+      contentType: 'image/jpeg',
+      width: 1200,
+      height: 900,
+    })),
+    sha256Hex: vi.fn(async () => 'a'.repeat(64)),
+    putWithProgress: vi.fn(async (opts: { onProgress?: (f: number) => void }) => {
+      opts.onProgress?.(1);
+    }),
+  };
+});
 
 const problem = (status: number, code: string, extra: Record<string, unknown> = {}) =>
   HttpResponse.json(
@@ -96,8 +122,52 @@ function delivery(over: Partial<RiderDelivery> = {}): RiderDelivery {
   };
 }
 
+function riderDoc(over: Partial<RiderDocument> = {}): RiderDocument {
+  return {
+    id: 'doc_1',
+    riderId: 'rdr_1',
+    docType: 'SELFIE',
+    fileId: 'file_1',
+    docNumberLast4: null,
+    validUntil: null,
+    status: 'PENDING',
+    rejectionReason: null,
+    reviewedAt: null,
+    createdAt: '2026-12-20T05:00:00Z',
+    ...over,
+  };
+}
+
+/** What the API answers for GET /rider/documents, worked out as the server does. */
+function documents(): RiderDocuments {
+  const pedal = me?.vehicleType === 'BICYCLE' || me?.vehicleType === 'EV_CYCLE';
+  const reqs: { code: RiderDocuments['requirements'][number]['code']; docTypes: RiderDocType[] }[] =
+    [{ code: 'SELFIE', docTypes: ['SELFIE'] }];
+  if (pedal) reqs.push({ code: 'ID_PROOF', docTypes: ['PAN_CARD', 'OTHER_OVD'] });
+  else
+    reqs.push(
+      { code: 'DRIVING_LICENSE', docTypes: ['DRIVING_LICENSE'] },
+      { code: 'VEHICLE_RC', docTypes: ['VEHICLE_RC'] },
+    );
+  const rank = { APPROVED: 3, PENDING: 2, REJECTED: 1, SUPERSEDED: 0 } as const;
+  return {
+    items: docs,
+    requirements: reqs.map((r) => {
+      const best = docs
+        .filter((d) => r.docTypes.includes(d.docType))
+        .sort((a, b) => rank[b.status] - rank[a.status])[0];
+      return {
+        ...r,
+        status: best && best.status !== 'SUPERSEDED' ? best.status : ('MISSING' as const),
+      };
+    }),
+  };
+}
+
 let state: FakeAuthState;
 let me: RiderProfile | null;
+let docs: RiderDocument[];
+let filed: { docType: string; fileId: string }[];
 const server = setupMsw();
 const realGeo = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
 
@@ -119,9 +189,44 @@ beforeEach(() => {
   state = createAuthState({ loginAs: fixtures.rider() });
   state.session = { ...fixtures.rider(), preferredLocale: 'en' };
   me = profile();
+  docs = [];
+  filed = [];
   stubGeo();
   server.use(
     ...authHandlers(state),
+    http.get(`${API}/rider/documents`, () => HttpResponse.json(documents())),
+    http.post(`${API}/kyc/uploads`, () =>
+      HttpResponse.json({
+        fileId: `file_${filed.length + 1}`,
+        uploadUrl: 'https://storage.test/kyc/file',
+        uploadMethod: 'PUT',
+        uploadHeaders: { 'Content-Type': 'image/jpeg' },
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      }),
+    ),
+    http.post(`${API}/uploads/:id/complete`, ({ params }) =>
+      HttpResponse.json({
+        id: params.id,
+        purpose: 'KYC_DOC',
+        status: 'READY',
+        contentType: 'image/jpeg',
+        sizeBytes: 2048,
+        width: 1200,
+        height: 900,
+        url: null,
+      }),
+    ),
+    http.post(`${API}/rider/documents`, async ({ request }) => {
+      const body = (await request.json()) as { docType: RiderDocType; fileId: string };
+      filed.push(body);
+      const doc = riderDoc({
+        id: `doc_${filed.length}`,
+        docType: body.docType,
+        fileId: body.fileId,
+      });
+      docs = [doc, ...docs.filter((d) => d.docType !== body.docType || d.status === 'REJECTED')];
+      return HttpResponse.json(doc, { status: 201 });
+    }),
     http.get(`${API}/rider/me`, () => (me ? HttpResponse.json(me) : problem(404, 'NOT_FOUND'))),
     http.get(`${API}/rider/deliveries/active`, () => HttpResponse.json(null)),
     http.get(`${API}/public/cities`, () =>
@@ -201,6 +306,23 @@ describe('applying to deliver', () => {
     await user.click(screen.getByRole('button', { name: 'Save details' }));
 
     expect(await screen.findByText('Not sent yet')).toBeInTheDocument();
+    // Documents come next: sending waits until each one is uploaded.
+    expect(await screen.findByRole('heading', { name: 'Documents' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send for review' })).toBeDisabled();
+    expect(
+      screen.getByText('Upload all the documents above, then send your application.'),
+    ).toBeInTheDocument();
+    for (const code of ['SELFIE', 'DRIVING_LICENSE', 'VEHICLE_RC']) {
+      await user.upload(
+        screen.getByTestId(`file-${code}`),
+        new File(['photo'], `${code}.jpg`, { type: 'image/jpeg' }),
+      );
+      await waitFor(() => expect(filed.map((f) => f.docType)).toContain(code));
+    }
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Send for review' })).toBeEnabled(),
+    );
+    expect(screen.getAllByText('Uploaded, waiting for review')).toHaveLength(3);
     expect(applied).toMatchObject({
       cityId: 'city_mbnr',
       vehicleType: 'MOTORCYCLE',
@@ -218,6 +340,50 @@ describe('applying to deliver', () => {
     await user.click(screen.getByRole('button', { name: 'Send for review' }));
     expect(await screen.findByText('Being reviewed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send for review' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('file-SELFIE')).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('shows what ops asked to change and takes a new photo ID', async () => {
+    state.session = fixtures.customer();
+    me = profile({
+      status: 'CHANGES_REQUESTED',
+      statusReason: 'Please add a clear photo of your ID.',
+      vehicleType: 'BICYCLE',
+      vehicleRegNo: null,
+      availability: null,
+      approvedAt: null,
+    });
+    docs = [
+      riderDoc({ id: 'doc_1', status: 'APPROVED' }),
+      riderDoc({
+        id: 'doc_2',
+        docType: 'PAN_CARD',
+        status: 'REJECTED',
+        rejectionReason: 'The number is not readable',
+      }),
+    ];
+    const user = userEvent.setup();
+    renderAt('/onboarding');
+    expect(await screen.findByText('Changes needed')).toBeInTheDocument();
+    expect(screen.getByText('Please add a clear photo of your ID.')).toBeInTheDocument();
+    expect(await screen.findByText('Reason: The number is not readable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send for review' })).toBeDisabled();
+    // An approved document needs nothing more.
+    expect(screen.queryByTestId('file-SELFIE')).not.toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    await user.selectOptions(screen.getByLabelText('Which document'), 'OTHER_OVD');
+    await user.upload(
+      screen.getByTestId('file-ID_PROOF'),
+      new File(['photo'], 'voter.jpg', { type: 'image/jpeg' }),
+    );
+    await waitFor(() => expect(filed).toEqual([{ docType: 'OTHER_OVD', fileId: 'file_1' }]));
+    expect(
+      await screen.findByText(/^Voter ID, passport or other government ID uploaded on/),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Send for review' })).toBeEnabled(),
+    );
   }, 15_000);
 
   it('shows the server reason against the right field', async () => {
