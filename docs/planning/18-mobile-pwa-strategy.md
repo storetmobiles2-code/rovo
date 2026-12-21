@@ -328,6 +328,8 @@ Several staff devices may be logged into the same outlet. All of them alert. The
 
 ### 10.1 Step 1b: Trusted Web Activity (Bubblewrap) for restaurant and rider apps
 
+> **Superseded 2026-12-20 by [ADR-P2-004](../adr/ADR-P2-004-store-apps-capacitor-shell.md):** the store apps (customer, restaurant, rider; Android and iOS) are Capacitor shells in `mobile/` that open the live web apps. The table below is kept for its notes on Play accounts and notifications.
+
 | Aspect | Plan |
 |---|---|
 | What | Wrap the **same PWA** in a TWA Android package with **Bubblewrap** (or PWABuilder, which uses it). Full-screen Chrome, no URL bar, verified by **Digital Asset Links** (`/.well-known/assetlinks.json` with the Play app-signing SHA-256) ([web.dev](https://web.dev/articles/using-a-pwa-in-your-android-app), [Android TWA guide](https://developer.android.com/develop/ui/views/layout/webapps/guide-trusted-web-activities-version2)). |

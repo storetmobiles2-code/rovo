@@ -1,0 +1,255 @@
+# rovo store apps (mobile/README.md): checks, and Android + iOS builds of the customer,
+# restaurant and rider apps on free GitHub-hosted runners.
+#
+# - Every pull request and merge that touches the apps: tests, then a debug APK per app
+#   (download it from the run's Artifacts and install it on any Android phone) and an iOS
+#   simulator build (proves the iPhone app compiles; no Apple account needed).
+# - "Run workflow" with release = true: the store builds. Each half runs only when its
+#   secrets are set (mobile/STORES.md lists them); without them it says what is missing.
+#
+# Third-party actions are pinned by commit SHA (tag in a comment), as in ci.yml.
+name: mobile
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'docs/brand/**'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'docs/brand/**'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Make signed store builds (needs the store secrets)'
+        type: boolean
+        default: false
+      apps:
+        description: 'Apps to build, comma separated'
+        type: string
+        default: 'customer,restaurant,rider'
+
+permissions: {}
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The site each app opens is <app|restaurant|rider>.<ROVO_DOMAIN>. Set the repository
+  # variable ROVO_DOMAIN once the server is live; until then builds open a placeholder and
+  # show the "can't reach rovo" screen.
+  ROVO_DOMAIN: ${{ vars.ROVO_DOMAIN }}
+  ROVO_APP_ID_PREFIX: ${{ vars.ROVO_APP_ID_PREFIX }}
+  # Grows with every run, so each store upload has a higher build number.
+  ROVO_BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - name: Install
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        working-directory: mobile
+        run: pnpm typecheck
+      - name: Tests
+        working-directory: mobile
+        run: pnpm test
+      - name: Apps to build
+        id: apps
+        env:
+          REQUESTED: ${{ inputs.apps || 'customer,restaurant,rider' }}
+        run: |
+          json="$(node -e '
+            const ok = ["customer", "restaurant", "rider"];
+            const list = process.env.REQUESTED.split(",").map((s) => s.trim()).filter(Boolean);
+            const bad = list.filter((a) => !ok.includes(a));
+            if (bad.length || !list.length) { console.error("unknown app: " + bad.join(", ")); process.exit(1); }
+            console.log(JSON.stringify([...new Set(list)]));
+          ')"
+          echo "apps=$json" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: setup
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.setup.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - name: Use Java 21 (preinstalled on the runner)
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Install
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+      - name: Prepare the Android project
+        working-directory: mobile
+        run: node scripts/prepare.mjs ${{ matrix.app }} android
+      - name: Debug APK
+        working-directory: mobile/native/${{ matrix.app }}/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rovo-${{ matrix.app }}-android-debug
+          path: mobile/native/${{ matrix.app }}/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # --- Store build (Google Play), only on "Run workflow" with release ---------------
+      - name: Signed Play bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        working-directory: mobile
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          APP: ${{ matrix.app }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::warning::Skipped the Play build: the ANDROID_UPLOAD_* secrets are not set (mobile/STORES.md)."
+            exit 0
+          fi
+          if [ -z "$ROVO_DOMAIN" ]; then
+            echo "::error::Set the repository variable ROVO_DOMAIN before a store build."
+            exit 1
+          fi
+          ks="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          (cd "native/$APP/android" && ./gradlew --no-daemon :app:bundleRelease)
+          out="$RUNNER_TEMP/play/rovo-$APP-$ROVO_BUILD_NUMBER.aab"
+          mkdir -p "$RUNNER_TEMP/play"
+          # SHA-256 signature with the upload key; Google re-signs with the app signing key.
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "$out" "native/$APP/android/app/build/outputs/bundle/release/app-release.aab" "$KEY_ALIAS"
+          rm -f "$ks"
+          jarsigner -verify "$out" > /dev/null
+          ls -l "$RUNNER_TEMP/play"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        with:
+          name: rovo-${{ matrix.app }}-play-bundle
+          path: ${{ runner.temp }}/play/*.aab
+          if-no-files-found: ignore
+          retention-days: 30
+
+  ios:
+    needs: setup
+    runs-on: macos-26
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.setup.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - name: Install
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+      - name: Prepare the iOS project
+        working-directory: mobile
+        run: node scripts/prepare.mjs ${{ matrix.app }} ios
+      - name: Simulator build (no signing)
+        working-directory: mobile/native/${{ matrix.app }}/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
+
+      # --- Store build (TestFlight), only on "Run workflow" with release -----------------
+      - name: Archive and upload to App Store Connect
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        working-directory: mobile/native/${{ matrix.app }}/ios/App
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: |
+          if [ -z "$TEAM_ID" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::warning::Skipped the App Store build: the APPLE_TEAM_ID / APP_STORE_CONNECT_* secrets are not set (mobile/STORES.md)."
+            exit 0
+          fi
+          if [ -z "$ROVO_DOMAIN" ]; then
+            echo "::error::Set the repository variable ROVO_DOMAIN before a store build."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic "${auth[@]}" archive
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
+          rm -f "$key"
+          echo "Uploaded to App Store Connect; it shows in TestFlight after Apple's processing."
+
+  mobile-ok:
+    if: always()
+    needs: [setup, android, ios]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify no job failed
+        run: |
+          results='${{ join(needs.*.result, ',') }}'
+          echo "job results: $results"
+          case "$results" in
+            *failure*|*cancelled*) echo "::error::a mobile job failed"; exit 1 ;;
+            *) echo "all mobile jobs passed or were skipped" ;;
+          esac

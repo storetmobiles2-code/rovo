@@ -181,9 +181,24 @@
 
   body {
     min-height: 100dvh;
+    /* Room for the phone's status bar. It is 0 in a browser tab; in the store apps and on
+       some installed web apps the page runs under the status bar (viewport-fit=cover). */
+    padding-top: env(safe-area-inset-top, 0px);
     font-size: 1rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Solid strip behind the status bar, so content that scrolls up never shows through it. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 90;
+    height: env(safe-area-inset-top, 0px);
+    background-color: var(--rv-surface);
+    pointer-events: none;
   }
 
   /* Telugu: stacked vowel signs need room; never letter-space or uppercase. */
@@ -202,7 +217,7 @@
   /* Keep focused elements clear of sticky bars and bottom sheets (SC 2.4.11). */
   html {
     scroll-padding-bottom: 6rem;
-    scroll-padding-top: 4rem;
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top, 0px));
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -215,4 +230,9 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* Full-height screens: the visible height under the status bar (body pads for it). */
+@utility min-h-app {
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px));
 }

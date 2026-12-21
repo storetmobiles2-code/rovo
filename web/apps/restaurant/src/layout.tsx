@@ -18,7 +18,7 @@ export function RootLayout() {
   const active = (to: string) => location.pathname.startsWith(to);
   const items: BottomNavItem[] = TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey), icon: tab.icon, active: active(tab.to) }));
   return (
-    <div className="flex min-h-dvh flex-col bg-bg">
+    <div className="flex min-h-app flex-col bg-bg">
       <OfflineBanner online={online} />
       <div className="flex-1">
         <Outlet />

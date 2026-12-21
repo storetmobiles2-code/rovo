@@ -55,6 +55,25 @@ updates:
       web-minor:
         update-types: [minor, patch]
 
+  # --- Store apps (mobile/, Capacitor) ---------------------------------------
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    commit-message:
+      prefix: build
+    labels: [dependencies, mobile]
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
+      mobile-minor:
+        update-types: [minor, patch]
+
   # --- Dockerfiles (base image digests) -------------------------------------
   - package-ecosystem: docker
     directory: /deploy/docker
