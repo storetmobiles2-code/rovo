@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
-import { expectNoAxeViolations, render, screen } from '@rovo/testing';
+import { expectNoAxeViolations, render, screen, userEvent } from '@rovo/testing';
 import {
   API,
   authHandlers,
@@ -74,6 +74,16 @@ describe('rider app shell', () => {
     expect(await screen.findByTestId('login-phone-form')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({ redirect: '/earnings' });
+  });
+
+  it('signs in from a protected screen and comes back to it', async () => {
+    const router = renderAt('/');
+    await userEvent.type(await screen.findByLabelText('Mobile number'), '9999900021');
+    await userEvent.click(screen.getByTestId('login-request-otp'));
+    // The last digit submits the code.
+    await userEvent.type(await screen.findByLabelText('6-digit code'), state.otp);
+    expect(await screen.findByTestId('home-screen')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('shows "wrong app" to a restaurant account', async () => {

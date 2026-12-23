@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { expectNoAxeViolations, screen, waitFor } from '@rovo/testing';
+import { expectNoAxeViolations, screen, userEvent, waitFor } from '@rovo/testing';
 import { API, authHandlers, createAuthState, type FakeAuthState, fixtures, http, HttpResponse, setupMsw } from '@rovo/testing/msw';
 import { partnerRestaurant, renderAt } from './test/render';
 
@@ -45,6 +45,16 @@ describe('restaurant app shell', () => {
     expect(await screen.findByTestId('login-phone-form')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({ redirect: '/menu' });
+  });
+
+  it('signs in from a protected screen and comes back to it', async () => {
+    const router = renderAt('/inbox');
+    await userEvent.type(await screen.findByLabelText('Mobile number'), '9999900021');
+    await userEvent.click(screen.getByTestId('login-request-otp'));
+    // The last digit submits the code.
+    await userEvent.type(await screen.findByLabelText('6-digit code'), state.otp);
+    expect(await screen.findByTestId('inbox-screen')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/inbox');
   });
 
   it('shows "wrong app" to an account with another role', async () => {

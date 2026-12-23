@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from 'react';
-import { usePhoneOtp } from '@rovo/auth';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { usePhoneOtp, useSession } from '@rovo/auth';
 import { useTranslation } from '@rovo/i18n';
 import { isApiError } from '@rovo/api-client';
 import { Button, LanguageSwitcher, OtpInput, PhoneInput, useAutoFocus } from '@rovo/ui';
@@ -7,7 +7,10 @@ import { BotChallenge } from './BotChallenge';
 import { BrandLogo } from './BrandLogo';
 
 export interface PhoneOtpLoginScreenProps {
-  /** Called after the OTP is verified and the session cookie is set. */
+  /**
+   * Called once the app knows the visitor is signed in: after the code is verified, or at once when
+   * they open the login page with a session. Protected screens can be shown from here on.
+   */
   onSuccess: () => void;
   /** Show the language switcher (customer/partner apps). */
   showLanguage?: boolean;
@@ -22,6 +25,16 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
   const [localError, setLocalError] = useState<string | null>(null);
   const focusPhone = useAutoFocus<HTMLInputElement>();
   const focusOtp = useAutoFocus<HTMLInputElement>();
+
+  // Leave when the session says "signed in", not when the code request returns: the session renders a
+  // moment later, and until then a protected screen still sees a guest and sends them back here.
+  const signedIn = useSession().status === 'authenticated';
+  const left = useRef(false);
+  useEffect(() => {
+    if (!signedIn || left.current) return;
+    left.current = true;
+    onSuccess();
+  }, [signedIn, onSuccess]);
 
   const phoneError = (err: unknown): string | undefined => {
     if (isApiError(err)) {
@@ -45,8 +58,8 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
   // `entered` comes from OtpInput.onComplete: the `code` state has not re-rendered yet when the
   // last digit lands, so auto-submit must use the value it was handed.
   async function verify(entered: string = code) {
-    const ok = await otp.verify(entered).catch(() => false);
-    if (ok) onSuccess();
+    // The effect above moves on; a wrong code shows through `otp.verifyError`.
+    await otp.verify(entered).catch(() => {});
   }
 
   return (
