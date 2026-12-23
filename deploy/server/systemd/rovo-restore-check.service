@@ -1,0 +1,12 @@
+[Unit]
+Description=rovo: prove that the off-site backup can be restored
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/var/lib/rovo/release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rovo restore-check
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

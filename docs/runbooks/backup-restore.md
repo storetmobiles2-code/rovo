@@ -1,5 +1,8 @@
 # Runbook: Backup & restore
 
+> **The real server** is run with the `rovo` command: [server-operations.md](server-operations.md).
+> This page is about the local production-like stack and the later cloud setup.
+
 Logical backup/restore of the rovo PostgreSQL database. This is the **L4 layer**
 of `docs/planning/23-backup-disaster-recovery.md` §3.1 — provider-independent
 dumps, restorable on any PostgreSQL 17 + PostGIS. In the cloud, RDS PITR (L1),

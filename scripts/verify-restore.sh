@@ -14,6 +14,7 @@
 #   - row counts of key tables == counts recorded in the same snapshot as the dump
 #   - ledger invariants: every journal has >= 2 postings and sums to zero;
 #     postings sum to zero per currency; no postings without a journal
+# VERIFY_ON_DISK=1 keeps the throwaway database on disk instead of in memory, for a small server.
 # Exits non-zero on any failure. Prints the restore duration (RTO evidence).
 set -euo pipefail
 SCRIPT_NAME=verify-restore
@@ -41,12 +42,19 @@ check_fail() {
   failures=$((failures + 1))
 }
 
-cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f -v "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+
+if [[ "${VERIFY_ON_DISK:-0}" == "1" ]]; then
+  # An anonymous volume, removed with the container.
+  storage=(-v /var/lib/postgresql/data --memory 768m)
+else
+  storage=(--tmpfs "/var/lib/postgresql/data:rw,size=2g")
+fi
 
 log "starting throwaway $image as $name"
 docker run -d --rm --name "$name" --network none \
-  --tmpfs /var/lib/postgresql/data:rw,size=2g \
+  "${storage[@]}" \
   --tmpfs /docker-entrypoint-initdb.d:ro \
   -e POSTGRES_USER="$ROVO_PG_USER" -e POSTGRES_PASSWORD=verify -e POSTGRES_DB="$ROVO_PG_DB" \
   "$image" postgres -c fsync=off -c full_page_writes=off -c synchronous_commit=off >/dev/null

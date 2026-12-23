@@ -1,5 +1,8 @@
 # Runbook: Roll back a release
 
+> **The real server** is run with the `rovo` command: [server-operations.md](server-operations.md).
+> This page is about the local production-like stack and the later cloud setup.
+
 Because migrations are **expand/contract** (a release only adds; destructive
 changes ship a release later), the previous release still works against the
 current database. So rolling back is **redeploying the previous image** — you do

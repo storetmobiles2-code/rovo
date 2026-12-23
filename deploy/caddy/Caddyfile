@@ -7,7 +7,11 @@
 #   restaurant.<domain>  restaurant SPA + /api/* + /media/*
 #   rider.<domain>       rider SPA      + /api/* + /media/*
 #   admin.<domain>       admin SPA      + /api/*            (strictest CSP)
+#   uploads.<domain>     ONLY presigned PUTs into object storage; nothing can be read here
 #   api.<domain>         ONLY POST /api/v1/webhooks/* (R55); everything else 404
+#   <domain>, www.       redirect to app.<domain>
+#
+# The image is built with the caddy-ratelimit plugin (deploy/docker/web.Dockerfile).
 #
 # Environment (substituted when the Caddyfile is parsed):
 #   ROVO_DOMAIN                 base domain              (default rovo.localhost)
@@ -18,11 +22,18 @@
 #   ROVO_API_UPSTREAM           default api:8080
 #   ROVO_API_HEALTH_UPSTREAM    default api:9090 (internal listener; only /healthz is exposed)
 #   ROVO_MEDIA_UPSTREAM         default minio:9000
+#   ROVO_UPLOADS_ORIGIN         public origin of uploads.<domain>, for the CSP
+#                               (default http://uploads.rovo.localhost)
+#   ROVO_EDGE_RATE_LIMITS       on | off                 (default off)
+#   ROVO_ADMIN_ALLOWED_IPS      addresses (CIDR, space separated) that may open the admin host
+#                               (default everyone)
 {
 	admin off
 	import /etc/caddy/tls/{$ROVO_CADDY_TLS:off}.caddy
 
 	servers {
+		# HTTP/3 needs a published UDP port, which the stack does not have, so do not offer it.
+		protocols h1 h2
 		timeouts {
 			read_header 10s
 			read_body 60s
@@ -32,7 +43,11 @@
 	}
 	log {
 		output stdout
-		format json
+		# A signed upload URL is a permission to upload, so its signature is not logged.
+		format filter {
+			request>uri regexp X-Amz-Signature=[^&]* X-Amz-Signature=REDACTED
+			wrap json
+		}
 	}
 }
 
@@ -60,9 +75,24 @@
 	}
 	import /etc/caddy/hsts/{$ROVO_SITE_SCHEME:http}.caddy
 
+	# Refusals made here rather than by the API, in the API's error format (RFC 9457).
+	handle_errors 413 429 {
+		header Content-Type "application/problem+json"
+		header Cache-Control "no-store"
+		@limited expression `{err.status_code} == 429`
+		respond @limited `{"type":"about:blank","title":"Too many requests","status":429,"code":"RATE_LIMITED"}` 429
+		respond `{"type":"about:blank","title":"Request too large","status":413,"code":"BODY_TOO_LARGE"}` 413
+	}
+}
+
+(access_log) {
 	log {
 		output stdout
-		format json
+		# A signed upload URL is a permission to upload, so its signature is not logged.
+		format filter {
+			request>uri regexp X-Amz-Signature=[^&]* X-Amz-Signature=REDACTED
+			wrap json
+		}
 	}
 }
 
@@ -105,9 +135,14 @@
 	}
 }
 
+# args[0] = largest request body (doc 19 §6.11 W7; photos do not pass through here).
 (api_route) {
 	@api path /api /api/*
 	handle @api {
+		import /etc/caddy/limits/api-{$ROVO_EDGE_RATE_LIMITS:off}.caddy
+		request_body {
+			max_size {args[0]}
+		}
 		import api_upstream
 	}
 }
@@ -120,11 +155,16 @@
 		@write not method GET HEAD
 		respond @write 405
 		header Cache-Control "public, max-age=86400"
+		# Objects have no query options for the public (S3 has some that change the response headers).
+		rewrite * {path}?
 		reverse_proxy {$ROVO_MEDIA_UPSTREAM:minio:9000} {
 			header_up Host {upstream_hostport}
 			header_up -Cookie
 			header_up -Authorization
 			header_down -Set-Cookie
+			header_down -Access-Control-*
+			header_down -X-Amz-*
+			header_down -X-Minio-*
 		}
 	}
 }
@@ -163,7 +203,7 @@
 # fallback for the map apps. No 'unsafe-eval', no inline scripts anywhere.
 # The phone-login apps allow Cloudflare Turnstile (script + iframe) for the OTP
 # bot check (E02-S03, doc 12 RV-034); the admin app signs in by password and
-# keeps no third-party origins.
+# keeps no third-party origins. The restaurant and rider apps also send photos to uploads.<domain>.
 (csp_customer) {
 	header {
 		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src 'self' https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
@@ -174,7 +214,7 @@
 
 (csp_restaurant) {
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' {$ROVO_UPLOADS_ORIGIN:http://uploads.rovo.localhost} https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
 		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=()"
 		Cross-Origin-Opener-Policy "same-origin"
 	}
@@ -182,7 +222,7 @@
 
 (csp_rider) {
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; font-src 'self'; connect-src 'self' {$ROVO_UPLOADS_ORIGIN:http://uploads.rovo.localhost} https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
 		Permissions-Policy "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)"
 		Cross-Origin-Opener-Policy "same-origin"
 	}
@@ -205,8 +245,9 @@
 
 {$ROVO_SITE_SCHEME:http}://app.{$ROVO_DOMAIN:rovo.localhost} {
 	import base
+	import access_log
 	import health_route
-	import api_route
+	import api_route 64KiB
 	import media_route
 	import csp_customer
 	import spa customer
@@ -214,8 +255,9 @@
 
 {$ROVO_SITE_SCHEME:http}://restaurant.{$ROVO_DOMAIN:rovo.localhost} {
 	import base
+	import access_log
 	import health_route
-	import api_route
+	import api_route 64KiB
 	import media_route
 	import csp_restaurant
 	import spa restaurant
@@ -223,8 +265,9 @@
 
 {$ROVO_SITE_SCHEME:http}://rider.{$ROVO_DOMAIN:rovo.localhost} {
 	import base
+	import access_log
 	import health_route
-	import api_route
+	import api_route 64KiB
 	import media_route
 	import csp_rider
 	import spa rider
@@ -232,8 +275,13 @@
 
 {$ROVO_SITE_SCHEME:http}://admin.{$ROVO_DOMAIN:rovo.localhost} {
 	import base
+	import access_log
+	@not_allowed not remote_ip {$ROVO_ADMIN_ALLOWED_IPS:0.0.0.0/0 ::/0}
 	import health_route
-	import api_route
+	handle @not_allowed {
+		respond 404
+	}
+	import api_route 256KiB
 	import media_route
 	import csp_admin
 	import spa admin
@@ -242,6 +290,7 @@
 # Server-to-server provider webhooks only (R55): no cookies, no browsers.
 {$ROVO_SITE_SCHEME:http}://api.{$ROVO_DOMAIN:rovo.localhost} {
 	import base
+	import access_log
 	header {
 		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		Cache-Control "no-store"
@@ -253,11 +302,88 @@
 	}
 	handle @webhook {
 		request_header -Cookie
+		request_body {
+			max_size 256KiB
+		}
 		import api_upstream
 	}
 	handle {
 		respond 404
 	}
+}
+
+# Photo uploads straight into object storage. The API hands out a URL signed for this host, one
+# object key, size and type, valid for 5 minutes (ROVO_S3_PRESIGN_ENDPOINT). Only that PUT gets
+# through: no reads (KYC images are only ever shown by the audited admin view), no listing, no
+# other S3 calls, and never the MinIO console (off, and on a port that is not proxied).
+{$ROVO_SITE_SCHEME:http}://uploads.{$ROVO_DOMAIN:rovo.localhost} {
+	import base
+	import access_log
+	header {
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		Cache-Control "no-store"
+		Vary "Origin"
+	}
+
+	# CORS for the two apps that upload; every other origin gets no CORS headers.
+	@from_app {
+		header Origin {$ROVO_SITE_SCHEME:http}://restaurant.{$ROVO_DOMAIN:rovo.localhost}
+		header Origin {$ROVO_SITE_SCHEME:http}://rider.{$ROVO_DOMAIN:rovo.localhost}
+	}
+	header @from_app Access-Control-Allow-Origin {header.Origin}
+	# The same with a port, for local stacks. Both lines must match: `*` alone would also accept
+	# more host name after the port.
+	@from_app_port {
+		header Origin {$ROVO_SITE_SCHEME:http}://restaurant.{$ROVO_DOMAIN:rovo.localhost}:*
+		header Origin {$ROVO_SITE_SCHEME:http}://rider.{$ROVO_DOMAIN:rovo.localhost}:*
+		header_regexp Origin ^https?://[^:]+:[0-9]+$
+	}
+	header @from_app_port Access-Control-Allow-Origin {header.Origin}
+
+	@preflight {
+		method OPTIONS
+		path /media/* /kyc/staging/*
+	}
+	handle @preflight {
+		header Access-Control-Allow-Methods "PUT"
+		header Access-Control-Allow-Headers "content-type"
+		header Access-Control-Max-Age "600"
+		respond 204
+	}
+
+	@upload {
+		method PUT
+		path /media/* /kyc/staging/*
+		query X-Amz-Signature=*
+	}
+	handle @upload {
+		import /etc/caddy/limits/uploads-{$ROVO_EDGE_RATE_LIMITS:off}.caddy
+		request_body {
+			max_size 6MiB
+		}
+		# None of these is part of the signature. x-amz-copy-source, for one, would turn the PUT
+		# into a copy of some other object.
+		request_header -X-Amz-*
+		request_header -Authorization
+		request_header -Cookie
+		reverse_proxy {$ROVO_MEDIA_UPSTREAM:minio:9000} {
+			header_down -Set-Cookie
+			header_down -Access-Control-*
+			header_down -X-Amz-*
+			header_down -X-Minio-*
+			header_down -Vary
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+# The bare domain is what people type.
+{$ROVO_SITE_SCHEME:http}://{$ROVO_DOMAIN:rovo.localhost}, {$ROVO_SITE_SCHEME:http}://www.{$ROVO_DOMAIN:rovo.localhost} {
+	import base
+	import access_log
+	redir {$ROVO_SITE_SCHEME:http}://app.{$ROVO_DOMAIN:rovo.localhost}{uri} 302
 }
 
 # Container-local liveness for the HEALTHCHECK (not published).

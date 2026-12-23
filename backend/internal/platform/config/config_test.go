@@ -46,6 +46,42 @@ func TestProdRequiresSecrets(t *testing.T) {
 	}
 }
 
+// launchProd is the production setup of the first launch (doc 34 §1): cash on delivery only, login
+// codes by WhatsApp, no SMS.
+func launchProd() map[string]string {
+	k32 := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	return map[string]string{
+		"ROVO_ENV": "prod", "ROVO_DATABASE_URL": "postgres://x@db/rovo",
+		"ROVO_APP_HOSTS":             "app.example.in=customer,admin.example.in=admin",
+		"ROVO_CUSTOMER_BASE_URL":     "https://app.example.in",
+		"ROVO_JWT_SIGNING_KEY":       k32,
+		"ROVO_QUOTE_SIGNING_KEY":     k32,
+		"ROVO_TRUSTED_ORIGIN_SECRET": "edge", "ROVO_FIELD_ENCRYPTION_KEY": k32,
+		"ROVO_PAYMENT_PROVIDER": "none", "ROVO_SMS_PROVIDER": "none",
+		"ROVO_WHATSAPP_PROVIDER": "cloud", "ROVO_WHATSAPP_PHONE_NUMBER_ID": "1", "ROVO_WHATSAPP_ACCESS_TOKEN": "t",
+		"ROVO_BOTCHALLENGE": "turnstile", "ROVO_TURNSTILE_SITE_KEY": "s", "ROVO_TURNSTILE_SECRET_KEY": "k",
+		"ROVO_S3_ENDPOINT": "http://minio:9000", "ROVO_S3_ACCESS_KEY": "a", "ROVO_S3_SECRET_KEY": "b",
+	}
+}
+
+func TestLaunchProdStartsWithoutFakes(t *testing.T) {
+	if _, err := Load(env(launchProd())); err != nil {
+		t.Fatalf("the launch setup must be valid: %v", err)
+	}
+	for _, name := range []string{"ROVO_PAYMENT_PROVIDER", "ROVO_SMS_PROVIDER", "ROVO_WHATSAPP_PROVIDER", "ROVO_BOTCHALLENGE"} {
+		m := launchProd()
+		m[name] = "fake"
+		if _, err := Load(env(m)); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=fake in prod: err = %v, want it refused", name, err)
+		}
+	}
+	m := launchProd()
+	m["ROVO_OTP_PRIMARY"] = "sms"
+	if _, err := Load(env(m)); err == nil {
+		t.Error("login codes by SMS without an SMS provider must be refused")
+	}
+}
+
 func TestExplicitValues(t *testing.T) {
 	k32 := base64.StdEncoding.EncodeToString(make([]byte, 32))
 	c, err := Load(env(map[string]string{
@@ -71,6 +107,7 @@ func TestValidationErrors(t *testing.T) {
 		"short key":           {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_FIELD_ENCRYPTION_KEY": base64.StdEncoding.EncodeToString([]byte("short"))},
 		"testhooks prod":      {"ROVO_ENV": "prod", "ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_TESTHOOKS_ADDR": ":1"},
 		"testhooks no secret": {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_TESTHOOKS_ADDR": ":1"},
+		"smtp half":           {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_SMTP_USERNAME": "x"},
 		"vapid half":          {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_PUSH_VAPID_PUBLIC_KEY": "x"},
 		"otp channel":         {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_OTP_PRIMARY": "pigeon"},
 		"whatsapp provider":   {"ROVO_DATABASE_URL": "postgres://x@db/rovo", "ROVO_WHATSAPP_PROVIDER": "twilio"},

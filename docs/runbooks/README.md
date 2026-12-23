@@ -7,6 +7,9 @@ compromise) live in `docs/planning/23-backup-disaster-recovery.md` §8.
 
 | Runbook | When |
 |---|---|
+| [owner-checklist.md](owner-checklist.md) | Accounts and values only the owner can provide |
+| [server-setup.md](server-setup.md) | Setting up the real server and deploying for the first time |
+| [server-operations.md](server-operations.md) | Running the real server: updates, rollback, backups, alerts |
 | [deploy.md](deploy.md) | Shipping a release to the stack |
 | [rollback.md](rollback.md) | Backing out a bad release |
 | [backup-restore.md](backup-restore.md) | Taking and restoring database backups |

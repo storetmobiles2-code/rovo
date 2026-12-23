@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Treats a throwaway runner as the real server (docs/runbooks/server-setup.md):
+# prepares it, deploys with ROVO_ENV=prod and no fakes, backs up, proves the
+# restore, breaks things to see the alerts, upgrades and rolls back. All keys are
+# throwaway. ci.yml's e2e job covers the same stack in its test configuration.
+name: server-stack
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "!deploy/terraform/**"
+      - "scripts/**"
+      - "backend/internal/platform/config/**"
+      - ".github/workflows/server-stack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Production setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ENV_FILE: /etc/rovo/rovo.env
+      # A registry on the runner takes the place of ghcr.io.
+      IMAGES: localhost:5000/rovo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/backend.Dockerfile
+          load: true
+          tags: rovo-backend:check
+          cache-from: type=gha,scope=images-backend
+
+      - name: Build web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/web.Dockerfile
+          load: true
+          tags: rovo-web:check
+          cache-from: type=gha,scope=images-web
+
+      - name: Stand-ins for GitHub, the registry, the backup provider and the alert service
+        run: deploy/tests/server_fixtures.sh
+
+      - name: Prepare the server, twice
+        run: |
+          sudo /opt/rovo/scripts/server-bootstrap.sh
+          sudo /opt/rovo/scripts/server-bootstrap.sh 2>&1 | tee /tmp/second.log
+          if grep -q 'wrote ' /tmp/second.log; then echo "::error::the second run changed something"; exit 1; fi
+          sudo ufw status verbose
+          sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin|kbdinteractiveauthentication) '
+          sudo sshd -T | grep -qx 'passwordauthentication no'
+          systemctl is-active rovo-ssh-revert.timer
+          sudo rovo confirm-ssh
+          if systemctl is-active rovo-ssh-revert.timer; then echo "::error::the revert timer is still on"; exit 1; fi
+
+      - name: Settings
+        run: |
+          sudo rovo init
+          deploy/tests/server_settings.sh
+
+      - name: First deploy
+        run: sudo rovo deploy latest
+
+      - name: Only ports 80 and 443 are published
+        run: |
+          ports="$(docker ps --filter label=com.docker.compose.project=rovo --format '{{.Ports}}' | grep -oE '[^ ]+->' | sort -u | xargs)"
+          echo "$ports"
+          test "$ports" = "0.0.0.0:443-> 0.0.0.0:80->"
+
+      - name: Upload route
+        run: |
+          sudo cat "$ENV_FILE" | grep -E '^ROVO_(S3|DOMAIN)' >/tmp/uploads.env
+          set -a
+          # shellcheck source=/dev/null
+          . /tmp/uploads.env
+          set +a
+          ROVO_SITE_SCHEME=https python3 deploy/tests/uploads_check.py
+
+      - name: Fakes and test hooks are refused
+        run: |
+          image="$(docker inspect -f '{{.Config.Image}}' rovo-api-1)"
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' rovo-api-1 >/tmp/api.env
+          for setting in ROVO_PAYMENT_PROVIDER=fake ROVO_SMS_PROVIDER=fake ROVO_WHATSAPP_PROVIDER=fake \
+            ROVO_BOTCHALLENGE=fake ROVO_TESTHOOKS_ADDR=:9191; do
+            if timeout 20 docker run --rm --env-file /tmp/api.env -e "$setting" "$image" api >/tmp/out 2>&1; then
+              echo "::error::the API started with $setting"; exit 1
+            fi
+            grep -q "${setting%%=*}" /tmp/out || { cat /tmp/out; echo "::error::no clear reason given for $setting"; exit 1; }
+            echo "refused: $setting"
+          done
+
+      - name: Backup, restore check, alerts, upgrade, rollback, restore
+        run: deploy/tests/server_operations.sh
+
+      - name: Logs and memory
+        if: always()
+        run: |
+          docker ps -a || true
+          docker stats --no-stream || true
+          free -m || true
+          cat /tmp/alerts.log || true
+          sudo journalctl -u 'rovo-*' --no-pager -n 60 || true
+          for c in api worker caddy postgis minio migrate minio-init; do
+            echo "--- $c"; docker logs --tail 40 "rovo-$c-1" 2>&1 || true
+          done

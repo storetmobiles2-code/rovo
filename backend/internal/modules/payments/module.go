@@ -187,3 +187,32 @@ func (f *FakePA) FetchPayment(context.Context, string) (ProviderEvent, error) {
 }
 
 var _ Provider = (*FakePA)(nil)
+
+// NoProvider is the cash-on-delivery-only setup (ROVO_PAYMENT_PROVIDER=none, doc 34 §1): it takes
+// no online payment and accepts no webhook.
+type NoProvider struct{}
+
+func errNoProvider() error {
+	return apperr.Unavailable(apperr.CodePaymentProviderUnavailable, "Online payment is not available. Pay with cash on delivery.")
+}
+
+// Name returns the provider key.
+func (NoProvider) Name() string { return "none" }
+
+// CreateCheckout always refuses.
+func (NoProvider) CreateCheckout(context.Context, CheckoutRequest) (CheckoutResponse, error) {
+	return CheckoutResponse{}, errNoProvider()
+}
+
+// VerifySignature accepts nothing.
+func (NoProvider) VerifySignature([]byte, map[string]string) bool { return false }
+
+// ParseEvent always refuses.
+func (NoProvider) ParseEvent([]byte) (ProviderEvent, error) { return ProviderEvent{}, errNoProvider() }
+
+// FetchPayment always refuses.
+func (NoProvider) FetchPayment(context.Context, string) (ProviderEvent, error) {
+	return ProviderEvent{}, errNoProvider()
+}
+
+var _ Provider = NoProvider{}

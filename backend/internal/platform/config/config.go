@@ -96,9 +96,12 @@ type Config struct {
 	PushVAPIDPrivateKey string
 	S3                  S3
 	// Business is the public company identity shown on legal, contact and help pages.
-	Business               Business
-	SMTPAddr               string
-	SMTPFrom               string
+	Business Business
+	SMTPAddr string
+	SMTPFrom string
+	// SMTPUsername and SMTPPassword sign in to the mail server (PLAIN over STARTTLS); empty = no login.
+	SMTPUsername           string
+	SMTPPassword           string
 	LogLevel               slog.Level
 	OTLPEndpoint           string
 	TesthooksAddr          string
@@ -156,6 +159,8 @@ func Load(getenv func(string) string) (*Config, error) {
 		},
 		SMTPAddr:               get("ROVO_SMTP_ADDR", ""),
 		SMTPFrom:               get("ROVO_SMTP_FROM", "Rovo <no-reply@rovo.local>"),
+		SMTPUsername:           get("ROVO_SMTP_USERNAME", ""),
+		SMTPPassword:           get("ROVO_SMTP_PASSWORD", ""),
 		OTLPEndpoint:           get("OTEL_EXPORTER_OTLP_ENDPOINT", ""),
 		TesthooksAddr:          get("ROVO_TESTHOOKS_ADDR", ""),
 		TesthooksSecret:        get("ROVO_TESTHOOKS_SECRET", ""),
@@ -209,6 +214,8 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 
 	switch c.PaymentProvider {
+	case "none":
+		// Cash on delivery only (doc 34 §1): there is no online payment and no payment webhook.
 	case "fake":
 		if c.Env == EnvProd {
 			errs = append(errs, errors.New("ROVO_PAYMENT_PROVIDER=fake is not allowed in prod"))
@@ -243,10 +250,17 @@ func Load(getenv func(string) string) (*Config, error) {
 	if c.OTPBreakerFloor, err = strconv.Atoi(get("ROVO_OTP_BREAKER_FLOOR", "60")); err != nil || c.OTPBreakerFloor < 1 {
 		errs = append(errs, errors.New("ROVO_OTP_BREAKER_FLOOR must be a positive integer"))
 	}
-	if c.SMSProvider != "fake" {
-		errs = append(errs, fmt.Errorf("ROVO_SMS_PROVIDER: only \"fake\" is available in this build, got %q", c.SMSProvider))
-	} else if c.Env == EnvProd && c.OTPChannel == "sms" {
-		errs = append(errs, errors.New("ROVO_SMS_PROVIDER=fake is not allowed in prod when login codes go by SMS"))
+	switch c.SMSProvider {
+	case "none":
+		if c.OTPChannel == "sms" {
+			errs = append(errs, errors.New("ROVO_SMS_PROVIDER=none cannot send the login codes ROVO_OTP_PRIMARY=sms asks for"))
+		}
+	case "fake":
+		if c.Env == EnvProd {
+			errs = append(errs, errors.New("ROVO_SMS_PROVIDER=fake is not allowed in prod (use none; login codes go by WhatsApp)"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("ROVO_SMS_PROVIDER: want none|fake, got %q", c.SMSProvider))
 	}
 	if c.OTPChannel != "whatsapp" && c.OTPChannel != "sms" {
 		errs = append(errs, fmt.Errorf("ROVO_OTP_PRIMARY: want whatsapp|sms, got %q", c.OTPChannel))
@@ -303,6 +317,9 @@ func Load(getenv func(string) string) (*Config, error) {
 	}
 	if c.S3.BucketMedia == c.S3.BucketKYC {
 		errs = append(errs, errors.New("ROVO_S3_BUCKET_KYC must be a different bucket from ROVO_S3_BUCKET_MEDIA"))
+	}
+	if (c.SMTPUsername == "") != (c.SMTPPassword == "") {
+		errs = append(errs, errors.New("ROVO_SMTP_USERNAME and ROVO_SMTP_PASSWORD must be set together"))
 	}
 	if (c.PushVAPIDPublicKey == "") != (c.PushVAPIDPrivateKey == "") {
 		errs = append(errs, errors.New("ROVO_PUSH_VAPID_PUBLIC_KEY and ROVO_PUSH_VAPID_PRIVATE_KEY must be set together"))
