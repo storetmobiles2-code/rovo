@@ -375,6 +375,7 @@ components:
         - REFRESH_RACE
         - ZONE_OVERLAP
         - DUPLICATE
+        - ACCOUNT_DELETION_BLOCKED
         - VERSION_MISMATCH
         - IF_MATCH_REQUIRED
         - IMPORT_INVALID
@@ -467,6 +468,9 @@ components:
           type: array
           items: { $ref: '#/components/schemas/QuoteDiff' }
         approvalRequest: { $ref: '#/components/schemas/ApprovalRequest' }
+        holds:
+          type: array
+          items: { $ref: '#/components/schemas/AccountDeletionHold' }
       additionalProperties: true
     Page:
       type: object
@@ -671,12 +675,32 @@ components:
     LegalLinks:
       description: Absolute links to the public legal pages, for the partner apps and store listings. Null when the customer site address is not configured.
       type: object
-      required: [privacy, terms, refunds, contact]
+      required: [privacy, terms, refunds, contact, deleteAccount]
       properties:
         privacy: { type: [string, 'null'] }
         terms: { type: [string, 'null'] }
         refunds: { type: [string, 'null'] }
         contact: { type: [string, 'null'] }
+        deleteAccount: { type: [string, 'null'], description: The page that explains how to delete an account without the app }
+    AccountDeletionHold:
+      type: string
+      description: |
+        Why an account cannot be deleted yet, sent as `holds` with `ACCOUNT_DELETION_BLOCKED`.
+        OPEN_ORDER: the person has an order that is not finished. OUTLET_ORDER: an outlet they own
+        has one. ACTIVE_OUTLET: they are the only owner of an outlet that is live; support closes
+        it first. ACTIVE_DELIVERY: the rider is on a delivery. CASH_IN_HAND: the rider holds cash
+        that belongs to rovo.
+      enum: [OPEN_ORDER, OUTLET_ORDER, ACTIVE_OUTLET, ACTIVE_DELIVERY, CASH_IN_HAND]
+    ErasureRequest:
+      type: object
+      required: [erasureRequestId, status, dueAt]
+      properties:
+        erasureRequestId: { $ref: '#/components/schemas/Uuid' }
+        status:
+          type: string
+          enum: [EXECUTING, COMPLETED]
+          description: The account and its personal data are gone in both cases; EXECUTING means stored images are still being removed.
+        dueAt: { type: string, format: date-time, description: When everything must be gone by law }
     RestaurantCard:
       type: object
       required: [id, name, dietType, availability]
@@ -2389,6 +2413,71 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
         '401': { $ref: '#/components/responses/Problem401' }
+  /me/erasure-request/otp:
+    post:
+      operationId: requestAccountDeletionCode
+      tags: [Me]
+      summary: Send the code that confirms deleting the account
+      description: |
+        Checks first that the account can be deleted; if not it answers 409
+        `ACCOUNT_DELETION_BLOCKED` with every reason in `holds` and sends nothing. The code goes to
+        the member's own number and shares the send budgets and the wrong-code lockout with login
+        codes. Customer, restaurant and rider apps.
+      parameters:
+        - { $ref: '#/components/parameters/XRovoClient' }
+      responses:
+        '202':
+          description: Code sent
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challengeId, resendAfterSeconds, expiresAt, channel]
+                properties:
+                  challengeId: { $ref: '#/components/schemas/Uuid' }
+                  resendAfterSeconds: { type: integer }
+                  expiresAt: { type: string, format: date-time }
+                  channel: { type: string, enum: [WHATSAPP, SMS] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '429': { $ref: '#/components/responses/Problem429' }
+  /me/erasure-request:
+    post:
+      operationId: deleteAccount
+      tags: [Me]
+      summary: Delete the account for good (DPDP erasure)
+      description: |
+        Deletes the member's account in every rovo app at once and signs out all devices. Personal
+        data is deleted or anonymised in the same step (doc 10 §13.1); orders and bills stay as tax
+        records without the person. It cannot be undone; the same number can sign up again as a new
+        account. A refusal (`ACCOUNT_DELETION_BLOCKED`) does not use the code up. The session
+        cookies are cleared.
+      parameters:
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [challengeId, code]
+              properties:
+                challengeId: { $ref: '#/components/schemas/Uuid' }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '202':
+          description: Account deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErasureRequest' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '409': { $ref: '#/components/responses/Problem409' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '429': { $ref: '#/components/responses/Problem429' }
   /me/notifications:
     get:
       operationId: listNotifications

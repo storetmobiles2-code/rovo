@@ -52,6 +52,7 @@ const (
 	CodeRefreshRace               = "REFRESH_RACE"
 	CodeZoneOverlap               = "ZONE_OVERLAP"
 	CodeDuplicate                 = "DUPLICATE"
+	CodeAccountDeletionBlocked    = "ACCOUNT_DELETION_BLOCKED"
 	// 412 / 428
 	CodeVersionMismatch = "VERSION_MISMATCH"
 	CodeIfMatchRequired = "IF_MATCH_REQUIRED"

@@ -56,6 +56,10 @@ func main() {
 	if missing := cfg.Business.Missing(); len(missing) > 0 && !cfg.DevLike() {
 		logger.Warn("company details required on the legal and contact pages are not set; the pages say so to customers (docs/runbooks/legal-pages.md)", "missing", missing)
 	}
+	if n := len(cfg.ReviewerLogins); n > 0 {
+		logger.Warn("store reviewer sign-in is on: these numbers use a fixed code on the customer app; unset ROVO_REVIEWER_LOGINS when the store review is over",
+			"log.stream", "security", "numbers", n)
+	}
 	if len(cfg.Generated) > 0 {
 		logger.Warn("generated ephemeral keys (dev/test only); tokens do not survive a restart", "keys", cfg.Generated)
 	}

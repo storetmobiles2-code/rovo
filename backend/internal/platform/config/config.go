@@ -96,7 +96,10 @@ type Config struct {
 	PushVAPIDPrivateKey string
 	S3                  S3
 	// Business is the public company identity shown on legal, contact and help pages.
-	Business               Business
+	Business Business
+	// ReviewerLogins maps the phone numbers store reviewers sign in with to their fixed codes
+	// (ROVO_REVIEWER_LOGINS). Empty means the feature is off. Never logged.
+	ReviewerLogins         map[string]string
 	SMTPAddr               string
 	SMTPFrom               string
 	LogLevel               slog.Level
@@ -170,6 +173,9 @@ func Load(getenv func(string) string) (*Config, error) {
 	business, businessErrs := loadBusiness(get)
 	c.Business = business
 	errs = append(errs, businessErrs...)
+	reviewers, reviewerErrs := parseReviewerLogins(get("ROVO_REVIEWER_LOGINS", ""))
+	c.ReviewerLogins = reviewers
+	errs = append(errs, reviewerErrs...)
 
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("ROVO_DATABASE_URL is required"))
@@ -490,6 +496,7 @@ func summaryAttrs(c *Config) []slog.Attr {
 		slog.String("otlp_endpoint", c.OTLPEndpoint),
 		slog.String("testhooks_addr", c.TesthooksAddr),
 		slog.String("business_missing", strings.Join(c.Business.Missing(), ",")),
+		slog.Int("reviewer_logins", len(c.ReviewerLogins)),
 		slog.String("generated_keys", strings.Join(c.Generated, ",")),
 	}
 }

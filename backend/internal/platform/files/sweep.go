@@ -14,6 +14,8 @@ const (
 	StatusDeleted = "DELETED"
 	// ScanAbandoned is the scan_result of an upload that was never completed.
 	ScanAbandoned = "ABANDONED"
+	// ScanErased is the scan_result of a file that went with its owner's account.
+	ScanErased = "ERASED"
 
 	// abandonedAfter is well past completeWindow, so a sweep never races a completion that was
 	// still allowed when it started.

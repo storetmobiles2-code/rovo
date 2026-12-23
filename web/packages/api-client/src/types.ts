@@ -47,6 +47,7 @@ export type MenuItemPatch = Schemas['MenuItemPatch'];
 export type VegType = Schemas['VegType'];
 export type City = Schemas['City'];
 export type ClientConfig = Schemas['ClientConfig'];
+export type AccountDeletionHold = Schemas['AccountDeletionHold'];
 export type Locality = Schemas['Locality'];
 export type Cuisine = Schemas['Cuisine'];
 

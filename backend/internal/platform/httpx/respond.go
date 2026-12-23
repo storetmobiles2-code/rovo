@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/obs"
 )
 
@@ -38,7 +39,12 @@ func NoContent(w http.ResponseWriter) { w.WriteHeader(http.StatusNoContent) }
 // the cause; apperr extensions are merged into the body (quote, diff, currentVersion, ...).
 func Error(w http.ResponseWriter, r *http.Request, err error) {
 	e, ok := apperr.As(err)
-	if !ok {
+	switch {
+	case ok:
+	case db.IsCheckViolation(err, db.ConstraintNotErased):
+		// The account was deleted while this request was running.
+		e = apperr.Unauthenticated(apperr.CodeSessionRevoked, "Your session has ended. Please sign in again.").Wrap(err)
+	default:
 		e = apperr.Internal(err)
 	}
 	ctx := r.Context()

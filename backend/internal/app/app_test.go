@@ -57,7 +57,7 @@ func TestAllModulesWire(t *testing.T) {
 			platform.ServiceIdentity, platform.ServiceGeo, platform.ServiceUsers, platform.ServiceCatalog,
 			platform.ServicePricing, platform.ServicePromotions, platform.ServiceOrdering, platform.ServicePayments,
 			platform.ServiceDispatch, platform.ServiceLedger, platform.ServiceRatings, platform.ServiceNotifications,
-			platform.ServiceSupport, platform.ServiceAdminAudit, platform.ServiceReporting,
+			platform.ServiceSupport, platform.ServiceAdminAudit, platform.ServiceReporting, platform.ServiceErasure,
 		}
 		if len(a.Modules) != len(want) {
 			t.Fatalf("modules = %d, want %d", len(a.Modules), len(want))

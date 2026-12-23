@@ -49,6 +49,8 @@ type legalLinksView struct {
 	Terms   *string `json:"terms"`
 	Refunds *string `json:"refunds"`
 	Contact *string `json:"contact"`
+	// DeleteAccount is the page Google Play asks for: how to delete an account without the app.
+	DeleteAccount *string `json:"deleteAccount"`
 }
 
 // orNil renders an unset value as JSON null, so an app can tell "not published" from a value.
@@ -90,7 +92,7 @@ func newClientConfig(cfg *config.Config, cities []City) clientConfigView {
 		},
 		LegalLinks: legalLinksView{
 			Privacy: link("/legal/privacy"), Terms: link("/legal/terms"), Refunds: link("/legal/refunds"),
-			Contact: link("/legal/contact"),
+			Contact: link("/legal/contact"), DeleteAccount: link("/legal/delete-account"),
 		},
 	}
 }

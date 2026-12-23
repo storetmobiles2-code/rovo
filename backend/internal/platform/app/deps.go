@@ -69,6 +69,7 @@ const (
 	ServiceSupport       = "support"
 	ServiceAdminAudit    = "adminaudit"
 	ServiceReporting     = "reporting"
+	ServiceErasure       = "erasure"
 )
 
 // Service returns the registered service for key, or nil. Callers assert the concrete type.

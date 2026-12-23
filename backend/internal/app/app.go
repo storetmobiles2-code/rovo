@@ -23,6 +23,7 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/adminaudit"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/catalog"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/dispatch"
+	"github.com/storetmobiles2-code/rovo/backend/internal/modules/erasure"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/geo"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/identity"
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/ledger"
@@ -73,7 +74,7 @@ type Options struct {
 	Metrics prometheus.Registerer
 }
 
-// New builds the dependency container and all fifteen modules. It opens no listeners and starts
+// New builds the dependency container and all sixteen modules. It opens no listeners and starts
 // no goroutines; call Start for the background pieces.
 func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Options) (*App, error) {
 	clk := clock.Real{}
@@ -146,6 +147,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		support.New(deps),
 		adminaudit.New(deps),
 		reporting.New(deps),
+		erasure.New(deps),
 	}
 	for _, m := range a.Modules {
 		if _, dup := deps.Services[m.Name]; dup {
