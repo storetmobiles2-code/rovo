@@ -6,7 +6,7 @@ import { useTranslation } from '@rovo/i18n';
 import { Button, Card, Input, LanguageSwitcher, Select, SkeletonList } from '@rovo/ui';
 import { safeRedirect } from '@rovo/utils';
 import { useLocalName } from '../lib/names';
-import { Screen } from '../lib/screen';
+import { QueryState, Screen } from '../lib/screen';
 import {
   currentPosition,
   type GeoFailure,
@@ -50,6 +50,9 @@ export function LocationScreen() {
   const city: City | undefined = live.find((c) => c.id === cityId) ?? live[0];
   const [q, setQ] = useState('');
   const localities = useLocalities(city?.id, q.trim());
+  // Areas are not asked for until a city is known, so `localities.isPending` alone would say
+  // "loading" for ever when the cities fail to load.
+  const listError = !cities.data ? cities.error : !localities.data ? localities.error : null;
   const check = useCheckServiceability();
   const [geoError, setGeoError] = useState<GeoFailure | null>(null);
   const [locating, setLocating] = useState(false);
@@ -195,7 +198,13 @@ export function LocationScreen() {
           autoComplete="off"
           data-testid="location-search"
         />
-        {cities.isPending || localities.isPending ? (
+        {listError ? (
+          <QueryState
+            isPending={false}
+            error={listError}
+            onRetry={() => void (cities.error ? cities.refetch() : localities.refetch())}
+          />
+        ) : cities.isPending || localities.isLoading ? (
           <SkeletonList rows={4} />
         ) : (localities.data ?? []).length === 0 ? (
           <p className="text-fg-muted">{t('location.noAreas')}</p>

@@ -96,6 +96,9 @@ describe('restaurant list', () => {
       http.get(`${API}/public/restaurants/:id`, () =>
         HttpResponse.json({ code: 'NOPE' }, { status: 500 }),
       ),
+      http.get(`${API}/public/restaurants/:id/menu`, () =>
+        HttpResponse.json({ code: 'NOPE' }, { status: 500 }),
+      ),
     );
     const router = renderAt('/');
     await userEvent.click(await screen.findByRole('link', { name: /Sri Sai Tiffins/ }));
