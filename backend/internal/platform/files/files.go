@@ -292,6 +292,11 @@ func (s *Service) read(ctx context.Context, x row) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(rc, x.SizeBytes+1))
 }
 
+// kycFinalKey is where the checked, re-encoded copy of a KYC image lives.
+func kycFinalKey(x row) string {
+	return fmt.Sprintf("kyc/%s/%s.%s", x.createdAt.UTC().Format("2006/01"), x.ID, extensions[x.ContentType])
+}
+
 // finishKYC re-encodes a KYC image into its final private key and removes the staging object.
 // It updates x to the final key, size and digest, or returns a rejection reason.
 func (s *Service) finishKYC(ctx context.Context, x *row, data []byte) string {
@@ -299,8 +304,7 @@ func (s *Service) finishKYC(ctx context.Context, x *row, data []byte) string {
 	if err != nil {
 		return RejectUnreadable
 	}
-	ext := extensions[x.ContentType]
-	final := fmt.Sprintf("kyc/%s/%s.%s", x.createdAt.UTC().Format("2006/01"), x.ID, ext)
+	final := kycFinalKey(*x)
 	if err := s.blob.Put(ctx, x.Bucket, final, x.ContentType, bytes.NewReader(clean), int64(len(clean))); err != nil {
 		return RejectUnreadable
 	}

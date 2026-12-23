@@ -151,7 +151,13 @@ embedding `queue.WorkerDefaults[Args]`, and register it in `registerJobs` with
 `queue.AddWorker(reg, worker)`. Periodic jobs use `reg.AddPeriodic`. Enqueue inside the
 transaction that makes the job necessary: `deps.Queue.EnqueueTx(ctx, tx, args, opts)`.
 
-The platform registers one job of its own, `platform.ratelimit_sweep`, every ten minutes.
+The platform registers one job of its own, `platform.ratelimit_sweep`, every ten minutes. `users`
+runs `users.upload_sweep` every hour: uploads that were started but not completed within two hours
+lose their object and are marked `DELETED`.
+
+On SIGTERM the process stops taking requests, waits up to 90 s for running jobs, and closes the
+database pool last. A job that is still running then is cancelled and River runs it again later, so
+jobs must stay idempotent.
 
 ## 6. Seed data
 
