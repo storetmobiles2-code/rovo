@@ -79,13 +79,24 @@ describe('admin console shell', () => {
 
   it('lets a super admin open every screen', async () => {
     state.session = { ...fixtures.admin(), roles: [{ role: 'ADMIN_SUPER', cityId: null, restaurantId: null }] };
-    // Screens that have landed load data; answer with empty lists and a missing restaurant.
+    // Screens that have landed load data; answer with empty lists and "not found" for the x1 details.
     const empty = () => HttpResponse.json({ items: [], nextCursor: null });
+    const missing = () =>
+      HttpResponse.json(
+        { code: 'NOT_FOUND', status: 404 },
+        { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+      );
     server.use(
       http.get(`${API}/admin/restaurant-applications`, empty),
       http.get(`${API}/admin/restaurants`, empty),
       http.get(`${API}/admin/cities`, empty),
-      http.get(`${API}/admin/restaurants/:id`, () => HttpResponse.json({ code: 'NOT_FOUND', status: 404 }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } })),
+      http.get(`${API}/admin/restaurants/:id`, missing),
+      http.get(`${API}/admin/orders`, empty),
+      http.get(`${API}/admin/orders/:id`, missing),
+      http.get(`${API}/admin/deliveries`, empty),
+      http.get(`${API}/admin/riders`, empty),
+      http.get(`${API}/admin/riders/:id`, missing),
+      http.get(`${API}/public/cities`, () => HttpResponse.json([])),
     );
     const router = renderAt('/');
     await screen.findByTestId('dashboard-screen');

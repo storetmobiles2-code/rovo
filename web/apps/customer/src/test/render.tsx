@@ -13,15 +13,12 @@ import type {
 import { createApiClient } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
-import { configure, render } from '@rovo/testing';
+import { render } from '@rovo/testing';
 import { HttpResponse } from '@rovo/testing/msw';
 import { pickedAddressStore } from '../addresses/store';
 import { cartStore } from '../cart/store';
 import { type DeliveryLocation, locationStore } from '../location/store';
 import { createAppRouter } from '../router';
-
-// Screens load as lazy chunks, so give async queries more room on a busy CI runner.
-configure({ asyncUtilTimeout: 3000 });
 
 /** Renders the whole app at `path` with fresh query and API clients. */
 export function renderAt(path: string) {
