@@ -68,7 +68,7 @@ const maps = vi.hoisted(() => {
   }
   return { state, FakeMap };
 });
-vi.mock('maplibre-gl', () => ({ Map: maps.FakeMap }));
+vi.mock('maplibre-gl', () => ({ Map: maps.FakeMap, addProtocol: vi.fn() }));
 
 const server = setupMsw();
 let saved: Address[];

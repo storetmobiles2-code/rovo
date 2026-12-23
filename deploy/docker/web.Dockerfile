@@ -42,7 +42,8 @@ RUN set -eu; \
       echo "==> building ${app}"; \
       pnpm --filter "./apps/${app}" build; \
       test -f "apps/${app}/dist/index.html"; \
-    done
+    done; \
+    node scripts/production-index.mjs apps/*/dist
 
 # Caddy with the rate limiting module the Caddyfile uses (doc 19 §6.11). Both versions are pinned;
 # Go checks the module against its public checksum database.

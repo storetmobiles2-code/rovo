@@ -25,6 +25,7 @@
 #   ROVO_UPLOADS_ORIGIN         public origin of uploads.<domain>, for the CSP
 #                               (default http://uploads.rovo.localhost)
 #   ROVO_EDGE_RATE_LIMITS       on | off                 (default off)
+#   ROVO_WEB_INDEX              index.html | index.production.html (default index.html)
 #   ROVO_ADMIN_ALLOWED_IPS      addresses (CIDR, space separated) that may open the admin host
 #                               (default everyone)
 {
@@ -169,8 +170,20 @@
 	}
 }
 
+# The city map: one PMTiles file made by `rovo map-tiles`, read with range requests. It changes a few
+# times a year; the ETag tells browsers when.
+(tiles_route) {
+	handle /tiles/* {
+		root * /srv
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+}
+
 # Static SPA with fallback to index.html for non-API, non-asset paths.
 # args[0] = app directory under /srv
+# ROVO_WEB_INDEX=index.production.html serves the page with the production runtime config, which the
+# image build writes next to index.html (web/scripts/production-index.mjs, doc 17 §15.2).
 (spa) {
 	handle {
 		root * /srv/{args[0]}
@@ -182,12 +195,13 @@
 			}
 			respond @missing_asset 404
 
-			try_files {path} /index.html
+			rewrite /index.html /{$ROVO_WEB_INDEX:index.html}
+			try_files {path} /{$ROVO_WEB_INDEX:index.html}
 
 			# Evaluated after the rewrite above, so SPA routes get no-cache too.
 			@hashed path /assets/*
 			header @hashed Cache-Control "public, max-age=31536000, immutable"
-			@nocache path /index.html /sw.js /service-worker.js /registerSW.js /manifest.webmanifest /workbox-*.js
+			@nocache path /index.html /index.production.html /sw.js /service-worker.js /registerSW.js /manifest.webmanifest /workbox-*.js
 			header @nocache Cache-Control "no-cache"
 			header /manifest.webmanifest Content-Type "application/manifest+json"
 
@@ -249,6 +263,7 @@
 	import health_route
 	import api_route 64KiB
 	import media_route
+	import tiles_route
 	import csp_customer
 	import spa customer
 }

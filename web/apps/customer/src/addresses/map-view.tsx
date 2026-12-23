@@ -1,6 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MapPin } from 'lucide-react';
-import { Map as MapLibre } from 'maplibre-gl';
+import { addProtocol, Map as MapLibre } from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from '@rovo/i18n';
 import { IconButton } from '@rovo/ui';
@@ -25,6 +26,10 @@ export const MAP_LOAD_TIMEOUT_MS = 8000;
 /** Pixels an arrow button moves the map; about 10 m at the starting zoom. */
 const NUDGE_PX = 40;
 const START_ZOOM = 17;
+
+// Production draws the map from one file on our own server (public/map-style.json); this reads the
+// parts it needs with HTTP range requests. Other styles never use it.
+addProtocol('pmtiles', new Protocol().tile);
 
 export default function MapView({ styleUrl, center, onMove, onFail }: MapViewProps) {
   const { t } = useTranslation('customer');

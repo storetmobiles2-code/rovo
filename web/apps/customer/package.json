@@ -22,6 +22,7 @@
     "@tanstack/react-router": "catalog:",
     "lucide-react": "catalog:",
     "maplibre-gl": "catalog:",
+    "pmtiles": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

@@ -11,6 +11,7 @@
 #   rovo logs [SERVICE]        last log lines, then follow (api, worker, caddy, postgis, minio)
 #   rovo restart               stop and start everything (about a minute offline)
 #   rovo admin EMAIL NAME      create the first super admin; the set-up link goes to EMAIL
+#   rovo map-tiles             download the city map (first set-up, then every few months)
 #   rovo backup [--local]      back up now
 #   rovo restore-check         prove that the off-site backup can be restored
 #   rovo restore [SNAPSHOT]    REPLACE the data on this server with an off-site backup
@@ -127,6 +128,7 @@ cmd_check() {
     warn "no alert channel is set: nobody will be told about problems"
   fi
   [[ -n "$(env_get ROVO_ALERT_HEARTBEAT_URL)" ]] || warn "ROVO_ALERT_HEARTBEAT_URL is empty: nobody is told when the whole server is down"
+  [[ -s "$STATE_DIR/tiles/city.pmtiles" ]] || warn "there is no city map yet: customers cannot use the map to choose an address (rovo map-tiles)"
   free="$(df --output=avail -BG / | tail -n1 | tr -dc '0-9')"
   [[ "$free" -ge 10 ]] || warn "only $free GB of disk is free"
   [[ "$(awk '/^MemTotal/{print int($2 / 1024)}' /proc/meminfo)" -ge 3500 ]] || warn "less than 4 GB of memory; rovo may be slow or stop"
@@ -413,7 +415,7 @@ main() {
   [[ $# -eq 0 ]] || shift
   case "$command" in
     help | -h | --help)
-      sed -n '4,26p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
+      sed -n '4,27p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
       return
       ;;
   esac
@@ -429,6 +431,7 @@ main() {
     logs) cmd_logs "$@" ;;
     restart) cmd_restart ;;
     admin) cmd_admin "$@" ;;
+    map-tiles) "$ROVO_ROOT/scripts/server-map-tiles.sh" ;;
     backup) "$ROVO_ROOT/scripts/server-backup.sh" "$@" ;;
     restore-check) "$ROVO_ROOT/scripts/server-restore-check.sh" ;;
     restore) cmd_restore "$@" ;;

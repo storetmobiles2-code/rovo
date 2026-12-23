@@ -139,11 +139,14 @@ services:
       ROVO_ACME_EMAIL: ${ROVO_ACME_EMAIL:?set ROVO_ACME_EMAIL}
       ROVO_UPLOADS_ORIGIN: https://uploads.${ROVO_DOMAIN}
       ROVO_EDGE_RATE_LIMITS: ${ROVO_EDGE_RATE_LIMITS:-on}
+      ROVO_WEB_INDEX: index.production.html
       GOMEMLIMIT: 160MiB
     # The Caddyfile inside the image, which was built from the same commit.
     volumes: !override
       - caddy_data:/data
       - caddy_config:/config
+      # The city map, made by `rovo map-tiles`.
+      - ${ROVO_TILES_DIR:-/var/lib/rovo/tiles}:/srv/tiles:ro
     # IPv4 only, on purpose: Docker hides the visitor's address on IPv6, and the
     # rate limits need it. Do not add AAAA records for the domain.
     ports: !override
