@@ -53,6 +53,9 @@ func main() {
 		os.Exit(1)
 	}
 	logger := obs.NewLogger(cfg.LogLevel)
+	if missing := cfg.Business.Missing(); len(missing) > 0 && !cfg.DevLike() {
+		logger.Warn("company details required on the legal and contact pages are not set; the pages say so to customers (docs/runbooks/legal-pages.md)", "missing", missing)
+	}
 	if len(cfg.Generated) > 0 {
 		logger.Warn("generated ephemeral keys (dev/test only); tokens do not survive a restart", "keys", cfg.Generated)
 	}

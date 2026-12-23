@@ -1,0 +1,208 @@
+{
+  "updated": "Last updated: {{date}}",
+  "more": "More policies",
+  "privacy": {
+    "title": "Privacy policy",
+    "intro": "This page says what information rovo keeps about you, why, who sees it, and what you can do about it. It covers the customer, restaurant and delivery partner apps.",
+    "sections": {
+      "who": {
+        "h": "Who we are",
+        "p": ["rovo is a food ordering and delivery service. The company that runs it, and how to reach it, is at the end of this page."]
+      },
+      "customers": {
+        "h": "What we keep about customers",
+        "li": [
+          "Your mobile number, and your name if you give it.",
+          "Your saved addresses: house number, landmark, PIN code, the point on the map, delivery notes, and the name and number of another contact if you add one.",
+          "Your orders, notes to the restaurant, and any reason you give for cancelling.",
+          "The language you use the app in."
+        ],
+        "p": ["We use your phone's location only when you tap the button for it, to find restaurants near you or place the pin. We do not follow your location in the background.", "If you join the waiting list for a new area, we keep the number and place you give."]
+      },
+      "partners": {
+        "h": "What we keep about restaurants",
+        "li": [
+          "The owner's or contact person's name, phone number and email.",
+          "The outlet's address, licence and tax numbers, menu and opening hours.",
+          "Photos of documents such as the FSSAI licence, PAN card, bank proof and the shop."
+        ]
+      },
+      "riders": {
+        "h": "What we keep about delivery partners",
+        "li": [
+          "Name, phone number, date of birth, where you live, your vehicle, your driving licence and an emergency contact.",
+          "Photos of identity and vehicle documents.",
+          "Your location while you are online or on a delivery, the deliveries you make, and the cash you collect."
+        ]
+      },
+      "device": {
+        "h": "What we keep about devices",
+        "p": ["When you use rovo we record the internet address, the type of browser or phone, a number that identifies this installation, and when you signed in. We use it to keep accounts safe and to stop misuse.", "We use cookies only to keep you signed in, and the browser's storage to remember things like your cart and language. We do not use advertising cookies."]
+      },
+      "why": {
+        "h": "Why we use it",
+        "li": [
+          "To sign you in with a code.",
+          "To take, cook, deliver and bill your order, and to help when something goes wrong.",
+          "To check that restaurants and delivery partners are licensed and are who they say they are.",
+          "To keep the service safe and to follow the law."
+        ],
+        "p": ["We do not sell your information and we do not use it for advertising by others."]
+      },
+      "share": {
+        "h": "Who sees it",
+        "li": [
+          "The restaurant sees your order, your note and your first name.",
+          "The delivery partner sees your first name, address and delivery notes, and your phone number while delivering your order.",
+          "WhatsApp (Meta) carries login codes and order updates to your number.",
+          "Companies that host our servers, provide maps, or check that a login request comes from a person process information for us.",
+          "Government bodies and courts, when the law requires it."
+        ],
+        "p": ["Some of these companies may process information outside India."]
+      },
+      "keep": {
+        "h": "How long we keep it",
+        "li": [
+          "Your profile and saved addresses: until you delete them or your account.",
+          "Orders and bills: up to 8 years, because tax law requires records.",
+          "Technical logs: at least 180 days. Security records: at least one year.",
+          "Documents of approved restaurants and delivery partners: while we work together and for up to 8 years after."
+        ],
+        "p": ["Deleted information can stay in our backups until those backups expire."]
+      },
+      "rights": {
+        "h": "Your choices",
+        "li": [
+          "See and correct your name and addresses in the app.",
+          "Ask us for a summary of the information we hold about you.",
+          "Ask us to delete your account.",
+          "Name another person to use these rights for you if you die or cannot act.",
+          "Complain to our grievance officer and, after that, to the Data Protection Board of India."
+        ]
+      },
+      "safety": {
+        "h": "How we protect it",
+        "p": ["Connections to rovo are encrypted. Document numbers are stored encrypted. Staff see only what their work needs, and their actions are recorded. If your information is ever exposed, we will tell you and the authorities as the law requires."]
+      },
+      "age": {
+        "h": "Age",
+        "p": ["rovo is for people aged 18 and over. If we learn that a child has an account, we delete it."]
+      },
+      "changes": {
+        "h": "Changes",
+        "p": ["If we change this policy we change the date at the top. If the change matters to you, we tell you in the app."]
+      }
+    }
+  },
+  "terms": {
+    "title": "Terms of use",
+    "intro": "These terms apply when you order food through rovo. Please read them with the privacy policy and the cancellation and refund policy.",
+    "sections": {
+      "service": {
+        "h": "What rovo does",
+        "p": ["rovo lets you order food from restaurants in your area and brings it to you. The restaurant makes and sells the food and is responsible for what is in it. rovo takes the order, delivers it and collects the money."]
+      },
+      "account": {
+        "h": "Your account",
+        "li": [
+          "You must be 18 or over.",
+          "You sign in with your own mobile number. Do not share your login code with anyone. rovo never asks for it by phone.",
+          "Tell us if you think someone else is using your account."
+        ]
+      },
+      "price": {
+        "h": "Prices and fees",
+        "p": ["Restaurants set the prices of their food. Before you order, the bill shows everything you pay: the food, packaging, GST, a delivery fee based on distance, a platform fee, and a small cart fee on small orders. Nothing is added after you order."]
+      },
+      "pay": {
+        "h": "Payment",
+        "p": ["For now rovo accepts cash on delivery only. Please pay the exact total to the delivery partner. Do not pay to a delivery partner's personal UPI ID."]
+      },
+      "delivery": {
+        "h": "Delivery",
+        "li": [
+          "Arrival times are estimates. Traffic, weather and the kitchen can change them.",
+          "Give the right address and stay reachable by phone.",
+          "If we cannot reach you or the order is refused, we mark it as not delivered. If this happens again and again, we may stop taking your orders."
+        ]
+      },
+      "food": {
+        "h": "Food and allergies",
+        "p": ["The vegetarian and non-vegetarian marks and the descriptions come from the restaurant. If you have an allergy, ask the restaurant or customer care before you order."]
+      },
+      "conduct": {
+        "h": "Fair use",
+        "p": ["Do not place false orders, use someone else's number, harm or insult delivery partners or restaurant staff, or try to break into the service. We may block an account that does."]
+      },
+      "liability": {
+        "h": "If something goes wrong",
+        "p": ["Tell customer care first. The cancellation and refund policy says what we do about missing, wrong or late orders. Nothing in these terms takes away the rights you have under Indian consumer law."]
+      },
+      "law": {
+        "h": "Law",
+        "p": ["The laws of India apply to these terms."]
+      },
+      "changes": {
+        "h": "Changes",
+        "p": ["If we change these terms we change the date at the top. The terms that applied when you placed an order keep applying to that order."]
+      }
+    }
+  },
+  "refunds": {
+    "title": "Cancellation and refund policy",
+    "intro": "When you can cancel an order, what it costs, and what happens if the order is not right.",
+    "sections": {
+      "you": {
+        "h": "If you cancel",
+        "li": [
+          "Until the restaurant accepts the order: free, on the order page.",
+          "Within 60 seconds of placing it, even if the restaurant has accepted: free, on the order page.",
+          "After that the restaurant may be cooking. Contact customer care with your order code.",
+          "Once the food is ready or on the way, it cannot be cancelled in the app."
+        ]
+      },
+      "us": {
+        "h": "If the restaurant or rovo cancels",
+        "p": ["If the restaurant declines the order, does not answer within 3 minutes, or we cannot deliver it, the order ends and you pay nothing."]
+      },
+      "cash": {
+        "h": "Cash on delivery",
+        "p": ["You pay when the food arrives, so there is nothing to refund when an order is cancelled before that."]
+      },
+      "wrong": {
+        "h": "Missing, wrong or spoiled items",
+        "p": ["Contact customer care as soon as you can, with your order code and a photo if possible. We check with the restaurant and decide. For something you paid for and did not get as ordered, we return its price with the tax and packaging you paid on it, up to the amount of the order."]
+      },
+      "how": {
+        "h": "How you get the money",
+        "p": ["We send refunds to the UPI ID or bank account you give us. We start within 24 hours of our decision. Your bank may take a few more days."]
+      },
+      "return": {
+        "h": "Returns",
+        "p": ["Food cannot be returned once it is delivered. If it is unsafe or not what you ordered, the section above applies."]
+      },
+      "disagree": {
+        "h": "If you do not agree",
+        "p": ["Write to our grievance officer. The contact is on the company details page."]
+      }
+    }
+  },
+  "contact": {
+    "title": "Company details and complaints",
+    "intro": "Who runs rovo, how to reach customer care, and what to do if a problem is not solved.",
+    "sections": {
+      "steps": {
+        "h": "How to complain",
+        "li": [
+          "First contact customer care with your order code.",
+          "If that does not solve it, write to the grievance officer below.",
+          "You can also call the National Consumer Helpline on 1915."
+        ]
+      },
+      "food": {
+        "h": "Food safety",
+        "p": ["Each restaurant's own FSSAI licence number is on its page in the app. You can report unsafe food to us and to the food safety authority."]
+      }
+    }
+  }
+}

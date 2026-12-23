@@ -63,6 +63,9 @@
     },
     "legal": {
       "title": "Terms and policies"
+    },
+    "help": {
+      "title": "Help"
     }
   },
   "location": {
@@ -355,6 +358,41 @@
       "READY_FOR_PICKUP": "Ready for pickup",
       "PICKED_UP": "On the way",
       "DELIVERED": "Delivered"
-    }
+    },
+    "help": "Help with this order"
+  },
+  "account": {
+    "phone": "Mobile number",
+    "name": "Your name",
+    "noName": "No name added",
+    "editName": "Edit name",
+    "nameHint": "Restaurants and riders see only your first name.",
+    "saveName": "Save name",
+    "nameSaved": "Name saved.",
+    "language": "Language",
+    "addresses": "Saved addresses",
+    "orders": "Your orders",
+    "privacy": "Privacy and data",
+    "help": "Help",
+    "policies": "Policies",
+    "logoutTitle": "Log out of rovo?",
+    "logoutBody": "You need a new code to log in again on this phone.",
+    "version": "Version {{version}}"
+  },
+  "privacy": {
+    "keepTitle": "What we keep",
+    "keep": [
+      "Your mobile number and your name",
+      "Your saved addresses",
+      "Your orders and the notes you added"
+    ],
+    "useTitle": "What we use it for",
+    "use": "To log you in, deliver your food and help when something goes wrong. We do not sell your information.",
+    "policy": "Read the full privacy policy",
+    "manageAddresses": "Change or delete addresses",
+    "changeName": "Change your name",
+    "askTitle": "Ask about your data",
+    "askBody": "To get a summary of the information we hold about you, or to have something corrected, contact us.",
+    "askMessage": "Hi rovo, I have a question about my personal data."
   }
 }
