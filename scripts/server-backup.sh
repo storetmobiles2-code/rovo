@@ -48,6 +48,10 @@ if [[ $local_only -eq 1 ]]; then
   exit 0
 fi
 
+# The newest off-site backup must not be a half-restored database.
+step="checking for an unfinished restore"
+[[ ! -f "$STATE_DIR/restore-unfinished" ]] || die "a restore did not finish; run 'rovo restore' or 'rovo restore undo' first"
+
 step="copying photos and KYC files"
 for bucket in "$(env_get ROVO_S3_BUCKET_MEDIA media)" "$(env_get ROVO_S3_BUCKET_KYC kyc)"; do
   mc_run mirror --overwrite --remove --preserve "rovo/$bucket" "/objects/$bucket" >/dev/null

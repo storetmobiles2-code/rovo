@@ -14,6 +14,7 @@
 #   rovo backup [--local]      back up now
 #   rovo restore-check         prove that the off-site backup can be restored
 #   rovo restore [SNAPSHOT]    REPLACE the data on this server with an off-site backup
+#   rovo restore undo          put back the data from before the last restore
 #   rovo alert-test            send a test alert to every channel
 #   rovo monitor [--print]     run the checks once
 #   rovo confirm-ssh           keep the new SSH settings (see the set-up guide)
@@ -281,43 +282,122 @@ cmd_restart() {
   smoke_with_patience
 }
 
-cmd_restore() {
-  local snapshot="${1:-latest}" work dump pg answer bucket
-  [[ "$snapshot" =~ ^(latest|[0-9a-f]{8,64})$ ]] || die "a snapshot is 'latest' or the id from the list"
-  [[ -n "$(env_get ROVO_BACKUP_REPOSITORY)" ]] || die "ROVO_BACKUP_REPOSITORY is not set"
-  restic_run -- snapshots --host rovo --tag nightly --compact
-  pg="$(container_of postgis)"
-  [[ -n "$pg" ]] || die "start rovo first (rovo deploy), then restore into it"
-  echo "This REPLACES all orders, accounts, menus and photos on this server with backup '$snapshot'." >&2
-  echo "Everything since that backup is lost. The current database is dumped to $BACKUP_ROOT/db first." >&2
-  read -r -p "Type the domain name to go on: " answer
-  [[ "$answer" == "$(env_get ROVO_DOMAIN)" ]] || die "stopped; nothing was changed"
+# What a restore replaces is kept here (db/ and objects/) until the next restore.
+BEFORE_RESTORE="$BACKUP_ROOT/before-restore"
+# Exists from the moment a restore starts to replace data until it has succeeded.
+UNFINISHED="$STATE_DIR/restore-unfinished"
+restore_work="" restore_stopped=0
 
-  exec 9>"$STATE_DIR/backup.lock"
-  flock -n 9 || die "a backup is running; try again later"
-  work="$(mktemp -d "$BACKUP_ROOT/restore.XXXXXX")"
-  maintenance_on
-  # shellcheck disable=SC2064  # $work is fixed now on purpose
-  trap "rm -rf '$work'; maintenance_off" EXIT
-  restic_run --mount "$work:/restore" -- restore "$snapshot" --quiet --host rovo --tag nightly --target /restore
-  dump="$(find "$work/backup/db" -maxdepth 1 -name 'rovo-*.dump.gz' | sort | tail -n1)"
-  [[ -n "$dump" ]] || die "that backup has no database in it"
-  if ! cmp -s <(grep '^ROVO_FIELD_ENCRYPTION_KEY=' "$work/etc/rovo/$(basename "$SERVER_ENV")") <(grep '^ROVO_FIELD_ENCRYPTION_KEY=' "$SERVER_ENV"); then
-    die "the backup was made with another ROVO_FIELD_ENCRYPTION_KEY. Copy the keys from the backup's settings first (server-operations.md, 'A new server')"
+# shellcheck disable=SC2329  # called by the EXIT trap of cmd_restore
+restore_finish() {
+  local code=$?
+  [[ -z "$restore_work" ]] || rm -rf "$restore_work"
+  maintenance_off
+  [[ $code -ne 0 && $restore_stopped -eq 1 ]] || return 0
+  echo >&2
+  if [[ -f "$UNFINISHED" ]]; then
+    fail "THE RESTORE DID NOT FINISH. The site is stopped or not working, and its data may be half replaced."
+    fail "  try again:                          rovo restore"
+    fail "  go back to the data from before it: rovo restore undo"
+    alert "RESTORE FAILED half-way. THE SITE IS DOWN until 'rovo restore' or 'rovo restore undo' succeeds." || true
+  else
+    fail "THE SITE IS STOPPED, but its data was not changed. Start it again with: rovo restart"
+    alert "RESTORE FAILED before it changed anything. THE SITE IS DOWN until 'rovo restart'." || true
   fi
+}
 
-  stack stop api worker
-  BACKUP_RETENTION_DAYS=30 BACKUP_KEEP_MIN=5 "$ROVO_ROOT/scripts/backup.sh" --container "$pg" --dir "$BACKUP_ROOT/db" >/dev/null
-  "$ROVO_ROOT/scripts/restore.sh" "$dump" --container "$pg" --clean --yes
-  rm -rf "$BACKUP_ROOT/objects"
-  mv "$work/backup/objects" "$BACKUP_ROOT/objects"
+confirm_domain() {
+  local answer
+  read -r -p "Type the domain name to go on: " answer || true
+  [[ "$answer" == "$(env_get ROVO_DOMAIN)" ]] || die "stopped; nothing was changed"
+}
+
+# replace_data <dump> <folder with one folder per bucket>: puts both in place and starts the site.
+replace_data() {
+  local bucket
+  touch "$UNFINISHED"
+  "$ROVO_ROOT/scripts/restore.sh" "$1" --container "$(container_of postgis)" --clean --yes
   for bucket in "$(env_get ROVO_S3_BUCKET_MEDIA media)" "$(env_get ROVO_S3_BUCKET_KYC kyc)"; do
-    [[ ! -d "$BACKUP_ROOT/objects/$bucket" ]] || mc_run mirror --overwrite --remove "/objects/$bucket" "rovo/$bucket" >/dev/null
+    [[ ! -d "$2/$bucket" ]] || OBJECTS_DIR="$2" mc_run mirror --overwrite --remove "/objects/$bucket" "rovo/$bucket" >/dev/null
   done
   # Brings an older database up to this release, then starts everything.
   stack up -d --no-build --wait --wait-timeout 300
   smoke_with_patience
-  ok "restored '$snapshot'"
+  rm -f "$UNFINISHED"
+}
+
+# Keeps the current database and photos in $BEFORE_RESTORE, replacing an earlier copy only when the
+# new one is complete.
+keep_current_data() {
+  local new="$BEFORE_RESTORE.new" bucket
+  rm -rf "$new"
+  mkdir -p "$new/db"
+  "$ROVO_ROOT/scripts/backup.sh" --container "$(container_of postgis)" --dir "$new/db" >/dev/null
+  # The nightly copy is a good start; the mirror adds what changed since.
+  if [[ -d "$BACKUP_ROOT/objects" ]]; then mv "$BACKUP_ROOT/objects" "$new/objects"; fi
+  for bucket in "$(env_get ROVO_S3_BUCKET_MEDIA media)" "$(env_get ROVO_S3_BUCKET_KYC kyc)"; do
+    OBJECTS_DIR="$new/objects" mc_run mirror --overwrite --remove "rovo/$bucket" "/objects/$bucket" >/dev/null
+  done
+  rm -rf "$BEFORE_RESTORE"
+  mv "$new" "$BEFORE_RESTORE"
+}
+
+newest_dump() { find "$1" -maxdepth 1 -name 'rovo-*.dump.gz' 2>/dev/null | sort | tail -n1 || true; }
+
+cmd_restore() {
+  local snapshot="${1:-latest}" dump saved
+  [[ "$snapshot" =~ ^(latest|undo|[0-9a-f]{8,64})$ ]] || die "usage: rovo restore [latest|undo|ID from the list]"
+  [[ -n "$(container_of postgis)" && -n "$(container_of minio)" ]] || die "start rovo first (rovo deploy), then restore into it"
+  exec 9>"$STATE_DIR/backup.lock"
+  flock -n 9 || die "a backup or another restore is running; try again later"
+  umask 077
+  trap restore_finish EXIT
+
+  if [[ "$snapshot" == undo ]]; then
+    dump="$(newest_dump "$BEFORE_RESTORE/db")"
+    [[ -n "$dump" && -d "$BEFORE_RESTORE/objects" ]] || die "there is no data from before a restore on this server"
+    echo "This puts back the data from before the last restore: $(basename "$dump")." >&2
+    echo "Everything that happened since then is lost." >&2
+    confirm_domain
+    maintenance_on
+    restore_stopped=1
+    stack stop api worker
+    replace_data "$dump" "$BEFORE_RESTORE/objects"
+    ok "the data from before the restore is back"
+    return
+  fi
+
+  [[ -n "$(env_get ROVO_BACKUP_REPOSITORY)" ]] || die "ROVO_BACKUP_REPOSITORY is not set"
+  restic_run -- snapshots --host rovo --tag nightly --compact
+  echo "This REPLACES all orders, accounts, menus and photos on this server with backup '$snapshot'." >&2
+  echo "Everything since that backup is lost. What is here now is kept in $BEFORE_RESTORE first." >&2
+  confirm_domain
+
+  # Download and check everything before the site is touched.
+  maintenance_on
+  restore_work="$(mktemp -d "$BACKUP_ROOT/restore.XXXXXX")"
+  restic_run --mount "$restore_work:/restore" -- restore "$snapshot" --quiet --host rovo --tag nightly --target /restore
+  dump="$(newest_dump "$restore_work/backup/db")"
+  [[ -n "$dump" ]] || die "that backup has no database in it; nothing was changed"
+  [[ -d "$restore_work/backup/objects" ]] || die "that backup has no photo folder in it; nothing was changed"
+  saved="$restore_work/etc/rovo/$(basename "$SERVER_ENV")"
+  if ! cmp -s <(grep '^ROVO_FIELD_ENCRYPTION_KEY=' "$saved") <(grep '^ROVO_FIELD_ENCRYPTION_KEY=' "$SERVER_ENV"); then
+    die "the backup was made with another ROVO_FIELD_ENCRYPTION_KEY; nothing was changed. Copy the keys from the backup's settings first (server-operations.md, 'A new server')"
+  fi
+
+  restore_stopped=1
+  stack stop api worker
+  if [[ -f "$UNFINISHED" ]]; then
+    warn "the last restore did not finish, so the copy from before it is kept as it is"
+  else
+    log "keeping the current data in $BEFORE_RESTORE"
+    keep_current_data
+  fi
+  replace_data "$dump" "$restore_work/backup/objects"
+  # The restored files are also the start of the next nightly copy.
+  rm -rf "$BACKUP_ROOT/objects"
+  mv "$restore_work/backup/objects" "$BACKUP_ROOT/objects"
+  ok "restored '$snapshot'. To return to the data from before: rovo restore undo"
 }
 
 cmd_confirm_ssh() {
@@ -333,7 +413,7 @@ main() {
   [[ $# -eq 0 ]] || shift
   case "$command" in
     help | -h | --help)
-      sed -n '4,25p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
+      sed -n '4,26p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'
       return
       ;;
   esac

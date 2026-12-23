@@ -64,8 +64,17 @@ rovo restore            # the newest backup
 rovo restore 1a2b3c4d   # one from the list that it shows
 ```
 
-It asks for the domain name before it changes anything, and first saves the current database in
-`/var/backups/rovo/db`. Accounts that were deleted after the backup come back; delete them again.
+It asks for the domain name, downloads and checks the backup, and only then stops the site. The data that
+was there is kept in `/var/backups/rovo/before-restore` until the next restore, so you can go back:
+
+```bash
+rovo restore undo
+```
+
+If a restore fails half-way, it says that the site is down and what to type. Until one of the two commands
+has worked, nightly backups refuse to run, so a half-restored database never becomes the newest backup.
+
+Accounts that were deleted after the backup come back; delete them again.
 
 ### A new server
 

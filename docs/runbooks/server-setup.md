@@ -60,6 +60,11 @@ At your registrar, add these DNS records, each with the server's IPv4 address:
   could lock everybody out of signing in.
 - With Cloudflare DNS, set each record to *DNS only* (grey cloud).
 
+- **Everything under this domain must use HTTPS from now on.** The site, including `example.in` itself,
+  tells browsers to open the domain and *all* its subdomains only over HTTPS, and they remember that for
+  two years (HSTS with `includeSubDomains`). A shop, blog or mail page on `something.example.in` without
+  HTTPS stops working for everyone who has visited rovo. If that is a problem, use a separate domain.
+
 It can take an hour until the records work everywhere.
 
 ## 5. Fill in the settings
@@ -74,7 +79,9 @@ with Ctrl-O and Enter, and leave with Ctrl-X. Then:
 
 1. Copy `ROVO_BACKUP_PASSWORD` into your password manager. Do it now.
 2. Run `rovo check` and fix every line marked `FAIL`.
-3. Run `rovo alert-test` and look at your phone or mailbox.
+3. Fill in the company details ([legal-pages.md](legal-pages.md)). An empty one shows as "Not published
+   yet" on the legal and help pages. You can add them later, followed by `rovo restart`.
+4. Run `rovo alert-test` and look at your phone or mailbox.
 
 ## 6. Make the images available (once)
 
@@ -113,6 +120,8 @@ A new server is empty: no city, restaurants or fees, and the demo data is refuse
 
 ## 10. Before you tell customers
 
+- [ ] `https://app.example.in/legal/contact` shows no "Not published yet", and the legal texts are approved
+      ([legal-pages.md](legal-pages.md)).
 - [ ] Place an order with your own phone, and take it through accept, ready, picked up and delivered.
 - [ ] Upload a menu photo in the restaurant app and a document in the rider app.
 - [ ] The outside uptime check and the heartbeat are both green.

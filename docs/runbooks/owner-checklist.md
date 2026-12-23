@@ -10,6 +10,7 @@ in GitHub.
 | ✓ | What | How to get it | Where it goes |
 |---|---|---|---|
 | ☐ | **WhatsApp number and templates** | A number used only for rovo, on your Meta app, with the business verified and the templates in [whatsapp-templates.md](whatsapp-templates.md) approved | `ROVO_WHATSAPP_PHONE_NUMBER_ID`, `ROVO_WHATSAPP_ACCESS_TOKEN` (a *system user* token that does not expire) |
+| ☐ | **Company details** for the legal and help pages | Legal name and address, GSTIN, rovo's own FSSAI licence number, customer care phone and email, and the person who answers complaints. The full list and the points for your lawyer: [legal-pages.md](legal-pages.md) | `ROVO_LEGAL_*`, `ROVO_SUPPORT_*`, `ROVO_GRIEVANCE_*` |
 | ☐ | **Domain name** | Any registrar; you must be able to edit its DNS records | `ROVO_DOMAIN` |
 | ☐ | **Server** | A cloud server in India: **Ubuntu 24.04, 2 vCPU, 4 GB memory, 80 GB SSD, x86-64 (Intel or AMD, not ARM)**, with a fixed IPv4 address. Turn on the provider's own snapshots if it has them | You log in to it with your SSH key |
 | ☐ | **SSH key** | On your own computer: `ssh-keygen -t ed25519`. Give the provider the `.pub` file when you order the server | The key file stays with you; keep a second copy safe |
@@ -29,6 +30,8 @@ in GitHub.
 
 ## Decisions
 
+- ☐ Is the domain used for anything else, or will it be? Every address under it must use HTTPS for two
+  years after the first visit ([why](server-setup.md#4-point-the-domain-to-the-server)).
 - ☐ Who gets the alerts, and who answers between 10 at night and 8 in the morning?
 - ☐ Should the admin site open only from your office? Then set `ROVO_ADMIN_ALLOWED_IPS`.
 - ☐ Who else may log in to the server? Each person needs their own SSH key.

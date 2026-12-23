@@ -12,8 +12,8 @@ sudo git config --global --add safe.directory '*'
 sudo git clone -q /tmp/origin.git /opt/rovo
 
 # ghcr.io, and the backup provider (an S3 store on another port).
-docker run -d --name fixture-registry -p 127.0.0.1:5000:5000 registry:3
-docker run -d --name fixture-offsite -p 127.0.0.1:9900:9000 \
+docker run -d --restart unless-stopped --name fixture-registry -p 127.0.0.1:5000:5000 registry:3
+docker run -d --restart unless-stopped --name fixture-offsite -p 127.0.0.1:9900:9000 \
   -e MINIO_ROOT_USER=offsite-user -e MINIO_ROOT_PASSWORD=offsite-secret \
   pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
 

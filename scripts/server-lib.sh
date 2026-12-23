@@ -117,13 +117,14 @@ restic_run() {
     ${mounts[@]+"${mounts[@]}"} "$RESTIC_IMAGE" "$@"
 }
 
-# mc_run <mc args...>: the MinIO client inside the stack; the store is `rovo`, $BACKUP_ROOT/objects is /objects.
+# mc_run <mc args...>: the MinIO client inside the stack; the store is `rovo`, and
+# $OBJECTS_DIR (normally $BACKUP_ROOT/objects) is /objects.
 mc_run() {
-  local image network
+  local image network objects="${OBJECTS_DIR:-$BACKUP_ROOT/objects}"
   image="$(stack config --images minio-init | grep '/mc:' | head -n1)"
   network="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' "$(container_of minio)" | head -n1)"
-  mkdir -p "$BACKUP_ROOT/objects"
+  mkdir -p "$objects"
   MC_HOST_rovo="http://$(env_get ROVO_MINIO_ROOT_USER):$(env_get ROVO_MINIO_ROOT_PASSWORD)@minio:9000" \
     docker run --rm --network "$network" --memory 384m --security-opt no-new-privileges:true \
-    -e MC_HOST_rovo -v "$BACKUP_ROOT/objects:/objects" --entrypoint mc "$image" --quiet "$@"
+    -e MC_HOST_rovo -v "$objects:/objects" --entrypoint mc "$image" --quiet "$@"
 }
