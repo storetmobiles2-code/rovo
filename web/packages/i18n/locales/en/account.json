@@ -32,7 +32,8 @@
     "title": "Policies",
     "privacy": "Privacy policy",
     "terms": "Terms of use",
-    "contact": "Company details and complaints"
+    "contact": "Company details and complaints",
+    "deleteAccount": "How to delete your account"
   },
   "help": {
     "title": "Help",
@@ -121,5 +122,44 @@
   "partner": {
     "title": "Your account",
     "phone": "Mobile number"
+  },
+  "delete": {
+    "title": "Delete your account",
+    "intro": "This deletes your rovo account for good. If you also use the restaurant or delivery partner app with this number, that account goes too.",
+    "gone": {
+      "title": "What we delete",
+      "items": [
+        "Your name, number and saved addresses",
+        "Your notes and ratings",
+        "Documents we have not approved",
+        "Your sign-in on every phone"
+      ]
+    },
+    "kept": {
+      "title": "What we must keep",
+      "items": [
+        "Orders and bills, without your name, number or address, because tax law asks for them",
+        "Approved partner documents, for as long as the law asks"
+      ]
+    },
+    "money": "If rovo owes you money, contact us before you delete. We cannot match it to you afterwards.",
+    "start": "Delete my account",
+    "cancel": "Keep my account",
+    "confirmTitle": "Enter the code to delete",
+    "sentWhatsapp": "We sent a code to {{phone}} on WhatsApp. This cannot be undone.",
+    "sentSms": "We sent a code by SMS to {{phone}}. This cannot be undone.",
+    "code": "6-digit code",
+    "confirm": "Delete for good",
+    "resend": "Send a new code",
+    "resendIn": "New code in {{seconds}} s",
+    "done": "Your account is deleted",
+    "blocked": "Your account cannot be deleted yet",
+    "holds": {
+      "OPEN_ORDER": "You have an order that is not finished. Wait until it is delivered or cancelled.",
+      "OUTLET_ORDER": "Your restaurant has an order that is not finished. Complete it first.",
+      "ACTIVE_OUTLET": "Your restaurant is open on rovo and you are its only owner. Contact us to close it first.",
+      "ACTIVE_DELIVERY": "You are on a delivery. Finish it first.",
+      "CASH_IN_HAND": "You are holding cash from orders. Hand it to the rovo team first."
+    }
   }
 }

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -234,18 +235,18 @@ func (s *service) Refresh(ctx context.Context, refreshToken string, aud auth.Aud
 	}
 	out, err := db.InTx(ctx, s.deps.Pool, func(tx pgx.Tx) (result, error) {
 		var (
-			tokenID, sessionID, userID uuid.UUID
-			usedAt, revokedAt          *time.Time
-			tokenExp, idleExp, absExp  time.Time
-			audience, userStatus       string
-			idleTimeoutS               int
-			amr                        []string
+			tokenID, sessionID, userID  uuid.UUID
+			usedAt, revokedAt           *time.Time
+			tokenExp, idleExp, absExp   time.Time
+			audience, userStatus, phone string
+			idleTimeoutS                int
+			amr                         []string
 		)
 		err := tx.QueryRow(ctx, `SELECT rt.id, rt.used_at, rt.expires_at, s.id, s.user_id, s.audience, s.revoked_at,
-			       s.idle_expires_at, s.absolute_expires_at, s.idle_timeout_s, s.amr, u.status
+			       s.idle_expires_at, s.absolute_expires_at, s.idle_timeout_s, s.amr, u.status, coalesce(u.phone_e164, '')
 			FROM refresh_tokens rt JOIN sessions s ON s.id = rt.session_id JOIN users u ON u.id = s.user_id
 			WHERE rt.token_sha256 = $1 FOR UPDATE OF rt, s`, auth.HashToken(refreshToken)).
-			Scan(&tokenID, &usedAt, &tokenExp, &sessionID, &userID, &audience, &revokedAt, &idleExp, &absExp, &idleTimeoutS, &amr, &userStatus)
+			Scan(&tokenID, &usedAt, &tokenExp, &sessionID, &userID, &audience, &revokedAt, &idleExp, &absExp, &idleTimeoutS, &amr, &userStatus, &phone)
 		if db.IsNoRows(err) {
 			return result{fail: apperr.Unauthenticated(apperr.CodeUnauthenticated, "Authentication required.")}, nil
 		}
@@ -276,6 +277,18 @@ func (s *service) Refresh(ctx context.Context, refreshToken string, aud auth.Aud
 			}
 			return result{fail: sessionEnded()}, nil
 		}
+		grants, err := loadGrants(ctx, tx, userID)
+		if err != nil {
+			return result{}, err
+		}
+		if slices.Contains(amr, amrReview) && !s.reviewStillAllowed(phone, aud, grants) {
+			if _, err := tx.Exec(ctx, `UPDATE sessions SET revoked_at = $2, revoke_reason = 'ADMIN_REVOKED' WHERE id = $1`,
+				sessionID, now); err != nil {
+				return result{}, err
+			}
+			s.deps.Logger.WarnContext(ctx, "store review session ended", "log.stream", "security", "session_id", sessionID)
+			return result{fail: sessionEnded()}, nil
+		}
 
 		newIdle := now.Add(time.Duration(idleTimeoutS) * time.Second)
 		if newIdle.After(absExp) {
@@ -287,10 +300,6 @@ func (s *service) Refresh(ctx context.Context, refreshToken string, aud auth.Aud
 		refresh, hash := auth.NewRefreshToken()
 		if _, err := tx.Exec(ctx, `INSERT INTO refresh_tokens (id, session_id, token_sha256, parent_id, issued_at, expires_at)
 			VALUES ($1, $2, $3, $4, $5, $6)`, s.deps.IDs.NewID(), sessionID, hash, tokenID, now, newIdle); err != nil {
-			return result{}, err
-		}
-		grants, err := loadGrants(ctx, tx, userID)
-		if err != nil {
 			return result{}, err
 		}
 		roles, activeCtx := claimsFor(aud, grants)

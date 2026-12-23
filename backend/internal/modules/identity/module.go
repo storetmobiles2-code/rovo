@@ -64,6 +64,11 @@ type Service interface {
 	StartAgreementOTP(ctx context.Context, userID uuid.UUID, aud auth.Audience, ip string) (Challenge, error)
 	// ConfirmAgreementOTP checks and uses up a partner-agreement code.
 	ConfirmAgreementOTP(ctx context.Context, userID, challengeID uuid.UUID, code string) error
+	// StartDeletionOTP sends the code that confirms deleting the signed-in member's account.
+	StartDeletionOTP(ctx context.Context, userID uuid.UUID, aud auth.Audience, ip string) (Challenge, error)
+	// CheckDeletionOTP checks and uses up a deletion code inside the caller's transaction, which
+	// must commit even when the check fails so that the attempt counts.
+	CheckDeletionOTP(ctx context.Context, tx pgx.Tx, phone string, challengeID uuid.UUID, code string) (CodeCheck, error)
 	// GrantRestaurantRole gives a member a restaurant owner or staff role inside the caller's
 	// transaction and returns the user_roles id.
 	GrantRestaurantRole(ctx context.Context, tx pgx.Tx, userID, restaurantID uuid.UUID, role auth.Role, grantedBy uuid.UUID) (uuid.UUID, error)

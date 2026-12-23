@@ -40,7 +40,7 @@ func (s *service) OrderAccepted(ctx context.Context, tx pgx.Tx, restaurantID uui
 
 func (s *service) PickupContact(ctx context.Context, restaurantID uuid.UUID) (PickupContact, error) {
 	var c PickupContact
-	err := s.deps.Pool.QueryRow(ctx, `SELECT phone_e164, address_line, landmark FROM restaurants WHERE id = $1`,
+	err := s.deps.Pool.QueryRow(ctx, `SELECT coalesce(phone_e164, ''), address_line, landmark FROM restaurants WHERE id = $1`,
 		restaurantID).Scan(&c.Phone, &c.AddressLine, &c.Landmark)
 	if db.IsNoRows(err) {
 		return c, apperr.NotFound("Restaurant not found.")

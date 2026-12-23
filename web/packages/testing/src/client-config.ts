@@ -31,6 +31,7 @@ export function clientConfig(over: Partial<ClientConfig> = {}): ClientConfig {
       privacy: 'https://app.example.com/legal/privacy',
       terms: 'https://app.example.com/legal/terms',
       refunds: 'https://app.example.com/legal/refunds',
+      deleteAccount: 'https://app.example.com/legal/delete-account',
       contact: 'https://app.example.com/legal/contact',
     },
     ...over,

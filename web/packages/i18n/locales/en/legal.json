@@ -75,7 +75,7 @@
         "li": [
           "See and correct your name and addresses in the app.",
           "Ask us for a summary of the information we hold about you.",
-          "Ask us to delete your account.",
+          "Delete your account yourself in the app. It happens at once.",
           "Name another person to use these rights for you if you die or cannot act.",
           "Complain to our grievance officer and, after that, to the Data Protection Board of India."
         ]
@@ -202,6 +202,48 @@
       "food": {
         "h": "Food safety",
         "p": ["Each restaurant's own FSSAI licence number is on its page in the app. You can report unsafe food to us and to the food safety authority."]
+      }
+    }
+  },
+  "deleteAccount": {
+    "title": "How to delete your account",
+    "action": "Sign in and delete my account",
+    "intro": "You can delete your rovo account yourself in any rovo app or on this website. It is free and happens at once.",
+    "sections": {
+      "steps": {
+        "h": "In the app or on this website",
+        "li": [
+          "Customers: open Account, then Privacy and data, then Delete my account.",
+          "Restaurants: open Account and privacy, then Delete my account.",
+          "Delivery partners: open Account and privacy, then Delete my account.",
+          "We send a code to your number. Enter it to confirm."
+        ]
+      },
+      "without": {
+        "h": "If you cannot sign in",
+        "p": ["Write to or call customer care at the contact below, or our grievance officer, and ask us to delete your account. We check that the number is yours first."]
+      },
+      "before": {
+        "h": "Before you delete",
+        "li": [
+          "Wait until your orders are delivered or cancelled.",
+          "Delivery partners: finish your delivery and hand over the cash you hold.",
+          "Restaurants: if you are the only owner of an outlet that is open on rovo, ask customer care to close it.",
+          "If rovo owes you money, contact us first. We cannot match it to you afterwards."
+        ]
+      },
+      "gone": {
+        "h": "What is deleted",
+        "p": ["Your account in all rovo apps goes at once: your name, number, email, saved addresses, order notes, ratings and reviews, location history, and your sign-in on every device. Photos of documents we have not approved are deleted too. It cannot be undone. You can sign up again with the same number as a new person."]
+      },
+      "kept": {
+        "h": "What we keep",
+        "li": [
+          "Orders and bills, up to 8 years for tax law, without your name, number or address.",
+          "Documents of approved restaurants and delivery partners, up to 8 years.",
+          "Security records of sign-ins and of the deletion itself, at least one year.",
+          "Copies in backups until those backups expire."
+        ]
       }
     }
   }

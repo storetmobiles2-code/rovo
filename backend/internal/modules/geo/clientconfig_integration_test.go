@@ -45,7 +45,8 @@ func TestClientConfigPublishesConfiguredDetails(t *testing.T) {
 	field := func(group, k string) any { return res.JSON[group].(map[string]any)[k] }
 	if res.Code != http.StatusOK || field("company", "legalName") != "Test Company" ||
 		field("support", "phone") != "+910000000000" || field("grievanceOfficer", "name") != "Test Officer" ||
-		field("legalLinks", "privacy") != "https://app.example.com/legal/privacy" {
+		field("legalLinks", "privacy") != "https://app.example.com/legal/privacy" ||
+		field("legalLinks", "deleteAccount") != "https://app.example.com/legal/delete-account" {
 		t.Fatalf("config = %d %v", res.Code, res.JSON)
 	}
 	if field("company", "gstin") != nil {

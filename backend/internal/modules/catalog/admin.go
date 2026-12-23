@@ -98,7 +98,7 @@ type AdminPatch struct {
 const adminColumns = `r.id, r.name, r.slug, r.status, r.status_reason, r.review_note, r.city_id, r.zone_id, r.diet_type,
 	coalesce((SELECT array_agg(c.code ORDER BY rc.is_primary DESC, c.code) FROM restaurant_cuisines rc
 	            JOIN cuisines c ON c.id = rc.cuisine_id WHERE rc.restaurant_id = r.id), '{}'),
-	r.legal_name, r.phone_e164, r.address_line, r.pin_code, r.fssai_license_no, r.fssai_valid_until,
+	r.legal_name, coalesce(r.phone_e164, ''), r.address_line, r.pin_code, r.fssai_license_no, r.fssai_valid_until,
 	r.agreement_version, r.submitted_at, r.approved_at, r.accepting_orders, r.max_delivery_radius_m,
 	(SELECT count(*) FROM menu_items mi WHERE mi.restaurant_id = r.id AND mi.archived_at IS NULL),
 	o.user_id, u.full_name, u.phone_e164, r.version, r.created_at, r.name_i18n, r.logo_file_id, r.cover_file_id`

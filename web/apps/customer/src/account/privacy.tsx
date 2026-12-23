@@ -1,13 +1,16 @@
 import { useNavigate } from '@tanstack/react-router';
 import { MapPin, ScrollText, UserRound } from 'lucide-react';
 import { useTranslation } from '@rovo/i18n';
-import { SupportContact } from '@rovo/shell/account';
+import { DeleteAccount, SupportContact } from '@rovo/shell/account';
 import { Card } from '@rovo/ui';
+import { pickedAddressStore } from '../addresses/store';
+import { cartStore } from '../cart/store';
 import { Protected } from '../guard';
+import { locationStore } from '../location/store';
 import { Screen } from '../lib/screen';
 import { RowLink } from './row';
 
-/** Privacy and data: what is kept in short, where to change it, and how to ask about the rest. */
+/** Privacy and data: what is kept in short, where to change it, how to ask about the rest, and deleting the account. */
 export function PrivacyScreen() {
   return (
     <Protected>
@@ -19,6 +22,14 @@ export function PrivacyScreen() {
 function PrivacyBody() {
   const { t } = useTranslation('customer');
   const navigate = useNavigate();
+  // Nothing about this customer stays on the phone, and the guarded screen is left first (its
+  // guard would send them to the login page).
+  const forget = async () => {
+    await navigate({ to: '/', replace: true });
+    cartStore.reset();
+    locationStore.reset();
+    pickedAddressStore.reset();
+  };
   const keep = t('privacy.keep', { returnObjects: true }) as string[];
   return (
     <Screen
@@ -54,6 +65,7 @@ function PrivacyBody() {
         <p className="text-sm text-fg-muted">{t('privacy.askBody')}</p>
       </Card>
       <SupportContact message={t('privacy.askMessage')} />
+      <DeleteAccount onDeleted={forget} />
     </Screen>
   );
 }

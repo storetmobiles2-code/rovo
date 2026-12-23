@@ -117,7 +117,12 @@ const (
 	SQLStateExclusionViolation  = "23P01"
 	SQLStateSerialization       = "40001"
 	SQLStateInsufficientPriv    = "42501"
+	SQLStateDeadlock            = "40P01"
 )
+
+// ConstraintNotErased is the name the refuse_erased_user trigger raises: something was about to be
+// written for a person whose account is deleted.
+const ConstraintNotErased = "ck_users__not_erased"
 
 // PgError returns the *pgconn.PgError in err, if any.
 func PgError(err error) (*pgconn.PgError, bool) {
@@ -142,6 +147,9 @@ func IsExclusionViolation(err error, constraint ...string) bool {
 func IsCheckViolation(err error, constraint ...string) bool {
 	return isCode(err, SQLStateCheckViolation, constraint...)
 }
+
+// IsDeadlock reports a transaction Postgres aborted to break a deadlock; it is safe to run again.
+func IsDeadlock(err error) bool { return isCode(err, SQLStateDeadlock) }
 
 // IsNoRows reports pgx.ErrNoRows.
 func IsNoRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }

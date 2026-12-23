@@ -715,7 +715,7 @@ func (s *service) SubmitApplication(ctx context.Context, userID, restaurantID uu
 // --- Outlet profile and state ---------------------------------------------------------------
 
 const partnerColumns = `r.id, r.name, r.name_i18n, r.slug, r.status, r.status_reason, r.review_note, r.diet_type,
-	r.description, r.legal_name, r.phone_e164, r.address_line, r.landmark, r.pin_code,
+	r.description, r.legal_name, coalesce(r.phone_e164, ''), r.address_line, r.landmark, r.pin_code,
 	ST_Y(r.location::geometry), ST_X(r.location::geometry), r.city_id, r.zone_id, r.fssai_license_no, r.fssai_valid_until,
 	r.min_order_paise, r.avg_prep_time_min, r.packaging_mode, r.accepting_orders, r.paused_until, r.pause_reason,
 	r.menu_version, r.agreement_version, r.submitted_at, r.version, ru.role, ru.permissions,

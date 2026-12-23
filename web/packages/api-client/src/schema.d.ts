@@ -2353,6 +2353,53 @@ export interface paths {
         patch: operations["updateAddress"];
         trace?: never;
     };
+    "/me/erasure-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the account for good (DPDP erasure)
+         * @description Deletes the member's account in every rovo app at once and signs out all devices. Personal
+         *     data is deleted or anonymised in the same step (doc 10 §13.1); orders and bills stay as tax
+         *     records without the person. It cannot be undone; the same number can sign up again as a new
+         *     account. A refusal (`ACCOUNT_DELETION_BLOCKED`) does not use the code up. The session
+         *     cookies are cleared.
+         */
+        post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/erasure-request/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the code that confirms deleting the account
+         * @description Checks first that the account can be deleted; if not it answers 409
+         *     `ACCOUNT_DELETION_BLOCKED` with every reason in `holds` and sends nothing. The code goes to
+         *     the member's own number and shares the send budgets and the wrong-code lockout with login
+         *     codes. Customer, restaurant and rider apps.
+         */
+        post: operations["requestAccountDeletionCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notifications": {
         parameters: {
             query?: never;
@@ -3863,6 +3910,15 @@ export interface components {
         AcceptOrderRequest: {
             prepTimeMinutes: number;
         };
+        /**
+         * @description Why an account cannot be deleted yet, sent as `holds` with `ACCOUNT_DELETION_BLOCKED`.
+         *     OPEN_ORDER: the person has an order that is not finished. OUTLET_ORDER: an outlet they own
+         *     has one. ACTIVE_OUTLET: they are the only owner of an outlet that is live; support closes
+         *     it first. ACTIVE_DELIVERY: the rider is on a delivery. CASH_IN_HAND: the rider holds cash
+         *     that belongs to rovo.
+         * @enum {string}
+         */
+        AccountDeletionHold: "OPEN_ORDER" | "OUTLET_ORDER" | "ACTIVE_OUTLET" | "ACTIVE_DELIVERY" | "CASH_IN_HAND";
         Addon: {
             id: components["schemas"]["Uuid"];
             isAvailable?: boolean;
@@ -4279,6 +4335,19 @@ export interface components {
         DeliveryOfferStatus: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REVOKED";
         /** @enum {string} */
         DeliveryStatus: "UNASSIGNED" | "OFFERED" | "ASSIGNED" | "AT_RESTAURANT" | "PICKED_UP" | "AT_DROP" | "DELIVERED" | "FAILED" | "CANCELLED";
+        ErasureRequest: {
+            /**
+             * Format: date-time
+             * @description When everything must be gone by law
+             */
+            dueAt: string;
+            erasureRequestId: components["schemas"]["Uuid"];
+            /**
+             * @description The account and its personal data are gone in both cases; EXECUTING means stored images are still being removed.
+             * @enum {string}
+             */
+            status: "EXECUTING" | "COMPLETED";
+        };
         FieldError: {
             /** @example OUT_OF_RANGE */
             code: string;
@@ -4345,6 +4414,8 @@ export interface components {
         /** @description Absolute links to the public legal pages, for the partner apps and store listings. Null when the customer site address is not configured. */
         LegalLinks: {
             contact: string | null;
+            /** @description The page that explains how to delete an account without the app */
+            deleteAccount: string | null;
             privacy: string | null;
             refunds: string | null;
             terms: string | null;
@@ -4613,6 +4684,7 @@ export interface components {
             detail?: string;
             diff?: components["schemas"]["QuoteDiff"][];
             fieldErrors: components["schemas"]["FieldError"][];
+            holds?: components["schemas"]["AccountDeletionHold"][];
             instance?: string;
             quote?: components["schemas"]["Quote"];
             retryable: boolean;
@@ -4629,7 +4701,7 @@ export interface components {
          * @description Stable, machine-readable error code (§1.8). Clients branch only on this.
          * @enum {string}
          */
-        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "ADDRESS_LIMIT_REACHED" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "UPLOAD_REJECTED" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
+        ProblemCode: "VALIDATION_FAILED" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REQUIRED" | "UNSUPPORTED_LOCALE" | "INVALID_LOCATION" | "CLIENT_HEADER_REQUIRED" | "BODY_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "UNAUTHENTICATED" | "TOKEN_EXPIRED" | "TOKEN_AUDIENCE_MISMATCH" | "SESSION_REVOKED" | "MFA_REQUIRED" | "MFA_INVALID" | "INVALID_CREDENTIALS" | "STEP_UP_REQUIRED" | "SETUP_LINK_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "FORBIDDEN" | "ACCOUNT_BLOCKED" | "CAPTCHA_FAILED" | "CSRF_REJECTED" | "MAKER_CANNOT_APPROVE" | "ORIGIN_NOT_VERIFIED" | "NOT_FOUND" | "CONFLICT" | "REQUEST_IN_PROGRESS" | "ORDER_STATE_CONFLICT" | "ORDER_INVALID_TRANSITION" | "ORDER_NOT_CANCELLABLE" | "CANCEL_GRACE_EXPIRED" | "ACCEPT_WINDOW_CLOSED" | "QUOTE_CHANGED" | "QUOTE_EXPIRED" | "QUOTE_ALREADY_USED" | "PAYMENT_ALREADY_COMPLETED" | "OFFER_EXPIRED" | "OFFER_NOT_PENDING" | "DELIVERY_INVALID_TRANSITION" | "RIDER_HAS_ACTIVE_DELIVERY" | "UNDELIVERABLE_REQUEST_OPEN" | "REFRESH_RACE" | "ZONE_OVERLAP" | "DUPLICATE" | "ACCOUNT_DELETION_BLOCKED" | "VERSION_MISMATCH" | "IF_MATCH_REQUIRED" | "IMPORT_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OUTSIDE_SERVICE_AREA" | "CITY_NOT_LIVE" | "ZONE_PAUSED" | "RESTAURANT_ZONE_PAUSED" | "TOO_FAR" | "RESTAURANT_CLOSED" | "RESTAURANT_PAUSED" | "ITEM_UNAVAILABLE" | "ADDON_SELECTION_INVALID" | "MIN_ORDER_NOT_MET" | "CART_EMPTY" | "CART_TOO_LARGE" | "ADDRESS_LIMIT_REACHED" | "COUPON_INVALID" | "COUPON_EXPIRED" | "COUPON_NOT_APPLICABLE" | "COUPON_MIN_ORDER_NOT_MET" | "COUPON_USAGE_EXCEEDED" | "COUPON_BUDGET_EXHAUSTED" | "COD_NOT_AVAILABLE" | "COD_LIMIT_EXCEEDED" | "COD_DISABLED_FOR_CUSTOMER" | "RIDER_NOT_ELIGIBLE" | "RIDER_CASH_LIMIT_REACHED" | "RIDER_NOT_ONLINE" | "DELIVERY_CODE_INVALID" | "COD_AMOUNT_MISMATCH" | "UNDELIVERABLE_PRECONDITION" | "REFUND_EXCEEDS_CAPTURED" | "ZONE_GEOMETRY_INVALID" | "REASON_CODE_INVALID" | "KYC_INCOMPLETE" | "UPLOAD_REJECTED" | "FEATURE_DISABLED" | "MISDIRECTED_REQUEST" | "CLIENT_UPGRADE_REQUIRED" | "RATE_LIMITED" | "OTP_RESEND_TOO_SOON" | "SMS_BUDGET_EXCEEDED" | "TOO_MANY_STREAMS" | "PAYMENT_PROVIDER_UNAVAILABLE" | "SERVICE_UNAVAILABLE" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NOT_IMPLEMENTED";
         Quote: {
             bill: components["schemas"]["Bill"];
             coupon?: {
@@ -5143,6 +5215,7 @@ export interface components {
     pathItems: never;
 }
 export type SchemaAcceptOrderRequest = components['schemas']['AcceptOrderRequest'];
+export type SchemaAccountDeletionHold = components['schemas']['AccountDeletionHold'];
 export type SchemaAddon = components['schemas']['Addon'];
 export type SchemaAddonGroup = components['schemas']['AddonGroup'];
 export type SchemaAddress = components['schemas']['Address'];
@@ -5177,6 +5250,7 @@ export type SchemaDeliveredRequest = components['schemas']['DeliveredRequest'];
 export type SchemaDeliveryMilestoneRequest = components['schemas']['DeliveryMilestoneRequest'];
 export type SchemaDeliveryOfferStatus = components['schemas']['DeliveryOfferStatus'];
 export type SchemaDeliveryStatus = components['schemas']['DeliveryStatus'];
+export type SchemaErasureRequest = components['schemas']['ErasureRequest'];
 export type SchemaFieldError = components['schemas']['FieldError'];
 export type SchemaGrievanceOfficer = components['schemas']['GrievanceOfficer'];
 export type SchemaI18nText = components['schemas']['I18nText'];
@@ -10294,6 +10368,76 @@ export interface operations {
             400: components["responses"]["Problem400"];
             404: components["responses"]["Problem404"];
             422: components["responses"]["Problem422"];
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challengeId: components["schemas"]["Uuid"];
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Account deleted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasureRequest"];
+                };
+            };
+            400: components["responses"]["Problem400"];
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            409: components["responses"]["Problem409"];
+            422: components["responses"]["Problem422"];
+            429: components["responses"]["Problem429"];
+        };
+    };
+    requestAccountDeletionCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Code sent */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        challengeId: components["schemas"]["Uuid"];
+                        /** @enum {string} */
+                        channel: "WHATSAPP" | "SMS";
+                        /** Format: date-time */
+                        expiresAt: string;
+                        resendAfterSeconds: number;
+                    };
+                };
+            };
+            401: components["responses"]["Problem401"];
+            403: components["responses"]["Problem403"];
+            409: components["responses"]["Problem409"];
+            429: components["responses"]["Problem429"];
         };
     };
     listNotifications: {

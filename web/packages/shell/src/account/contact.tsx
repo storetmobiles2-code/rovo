@@ -136,7 +136,7 @@ export function LegalLinks() {
             {t('legal.title')}
           </h2>
           <ul className="flex flex-col">
-            {(['privacy', 'terms', 'contact'] as const).map((doc) =>
+            {(['privacy', 'terms', 'contact', 'deleteAccount'] as const).map((doc) =>
               legalLinks[doc] ? (
                 <li key={doc}>
                   <a

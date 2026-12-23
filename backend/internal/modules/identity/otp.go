@@ -37,6 +37,13 @@ var indiaMobileRe = regexp.MustCompile(`^\+91[6-9][0-9]{9}$`)
 
 var otpCodeRe = regexp.MustCompile(`^[0-9]{6}$`)
 
+// Answers to a code that is not accepted.
+var (
+	errCodeWrong        = apperr.Unprocessable(apperr.CodeOTPInvalid, "That code is not correct.")
+	errAttemptsExceeded = apperr.Unprocessable(apperr.CodeOTPAttemptsExceeded, "Too many wrong attempts. Request a new code.")
+	errCodeExpired      = apperr.Unprocessable(apperr.CodeOTPExpired, "This code has expired. Request a new one.")
+)
+
 // memberAudience reports whether aud is an app that members sign in to by OTP.
 func memberAudience(aud auth.Audience) bool {
 	return aud == auth.AudienceCustomer || aud == auth.AudienceRestaurant || aud == auth.AudienceRider
@@ -159,9 +166,13 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 		}
 	}
 
-	code, err := newOTPCode()
-	if err != nil {
-		return Challenge{}, err
+	// A store reviewer's number gets its configured code and no message (review.go). Every limit
+	// above has already applied to it.
+	code, review := s.reviewCode(in.Phone, in.Audience)
+	if !review {
+		if code, err = newOTPCode(); err != nil {
+			return Challenge{}, err
+		}
 	}
 	ch := Challenge{ID: s.deps.IDs.NewID(), ExpiresAt: now.Add(otpTTL), ResendAfterSeconds: int(cooldownFor(prior+1) / time.Second),
 		Channel: s.sender.Channel()}
@@ -173,14 +184,18 @@ func (s *service) StartOTP(ctx context.Context, in StartOTPInput) (Challenge, er
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO otp_challenges
-			(id, phone_e164, purpose, audience, channel, code_hmac, max_attempts, resend_count, expires_at, request_ip, created_at)
-			VALUES ($1, $2, 'LOGIN', $3, $10, $4, $5, $6, $7, $8::inet, $9)`,
+			(id, phone_e164, purpose, audience, channel, code_hmac, max_attempts, resend_count, expires_at, request_ip, created_at, provider)
+			VALUES ($1, $2, 'LOGIN', $3, $10, $4, $5, $6, $7, $8::inet, $9, $11)`,
 			ch.ID, in.Phone, string(in.Audience), s.codeMAC(ch.ID, code), otpMaxAttempts, min(prior, 32767),
-			ch.ExpiresAt, nullIfEmpty(in.IP), now, s.sender.Channel())
+			ch.ExpiresAt, nullIfEmpty(in.IP), now, s.sender.Channel(), reviewProvider(review))
 		return err
 	})
 	if err != nil {
 		return Challenge{}, err
+	}
+	if review {
+		s.deps.Logger.WarnContext(ctx, "store review sign-in requested", "log.stream", "security", "challenge_id", ch.ID)
+		return ch, nil
 	}
 	if err := s.sender.SendOTP(ctx, in.Phone, code, in.Audience); err != nil {
 		s.deps.Logger.ErrorContext(ctx, "otp send failed", "challenge_id", ch.ID, "error", err.Error())
@@ -222,21 +237,22 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 			attempts, maxAttempts   int
 			expiresAt               time.Time
 			verifiedAt, invalidated *time.Time
+			provider                *string
 		)
-		err := tx.QueryRow(ctx, `SELECT phone_e164, audience, code_hmac, attempts, max_attempts, expires_at, verified_at, invalidated_at
+		err := tx.QueryRow(ctx, `SELECT phone_e164, audience, code_hmac, attempts, max_attempts, expires_at, verified_at, invalidated_at, provider
 			FROM otp_challenges WHERE id = $1 AND purpose = 'LOGIN' FOR UPDATE`, in.ChallengeID).
-			Scan(&phone, &audience, &mac, &attempts, &maxAttempts, &expiresAt, &verifiedAt, &invalidated)
+			Scan(&phone, &audience, &mac, &attempts, &maxAttempts, &expiresAt, &verifiedAt, &invalidated, &provider)
 		if db.IsNoRows(err) || (err == nil && audience != string(in.Audience)) {
-			return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPInvalid, "That code is not correct.")}, nil
+			return otpOutcome{fail: errCodeWrong}, nil
 		}
 		if err != nil {
 			return otpOutcome{}, err
 		}
 		switch {
 		case attempts >= maxAttempts:
-			return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPAttemptsExceeded, "Too many wrong attempts. Request a new code.")}, nil
+			return otpOutcome{fail: errAttemptsExceeded}, nil
 		case verifiedAt != nil || invalidated != nil || !expiresAt.After(now):
-			return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPExpired, "This code has expired. Request a new one.")}, nil
+			return otpOutcome{fail: errCodeExpired}, nil
 		}
 		if until, err := s.phoneLockedUntil(ctx, tx, phone, now); err != nil {
 			return otpOutcome{}, err
@@ -245,54 +261,31 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 		}
 
 		if !auth.EqualMAC(mac, s.codeMAC(in.ChallengeID, in.Code)) {
-			attempts++
-			s.metrics.verifyFailed.WithLabelValues(audience).Inc()
-			if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET attempts = $2,
-				invalidated_at = CASE WHEN $2 >= max_attempts THEN $3 ELSE invalidated_at END WHERE id = $1`,
-				in.ChallengeID, attempts, now); err != nil {
-				return otpOutcome{}, err
-			}
-			// Failed verifies per phone: 10/hour or 20/day lock OTP login for 1 h (doc 12 §2.2).
-			hour, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:h:", phone), otpFailsPerHour, time.Hour)
-			if err != nil {
-				return otpOutcome{}, err
-			}
-			day, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:d:", phone), otpFailsPerDay, 24*time.Hour)
-			if err != nil {
-				return otpOutcome{}, err
-			}
-			if hour.Remaining == 0 || day.Remaining == 0 {
-				notify, err := s.lockPhone(ctx, tx, phone, now)
-				if err != nil {
-					return otpOutcome{}, err
-				}
-				// The lock also kills the live challenge, so a new code is needed after it ends.
-				if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET invalidated_at = $2 WHERE id = $1 AND invalidated_at IS NULL`,
-					in.ChallengeID, now); err != nil {
-					return otpOutcome{}, err
-				}
-				s.metrics.locks.Inc()
-				s.deps.Logger.WarnContext(ctx, "otp login locked after repeated wrong codes", "log.stream", "security",
-					"challenge_id", in.ChallengeID)
-				return otpOutcome{fail: lockedError(now.Add(otpLockFor), now), lockNotice: notify, phone: phone,
-					lockedUntil: now.Add(otpLockFor)}, nil
-			}
-			if attempts >= maxAttempts {
-				return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPAttemptsExceeded, "Too many wrong attempts. Request a new code.")}, nil
-			}
-			return otpOutcome{fail: apperr.Unprocessable(apperr.CodeOTPInvalid, "That code is not correct.").
-				With("attemptsLeft", maxAttempts-attempts)}, nil
+			return s.wrongCode(ctx, tx, wrongCode{challengeID: in.ChallengeID, phone: phone, audience: audience,
+				attempts: attempts, maxAttempts: maxAttempts}, now)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET verified_at = $2 WHERE id = $1`, in.ChallengeID, now); err != nil {
 			return otpOutcome{}, err
 		}
 
+		review := isReview(provider)
+		if review && !s.reviewAllowed(phone, in.Audience) {
+			// The number left the configuration after the code was asked for.
+			return otpOutcome{fail: errCodeExpired}, nil
+		}
 		userID, isNew, fail, err := s.findOrCreateMember(ctx, tx, phone, in.Audience, now)
 		if err != nil || fail != nil {
 			return otpOutcome{fail: fail}, err
 		}
+		amr := []string{"otp"}
+		if review {
+			if fail, err := s.openReview(ctx, tx, reviewLogin{userID: userID, isNew: isNew, ip: in.IP}, now); err != nil || fail != nil {
+				return otpOutcome{fail: fail}, err
+			}
+			amr = append(amr, amrReview)
+		}
 		tok, err := s.startSession(ctx, tx, sessionStart{UserID: userID, Audience: in.Audience,
-			DeviceInstallID: in.DeviceInstallID, IP: in.IP, UserAgent: in.UserAgent, AMR: []string{"otp"}}, now)
+			DeviceInstallID: in.DeviceInstallID, IP: in.IP, UserAgent: in.UserAgent, AMR: amr}, now)
 		if err != nil {
 			return otpOutcome{}, err
 		}
@@ -302,16 +295,71 @@ func (s *service) VerifyOTP(ctx context.Context, in VerifyOTPInput) (Tokens, err
 	if err != nil {
 		return Tokens{}, err
 	}
-	if out.lockNotice && s.sender != nil {
-		if err := s.sender.SendOTPLockNotice(ctx, out.phone, in.Audience, out.lockedUntil); err != nil {
-			s.deps.Logger.ErrorContext(ctx, "otp lock notice failed", "error", err.Error())
-		}
-	}
+	s.sendLockNotice(ctx, out, in.Audience)
 	if out.fail != nil {
 		return Tokens{}, out.fail
 	}
 	s.metrics.verified.WithLabelValues(string(in.Audience)).Inc()
 	return out.tok, nil
+}
+
+// wrongCode is one failed check of a challenge.
+type wrongCode struct {
+	challengeID           uuid.UUID
+	phone, audience       string
+	attempts, maxAttempts int // before this one
+}
+
+// wrongCode counts a wrong code against the challenge and against the phone, and locks the phone
+// after too many (doc 12 §2.2). Every kind of code goes through here, so an attacker cannot use
+// one kind to get more guesses than another allows. The caller commits tx to keep the count.
+func (s *service) wrongCode(ctx context.Context, tx pgx.Tx, w wrongCode, now time.Time) (otpOutcome, error) {
+	attempts := w.attempts + 1
+	s.metrics.verifyFailed.WithLabelValues(w.audience).Inc()
+	if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET attempts = $2,
+		invalidated_at = CASE WHEN $2 >= max_attempts THEN $3 ELSE invalidated_at END WHERE id = $1`,
+		w.challengeID, attempts, now); err != nil {
+		return otpOutcome{}, err
+	}
+	// Failed verifies per phone: 10/hour or 20/day lock the phone's codes for 1 h.
+	hour, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:h:", w.phone), otpFailsPerHour, time.Hour)
+	if err != nil {
+		return otpOutcome{}, err
+	}
+	day, err := s.deps.RateLimit.Allow(ctx, s.phoneBucket("otp:fail:d:", w.phone), otpFailsPerDay, 24*time.Hour)
+	if err != nil {
+		return otpOutcome{}, err
+	}
+	if hour.Remaining == 0 || day.Remaining == 0 {
+		notify, err := s.lockPhone(ctx, tx, w.phone, now)
+		if err != nil {
+			return otpOutcome{}, err
+		}
+		// The lock also kills the live challenge, so a new code is needed after it ends.
+		if _, err := tx.Exec(ctx, `UPDATE otp_challenges SET invalidated_at = $2 WHERE id = $1 AND invalidated_at IS NULL`,
+			w.challengeID, now); err != nil {
+			return otpOutcome{}, err
+		}
+		s.metrics.locks.Inc()
+		s.deps.Logger.WarnContext(ctx, "otp login locked after repeated wrong codes", "log.stream", "security",
+			"challenge_id", w.challengeID)
+		return otpOutcome{fail: lockedError(now.Add(otpLockFor), now), lockNotice: notify, phone: w.phone,
+			lockedUntil: now.Add(otpLockFor)}, nil
+	}
+	if attempts >= w.maxAttempts {
+		return otpOutcome{fail: errAttemptsExceeded}, nil
+	}
+	return otpOutcome{fail: errCodeWrong.With("attemptsLeft", w.maxAttempts-attempts)}, nil
+}
+
+// sendLockNotice tells the phone's owner about a new lock, after the transaction committed.
+func (s *service) sendLockNotice(ctx context.Context, out otpOutcome, aud auth.Audience) {
+	if !out.lockNotice || s.sender == nil {
+		return
+	}
+	if err := s.sender.SendOTPLockNotice(ctx, out.phone, aud, out.lockedUntil); err != nil {
+		s.deps.Logger.ErrorContext(ctx, "otp lock notice failed", "error", err.Error())
+	}
 }
 
 // findOrCreateMember resolves the member for a verified phone, creating the account on first

@@ -13,8 +13,8 @@ pilot. Tick each namespace when reviewed and note changes in the PR.
 | `customer` | ~200 | ☐ machine-assisted, needs native review | | "చెక్అవుట్" loanword. 2026-12-15: location, restaurant list, search, menu, item options and cart added; check the refusal messages and the small cart fee sentence (built from three parts around two amounts). Saved addresses and the area waitlist added; [LEGAL] the waitlist SMS consent line needs review. Map pin strings added (directions north, south, east, west) |
 | `restaurant` | ~225 | ☐ machine-assisted, needs native review | | Kitchen staff vocabulary: "ఆర్డర్", "స్టాక్", "షిఫ్ట్" kept as loanwords. 2026-12-14: onboarding (application, KYC photos, agreement), hours and menu added; check FSSAI / PAN / KYC wording with owners |
 | `rider` | ~20 | ☐ machine-assisted, needs native review | | Step labels must fit one button line |
-| `account` | ~75 | ☐ machine-assisted, needs native review | | 2026-12-23: help answers, support contact, company and grievance labels. Support answers must match what the team really does |
-| `legal` | ~75 | ☐ machine-assisted, needs native **and legal** review | | [LEGAL] 2026-12-23: privacy, terms, refunds, complaints. Drafts; see docs/runbooks/legal-pages.md |
+| `account` | ~75 | ☐ machine-assisted, needs native review | | 2026-12-23: help answers, support contact, company and grievance labels. Support answers must match what the team really does. [LEGAL] Deleting the account added: check that "cannot be undone" and the reasons for refusing are clear |
+| `legal` | ~75 | ☐ machine-assisted, needs native **and legal** review | | [LEGAL] 2026-12-23: privacy, terms, refunds, complaints. How to delete an account added. Drafts; see docs/runbooks/legal-pages.md |
 | `admin` | ~200 | ☐ machine-assisted, needs native review | | Admin V1 is English-first (doc 17 §10); Telugu kept for completeness. 2026-12-14: restaurant review and step-up added |
 
 ## Glossary used (validate with users, doc 17 §10)

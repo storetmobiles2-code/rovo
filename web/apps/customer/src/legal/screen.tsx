@@ -1,7 +1,7 @@
-import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useFormatters, useTranslation } from '@rovo/i18n';
 import { CompanyDetails } from '@rovo/shell/account';
-import { Card, SkeletonList } from '@rovo/ui';
+import { Button, Card, SkeletonList } from '@rovo/ui';
 import { RowLink } from '../account/row';
 import { Screen } from '../lib/screen';
 import { NotFound } from '../not-found';
@@ -11,10 +11,12 @@ import { NotFound } from '../not-found';
  * approved them: see docs/runbooks/legal-pages.md before changing one, and move its date here.
  */
 const DOCS = {
-  privacy: '2026-12-23',
-  terms: '2026-12-23',
-  refunds: '2026-12-23',
-  contact: '2026-12-23',
+  privacy: { text: 'privacy', updated: '2026-12-23' },
+  terms: { text: 'terms', updated: '2026-12-23' },
+  refunds: { text: 'refunds', updated: '2026-12-23' },
+  contact: { text: 'contact', updated: '2026-12-23' },
+  // Google Play asks for a page that works without the app; the address is in the store listing.
+  'delete-account': { text: 'deleteAccount', updated: '2026-12-23' },
 } as const;
 type Doc = keyof typeof DOCS;
 const ORDER = Object.keys(DOCS) as Doc[];
@@ -32,6 +34,7 @@ export function LegalScreen() {
 
 function LegalDoc({ doc }: { doc: Doc }) {
   const { t, ready } = useTranslation('legal');
+  const { text, updated } = DOCS[doc];
   const { t: tc } = useTranslation('customer');
   const fmt = useFormatters();
   const navigate = useNavigate();
@@ -46,13 +49,13 @@ function LegalDoc({ doc }: { doc: Doc }) {
       </Screen>
     );
   }
-  const sections = Object.entries(t(`${doc}.sections`, { returnObjects: true }) as Record<string, Section>);
+  const sections = Object.entries(t(`${text}.sections`, { returnObjects: true }) as Record<string, Section>);
   return (
-    <Screen title={t(`${doc}.title`)} testId="legal-screen" onBack={back}>
+    <Screen title={t(`${text}.title`)} testId="legal-screen" onBack={back}>
       <article className="flex max-w-prose flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-fg-muted">{t('updated', { date: fmt.date(DOCS[doc]) })}</p>
-          <p className="text-fg">{t(`${doc}.intro`)}</p>
+          <p className="text-sm text-fg-muted">{t('updated', { date: fmt.date(updated) })}</p>
+          <p className="text-fg">{t(`${text}.intro`)}</p>
         </div>
         {sections.map(([key, s]) => (
           <section key={key} className="flex flex-col gap-2">
@@ -72,13 +75,20 @@ function LegalDoc({ doc }: { doc: Doc }) {
           </section>
         ))}
       </article>
+      {doc === 'delete-account' && (
+        <Button asChild variant="danger">
+          <Link to="/account/privacy" data-testid="legal-delete-account">
+            {t('deleteAccount.action')}
+          </Link>
+        </Button>
+      )}
       <CompanyDetails />
       <nav aria-label={t('more')}>
         <Card>
           <ul className="flex flex-col">
           {ORDER.filter((d) => d !== doc).map((d) => (
             <RowLink key={d} to="/legal/$doc" params={{ doc: d }} testId={`legal-link-${d}`}>
-              {t(`${d}.title`)}
+              {t(`${DOCS[d].text}.title`)}
             </RowLink>
           ))}
           </ul>
