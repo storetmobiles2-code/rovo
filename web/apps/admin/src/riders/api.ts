@@ -206,12 +206,16 @@ export function useAssignDelivery() {
 export function useUnassignDelivery() {
   const { api } = useApiClient();
   const refresh = useDeliveryStore();
-  return useMutation<AdminDelivery, ApiError, { deliveryId: string; reason: string; key: string }>({
-    mutationFn: ({ deliveryId, reason, key }) =>
+  return useMutation<
+    AdminDelivery,
+    ApiError,
+    { deliveryId: string; reason: string; riderOffline: boolean; key: string }
+  >({
+    mutationFn: ({ deliveryId, reason, riderOffline, key }) =>
       unwrap(
         api.POST('/admin/deliveries/{deliveryId}/unassign', {
           params: { path: { deliveryId }, header: idempotencyHeaders(key) },
-          body: { reason },
+          body: { reason, ...(riderOffline ? { riderOffline: true } : {}) },
         }),
       ),
     onSuccess: refresh,

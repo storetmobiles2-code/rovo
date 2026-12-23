@@ -3,6 +3,7 @@ import { type AdminDelivery, isApiError, type RiderProfile } from '@rovo/api-cli
 import { hasAnyRole, useMe } from '@rovo/auth';
 import { useFormatters, useTranslation } from '@rovo/i18n';
 import {
+  Badge,
   Button,
   Checkbox,
   Dialog,
@@ -13,6 +14,7 @@ import {
   toast,
 } from '@rovo/ui';
 import { formatIndianMobile, newIdempotencyKey } from '@rovo/utils';
+import { UndeliverableActions, UndeliverableFacts } from '../orders/undeliverable';
 import { ReasonDialog } from '../restaurants/dialogs';
 import {
   useAssignDelivery,
@@ -105,13 +107,20 @@ function Board() {
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {rows.map((d) => (
-              <tr key={d.id}>
+              <tr key={d.id} className={d.undeliverableRequest ? 'bg-surface-muted' : undefined}>
                 <th scope="row" className="px-3 py-2 text-start font-semibold whitespace-nowrap">
                   {d.orderCode}
                 </th>
                 <td className="px-3 py-2 text-fg">{d.restaurantName}</td>
                 <td className="px-3 py-2">
-                  <DeliveryStatusBadge status={d.status} />
+                  {d.undeliverableRequest ? (
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge tone="danger">{t('admin:undeliverable.badge')}</Badge>
+                      <UndeliverableFacts request={d.undeliverableRequest} />
+                    </div>
+                  ) : (
+                    <DeliveryStatusBadge status={d.status} />
+                  )}
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap text-fg">
                   {fmt.relative(d.acceptedAt ?? d.createdAt)}
@@ -127,6 +136,17 @@ function Board() {
                     : t('admin:dispatch.noPartner')}
                 </td>
                 <td className="px-3 py-2 text-end">
+                  {canAct && d.undeliverableRequest && (
+                    <UndeliverableActions
+                      size="sm"
+                      target={{
+                        deliveryId: d.id,
+                        orderCode: d.orderCode,
+                        orderStatus: d.orderStatus,
+                        request: d.undeliverableRequest,
+                      }}
+                    />
+                  )}
                   {canAct && ASSIGNABLE.has(d.status) && (
                     <Button
                       size="sm"
@@ -319,6 +339,7 @@ function UnassignDialog({
   const { t } = useTranslation(['admin', 'common', 'errors']);
   const unassign = useUnassignDelivery();
   const [key] = useState(newIdempotencyKey);
+  const [offline, setOffline] = useState(false);
   return (
     <ReasonDialog
       title={t('admin:dispatch.unassignTitle', { code: d.orderCode })}
@@ -332,7 +353,7 @@ function UnassignDialog({
       error={failure(unassign.error, t)}
       onConfirm={(v) =>
         unassign.mutate(
-          { deliveryId: d.id, reason: v.text, key },
+          { deliveryId: d.id, reason: v.text, riderOffline: offline, key },
           {
             onSuccess: () => {
               onClose();
@@ -345,6 +366,13 @@ function UnassignDialog({
         )
       }
       onClose={onClose}
-    />
+    >
+      <Checkbox
+        label={t('admin:dispatch.unassignOffline')}
+        description={t('admin:dispatch.unassignOfflineHint')}
+        checked={offline}
+        onCheckedChange={setOffline}
+      />
+    </ReasonDialog>
   );
 }

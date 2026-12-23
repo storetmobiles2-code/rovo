@@ -24,6 +24,8 @@ export function reportCsv(r: DailyCashReport, t: Translate): string {
       t('admin:cashReport.columns.delivered'),
       t('admin:cashReport.columns.foodValue'),
       t('admin:cashReport.columns.commission'),
+      t('admin:cashReport.columns.compensated'),
+      t('admin:cashReport.columns.compensation'),
       t('admin:cashReport.columns.owed'),
     ],
     ...r.restaurants.map((x) => [
@@ -31,6 +33,8 @@ export function reportCsv(r: DailyCashReport, t: Translate): string {
       x.delivered,
       rupees(x.foodValue.amountPaise),
       rupees(x.commission.amountPaise),
+      x.compensated,
+      rupees(x.compensation.amountPaise),
       rupees(x.owed.amountPaise),
     ]),
     [],

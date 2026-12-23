@@ -9,7 +9,15 @@ import {
 } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
-import { expectNoAxeViolations, render, screen, userEvent, waitFor, within } from '@rovo/testing';
+import {
+  cleanup,
+  expectNoAxeViolations,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '@rovo/testing';
 import {
   API,
   authHandlers,
@@ -106,6 +114,7 @@ function delivery(over: Partial<AdminDelivery> = {}): AdminDelivery {
     deliveredAt: null,
     createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     version: 1,
+    undeliverableRequest: null,
     ...over,
   };
 }
@@ -209,6 +218,15 @@ function handlers(f: Fake) {
     http.post(`${API}/admin/deliveries/:id/unassign`, async ({ request }) => {
       f.bodies.unassign = await request.json();
       f.delivery = { ...f.delivery, status: 'UNASSIGNED', rider: null };
+      return HttpResponse.json(f.delivery);
+    }),
+    http.post(`${API}/admin/deliveries/:id/undeliverable/:verb`, async ({ request, params }) => {
+      f.bodies[String(params.verb)] = await request.json();
+      f.delivery = {
+        ...f.delivery,
+        undeliverableRequest: null,
+        ...(params.verb === 'confirm' ? { status: 'FAILED', orderStatus: 'UNDELIVERABLE' } : {}),
+      };
       return HttpResponse.json(f.delivery);
     }),
   ];
@@ -453,5 +471,74 @@ describe('admin dispatch board', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Unassign' }));
     await waitFor(() => expect(fake.bodies.unassign).toEqual({ reason: 'Bike broke down' }));
     expect(await screen.findByRole('button', { name: 'Assign order RV-1042' })).toBeInTheDocument();
+  });
+
+  it('takes a partner who broke down offline when unassigning', async () => {
+    const user = userEvent.setup();
+    fake.delivery = delivery({
+      status: 'AT_RESTAURANT',
+      rider: { id: 'rdr_far', name: 'Yadagiri', phone: null },
+    });
+    renderAt('/dispatch');
+    await user.click(
+      await screen.findByRole('button', { name: 'Unassign order RV-1042' }, { timeout: 5000 }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Reason'), 'Accident');
+    await user.click(within(dialog).getByRole('checkbox', { name: /can't carry on/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Unassign' }));
+    await waitFor(() =>
+      expect(fake.bodies.unassign).toEqual({ reason: 'Accident', riderOffline: true }),
+    );
+  });
+
+  it("marks a delivery the partner can't hand over and answers it (axe)", async () => {
+    const user = userEvent.setup();
+    const stuck = () =>
+      delivery({
+        status: 'AT_DROP',
+        orderStatus: 'PICKED_UP',
+        rider: { id: 'rdr_far', name: 'Yadagiri', phone: '+919999900024' },
+        undeliverableRequest: {
+          reasonCode: 'CUSTOMER_UNREACHABLE',
+          note: 'Nobody opens the gate',
+          requestedAt: new Date(Date.now() - 7 * 60_000).toISOString(),
+          callAttempts: 2,
+          atDropAt: new Date(Date.now() - 20 * 60_000).toISOString(),
+        },
+      });
+    fake.delivery = stuck();
+    renderAt('/dispatch');
+    expect(await screen.findByText("Can't deliver", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText("Customer can't be reached at the address")).toBeInTheDocument();
+    expect(screen.getByText('“Nobody opens the gate”')).toBeInTheDocument();
+    expect(screen.getByText(/2 calls to the customer/)).toBeInTheDocument();
+    expect(screen.getByText('Waiting more than 5 minutes')).toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Try order RV-1042 again' }));
+    let dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByLabelText('Message to the delivery partner'),
+      'They are coming down',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(fake.bodies.reject).toEqual({ note: 'They are coming down' }));
+    await waitFor(() => expect(screen.queryByText("Can't deliver")).not.toBeInTheDocument());
+
+    cleanup();
+    fake.delivery = stuck();
+    renderAt('/dispatch');
+    await user.click(
+      await screen.findByRole('button', { name: 'Close order RV-1042 as undeliverable' }),
+    );
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Whose fault is it?')).toHaveValue('CUSTOMER');
+    expect(within(dialog).getByText(/paid as if the order was delivered/)).toBeInTheDocument();
+    await expectNoAxeViolations();
+    await user.click(within(dialog).getByRole('button', { name: 'Close as undeliverable' }));
+    await waitFor(() =>
+      expect(fake.bodies.confirm).toEqual({ faultParty: 'CUSTOMER', note: null }),
+    );
   });
 });

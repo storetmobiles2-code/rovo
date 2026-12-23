@@ -10,6 +10,7 @@ import {
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
 import {
+  cleanup,
   expectNoAxeViolations,
   fireEvent,
   render,
@@ -30,6 +31,12 @@ import {
 } from '@rovo/testing/msw';
 import { reportCsv, todayInIndia } from '../reports/csv';
 import { createAdminRouter } from '../router';
+
+const problem = (status: number, code: string) =>
+  HttpResponse.json(
+    { type: `/problems/${code.toLowerCase()}`, title: code, status, code },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
 
 const inr = (amountPaise: number) => ({ amountPaise, currency: 'INR' as const });
 
@@ -53,7 +60,7 @@ function row(over: Partial<AdminOrderRow> = {}): AdminOrderRow {
   };
 }
 
-function order(): AdminOrder {
+function order(over: Partial<AdminOrder> = {}): AdminOrder {
   return {
     ...row({
       status: 'DELIVERED',
@@ -62,6 +69,13 @@ function order(): AdminOrder {
     }),
     cancelReasonCode: null,
     cancelledByRole: null,
+    cancelNote: null,
+    faultParty: null,
+    restaurantOwed: null,
+    customerId: 'usr_1',
+    customerCodOff: false,
+    deliveryId: 'dlv_1',
+    undeliverableRequest: null,
     customerNote: 'Less spicy please',
     items: [
       { name: 'Chicken Dum Biryani', variantName: null, quantity: 1, lineTotal: inr(30_000) },
@@ -81,6 +95,7 @@ function order(): AdminOrder {
         toStatus: 'PLACED',
         actorType: 'CUSTOMER',
         reasonCode: null,
+        note: null,
         at: '2026-12-19T08:00:00Z',
       },
       {
@@ -88,6 +103,7 @@ function order(): AdminOrder {
         toStatus: 'ACCEPTED',
         actorType: 'RESTAURANT',
         reasonCode: null,
+        note: null,
         at: '2026-12-19T08:01:00Z',
       },
       {
@@ -95,6 +111,7 @@ function order(): AdminOrder {
         toStatus: 'DELIVERED',
         actorType: 'RIDER',
         reasonCode: null,
+        note: null,
         at: '2026-12-19T08:40:00Z',
       },
     ],
@@ -116,6 +133,7 @@ function order(): AdminOrder {
         sentAt: null,
       },
     ],
+    ...over,
   };
 }
 
@@ -151,25 +169,39 @@ function report(): DailyCashReport {
         delivered: 3,
         foodValue: inr(94_500),
         commission: inr(14_175),
-        owed: inr(80_325),
+        compensated: 1,
+        compensation: inr(30_000),
+        owed: inr(110_325),
       },
     ],
     totals: {
       codCollected: inr(114_300),
       handedIn: inr(50_000),
-      owedToRestaurants: inr(80_325),
+      owedToRestaurants: inr(110_325),
       commission: inr(14_175),
+      compensation: inr(30_000),
     },
   };
 }
 
+const AFTER: Record<string, AdminOrder['status']> = {
+  cancel: 'CANCELLED',
+  'accept-on-behalf': 'ACCEPTED',
+};
+
 let auth: FakeAuthState;
 let queries: string[];
+let current: AdminOrder;
+let bodies: Record<string, unknown>;
+let steppedUp: boolean;
 const server = setupMsw();
 
 beforeEach(() => {
   auth = createAuthState({ session: fixtures.admin() });
   queries = [];
+  current = order();
+  bodies = {};
+  steppedUp = true;
   server.use(
     ...authHandlers(auth),
     http.get(`${API}/admin/orders`, ({ request }) => {
@@ -191,7 +223,31 @@ beforeEach(() => {
       if (qs.get('q') === 'NOPE') return HttpResponse.json({ items: [] });
       return HttpResponse.json({ items: [row()] });
     }),
-    http.get(`${API}/admin/orders/:id`, () => HttpResponse.json(order())),
+    http.get(`${API}/admin/orders/:id`, () => HttpResponse.json(current)),
+    http.post(`${API}/admin/orders/:id/:action`, async ({ request, params }) => {
+      if (!steppedUp) return problem(401, 'STEP_UP_REQUIRED');
+      const action = String(params.action);
+      bodies[action] = await request.json();
+      current = { ...current, status: AFTER[action] ?? 'READY_FOR_PICKUP' };
+      return HttpResponse.json({
+        id: current.id,
+        code: current.code,
+        status: current.status,
+        version: 2,
+        cancelReasonCode: null,
+        faultParty: null,
+        restaurantOwed: null,
+      });
+    }),
+    http.post(`${API}/auth/admin/step-up`, () => {
+      steppedUp = true;
+      return HttpResponse.json({ stepUpExpiresAt: new Date(Date.now() + 300_000).toISOString() });
+    }),
+    http.post(`${API}/admin/users/:id/cod-status`, async ({ request, params }) => {
+      bodies.cod = { id: params.id, ...((await request.json()) as object) };
+      current = { ...current, customerCodOff: false };
+      return HttpResponse.json({ userId: 'usr_1', status: 'ENABLED', strikes: 0 });
+    }),
     http.get(`${API}/public/cities`, () =>
       HttpResponse.json([
         {
@@ -277,6 +333,173 @@ describe('order board', () => {
   });
 });
 
+function as(role: 'ADMIN_SUPPORT' | 'ADMIN_FINANCE' | 'ADMIN_OPS') {
+  auth.session = {
+    ...fixtures.admin(),
+    roles: [{ role, cityId: 'city_mbnr', restaurantId: null }],
+  };
+}
+
+describe('stepping in on an order', () => {
+  it('cancels with a reason, saying what the restaurant is paid (axe)', async () => {
+    const user = userEvent.setup();
+    current = order({ status: 'PREPARING', deliveryStatus: 'ASSIGNED', deliveredAt: null });
+    as('ADMIN_SUPPORT');
+    renderAt('/orders/ord_1');
+    await user.click(await screen.findByRole('button', { name: 'Cancel order' }));
+    expect(screen.queryByRole('button', { name: /for the restaurant/ })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel order RV-4K7M2P' });
+    const submit = within(dialog).getByRole('button', { name: 'Cancel order' });
+    await user.click(submit);
+    expect(within(dialog).getByText('This field is required.')).toBeInTheDocument();
+
+    const reason = within(dialog).getByRole('combobox', { name: /Reason/ });
+    await user.selectOptions(reason, 'RESTAURANT_CANNOT_FULFIL');
+    expect(within(dialog).getByLabelText('Whose fault is it?')).toHaveValue('RESTAURANT');
+    expect(within(dialog).getByText(/paid nothing/)).toBeInTheDocument();
+    await user.selectOptions(reason, 'CUSTOMER_REQUEST_AFTER_GRACE');
+    expect(within(dialog).getByText(/paid for it, without commission/)).toHaveTextContent(
+      /counts against the customer/,
+    );
+    await expectNoAxeViolations();
+    await user.click(submit);
+    expect(within(dialog).getByText('This field is required.')).toBeInTheDocument();
+    expect(bodies.cancel).toBeUndefined();
+    await user.type(within(dialog).getByLabelText('Note'), 'Asked by phone');
+    await user.click(submit);
+    await waitFor(() =>
+      expect(bodies.cancel).toEqual({
+        reasonCode: 'CUSTOMER_REQUEST_AFTER_GRACE',
+        faultParty: 'CUSTOMER',
+        refundPolicy: 'NONE',
+        note: 'Asked by phone',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('leaves an order that is out for delivery to ops, with a fresh code', async () => {
+    const user = userEvent.setup();
+    current = order({ status: 'PICKED_UP', deliveryStatus: 'PICKED_UP', deliveredAt: null });
+    steppedUp = false;
+    as('ADMIN_OPS');
+    renderAt('/orders/ord_1');
+    await user.click(await screen.findByRole('button', { name: 'Cancel order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel order RV-4K7M2P' });
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: /Reason/ }),
+      'RIDER_ACCIDENT',
+    );
+    await user.type(within(dialog).getByLabelText('Note'), 'Bike slipped');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel order' }));
+    const form = await screen.findByTestId('step-up-form');
+    expect(bodies.cancel).toBeUndefined();
+    await user.type(within(form).getByLabelText('Authenticator code'), '654321');
+    await user.click(within(form).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(bodies.cancel).toMatchObject({ faultParty: 'RIDER' }));
+  });
+
+  it('hides what a role may not do', async () => {
+    current = order({ status: 'PICKED_UP', deliveryStatus: 'PICKED_UP', deliveredAt: null });
+    as('ADMIN_SUPPORT');
+    renderAt('/orders/ord_1');
+    expect(await screen.findByRole('region', { name: 'Bill' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument();
+    cleanup();
+    current = order({ status: 'PLACED', deliveryStatus: null, deliveredAt: null });
+    as('ADMIN_FINANCE');
+    renderAt('/orders/ord_1');
+    expect(await screen.findByRole('region', { name: 'Bill' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Step in' })).not.toBeInTheDocument();
+  });
+
+  it('accepts and marks ready for a restaurant that agreed by phone', async () => {
+    const user = userEvent.setup();
+    current = order({ status: 'PLACED', deliveryStatus: null, deliveredAt: null });
+    renderAt('/orders/ord_1');
+    await user.click(await screen.findByRole('button', { name: 'Accept for the restaurant' }));
+    let dialog = await screen.findByRole('dialog');
+    const prep = within(dialog).getByLabelText('Minutes to prepare');
+    await user.clear(prep);
+    await user.type(prep, '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Accept for the restaurant' }));
+    expect(within(dialog).getByText('Enter 5 to 90 minutes.')).toBeInTheDocument();
+    await user.clear(prep);
+    await user.type(prep, '25');
+    await user.type(within(dialog).getByLabelText('Reason'), 'Owner agreed by phone');
+    await expectNoAxeViolations();
+    await user.click(within(dialog).getByRole('button', { name: 'Accept for the restaurant' }));
+    await waitFor(() =>
+      expect(bodies['accept-on-behalf']).toEqual({
+        prepTimeMinutes: 25,
+        reason: 'Owner agreed by phone',
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Mark ready for the restaurant' }));
+    dialog = await screen.findByRole('dialog', { name: 'Mark order RV-4K7M2P ready' });
+    await user.type(within(dialog).getByLabelText('Reason'), 'Food is packed');
+    await user.click(within(dialog).getByRole('button', { name: 'Mark ready for the restaurant' }));
+    await waitFor(() => expect(bodies['ready-on-behalf']).toEqual({ reason: 'Food is packed' }));
+  });
+
+  it('shows how a failed order was settled and lets cash be allowed again (axe)', async () => {
+    const user = userEvent.setup();
+    current = order({
+      status: 'UNDELIVERABLE',
+      deliveryStatus: 'FAILED',
+      deliveredAt: null,
+      cancelReasonCode: 'CUSTOMER_REFUSED',
+      cancelledByRole: 'ADMIN',
+      cancelNote: 'Refused at the door',
+      faultParty: 'CUSTOMER',
+      restaurantOwed: inr(26_775),
+      customerCodOff: true,
+    });
+    renderAt('/orders/ord_1');
+    expect(await screen.findByText('Customer refused the order')).toBeInTheDocument();
+    expect(screen.getByText('₹267.75')).toBeInTheDocument();
+    expect(screen.getByText('Refused at the door')).toBeInTheDocument();
+    await expectNoAxeViolations();
+    await user.click(screen.getByRole('button', { name: 'Allow cash again' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Reason'), 'Spoke to the customer');
+    await user.click(within(dialog).getByRole('button', { name: 'Allow cash again' }));
+    await waitFor(() =>
+      expect(bodies.cod).toEqual({
+        id: 'usr_1',
+        status: 'ENABLED',
+        reason: 'Spoke to the customer',
+      }),
+    );
+  });
+
+  it("puts a partner's open request in front of support", async () => {
+    current = order({
+      status: 'PICKED_UP',
+      deliveryStatus: 'AT_DROP',
+      deliveredAt: null,
+      undeliverableRequest: {
+        reasonCode: 'COD_PAYMENT_REFUSED',
+        note: null,
+        requestedAt: new Date().toISOString(),
+        callAttempts: 1,
+        atDropAt: null,
+      },
+    });
+    as('ADMIN_SUPPORT');
+    renderAt('/orders/ord_1');
+    const card = await screen.findByRole('region', { name: "Can't deliver: decide now" });
+    expect(within(card).getByText('Customer would not pay in cash')).toBeInTheDocument();
+    expect(within(card).getByText(/1 call to the customer/)).toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', { name: 'Close order RV-4K7M2P as undeliverable' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('daily cash report', () => {
   it('shows today for the city, what riders hold and what restaurants are owed', async () => {
     renderAt('/reports');
@@ -285,8 +508,9 @@ describe('daily cash report', () => {
     ).toBeInTheDocument();
     const restaurants = await screen.findByRole('region', { name: 'Restaurants' });
     expect(within(restaurants).getByText('Sri Sai Tiffins').closest('tr')).toHaveTextContent(
-      '₹803.25',
+      '₹1,103.25',
     );
+    expect(screen.getByText(/includes ₹300 for failed orders/)).toBeInTheDocument();
     const riders = screen.getByRole('region', { name: 'Delivery partners' });
     expect(within(riders).getByText('Ravi').closest('tr')).toHaveTextContent('₹262');
     expect(screen.getByText('5 placed, 1 cancelled')).toBeInTheDocument();
@@ -305,7 +529,7 @@ describe('daily cash report', () => {
   it('writes a CSV in rupees that a spreadsheet cannot run', () => {
     const csv = reportCsv(report(), (k) => k.split('.').pop()!);
     const lines = csv.trim().split('\r\n');
-    expect(lines[1]).toBe('"Sri Sai Tiffins","3","945.00","141.75","803.25"');
+    expect(lines[1]).toBe('"Sri Sai Tiffins","3","945.00","141.75","1","300.00","1103.25"');
     expect(lines.some((l) => l.startsWith(`"'=Saleem"`))).toBe(true);
   });
 });
