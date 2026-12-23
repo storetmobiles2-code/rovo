@@ -13,7 +13,7 @@ import {
   Money,
   RadioGroup,
 } from '@rovo/ui';
-import { formatTime } from '@rovo/utils';
+import { formatMoney, formatTime } from '@rovo/utils';
 import { Protected } from '../guard';
 import { errorMessage } from '../lib/errors';
 import { QueryState, Screen } from '../lib/screen';
@@ -37,6 +37,14 @@ const REJECT_REASONS = [
   'RESTAURANT_OTHER',
 ] as const;
 const PAUSE_CHOICES = [15, 30, 60];
+/** Reasons a customer picks when cancelling in the app; the outlet just hears that they did. */
+const CUSTOMER_CANCELS: ReadonlySet<string> = new Set([
+  'CUSTOMER_CHANGED_MIND',
+  'CUSTOMER_ORDERED_BY_MISTAKE',
+  'CUSTOMER_WRONG_ADDRESS',
+  'CUSTOMER_TAKING_TOO_LONG',
+  'CUSTOMER_OTHER',
+]);
 
 /** Live order inbox (doc 18 §3): new orders to accept, then preparing, ready and history. */
 export function InboxScreen() {
@@ -56,6 +64,7 @@ function Inbox({ outlet }: { outlet: PartnerRestaurant }) {
   // New orders are always polled, so the tab can show a count and the screen can acknowledge them.
   const fresh = usePartnerOrders(outlet.id, 'NEW');
   const current = usePartnerOrders(outlet.id, view, view !== 'NEW');
+  const cancelled = useJustCancelled(outlet.id);
   const list = view === 'NEW' ? fresh : current;
   const newCount = fresh.data?.items.length ?? 0;
   useAcknowledge(outlet.id, fresh.data?.items);
@@ -67,6 +76,24 @@ function Inbox({ outlet }: { outlet: PartnerRestaurant }) {
           <p className="text-sm">{t('inbox.paused')}</p>
         </Card>
       )}
+      {cancelled.orders.map((o) => (
+        <Card
+          key={o.id}
+          role="alert"
+          className="flex flex-col gap-2 border-danger"
+          data-testid={`inbox-cancelled-${o.code}`}
+        >
+          <p className="font-semibold">{t('inbox.justCancelled', { code: o.code })}</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            onClick={() => cancelled.dismiss(o.id)}
+          >
+            {t('inbox.gotIt')}
+          </Button>
+        </Card>
+      ))}
       <div role="group" aria-label={t('inbox.views')} className="flex gap-2 overflow-x-auto">
         {VIEWS.map((v) => (
           <Button
@@ -107,6 +134,26 @@ function Inbox({ outlet }: { outlet: PartnerRestaurant }) {
   );
 }
 
+/**
+ * Orders that were cancelled while this screen was open, until someone taps them away: an order
+ * that just disappears from the list would otherwise keep being cooked.
+ */
+function useJustCancelled(restaurantId: string) {
+  const history = usePartnerOrders(restaurantId, 'HISTORY').data?.items;
+  const [known, setKnown] = useState<ReadonlySet<string> | null>(null);
+  // Whatever had already ended when the screen opened is old news.
+  if (!known && history) setKnown(new Set(history.map((o) => o.id)));
+  const orders = !known
+    ? []
+    : (history ?? []).filter(
+        (o) =>
+          o.status === 'CANCELLED' &&
+          o.cancelReasonCode !== 'RESTAURANT_UNRESPONSIVE' &&
+          !known.has(o.id),
+      );
+  return { orders, dismiss: (id: string) => setKnown(new Set([...(known ?? []), id])) };
+}
+
 /** Acknowledges each new order once, the first time this screen shows it. */
 function useAcknowledge(restaurantId: string, orders: PartnerOrder[] | undefined) {
   const ack = useAckOrder(restaurantId);
@@ -125,6 +172,7 @@ function OrderCard({ order, outlet }: { order: PartnerOrder; outlet: PartnerRest
   const lang = i18n.language ?? 'en';
   const action = useOrderAction(outlet.id, order);
   const status = order.status;
+  const ended = status === 'CANCELLED' || status === 'UNDELIVERABLE';
 
   return (
     <Card className="flex flex-col gap-3" data-testid={`inbox-order-${order.code}`}>
@@ -178,13 +226,14 @@ function OrderCard({ order, outlet }: { order: PartnerOrder; outlet: PartnerRest
             )}
           </span>
         )}
-        {order.earnings?.net && (
+        {order.earnings?.net && !ended && (
           <span className="text-fg-muted">
             {t('inbox.youGet')} <Money value={order.earnings.net} />
           </span>
         )}
       </div>
 
+      {ended && <Closed order={order} />}
       {(status === 'ACCEPTED' || status === 'PREPARING') && order.readyBy && (
         <p className="text-sm" data-testid="inbox-ready-by">
           {t('inbox.readyBy', { time: formatTime(order.readyBy, lang) })}
@@ -212,6 +261,32 @@ function OrderCard({ order, outlet }: { order: PartnerOrder; outlet: PartnerRest
         </Button>
       )}
     </Card>
+  );
+}
+
+/** What happened to an order that ended early, and whether the outlet is paid for it. */
+function Closed({ order }: { order: PartnerOrder }) {
+  const { t, i18n } = useTranslation('restaurant');
+  const reason = order.cancelReasonCode ?? '';
+  const net = order.earnings?.net;
+  const why =
+    order.status !== 'CANCELLED'
+      ? ''
+      : CUSTOMER_CANCELS.has(reason)
+        ? t('inbox.closedReasons.customer')
+        : t(`inbox.closedReasons.${reason}`, { defaultValue: '' });
+  return (
+    <p className="rounded-md bg-surface-muted p-2 text-sm" data-testid="inbox-closed">
+      {[
+        t(`inbox.closed.${order.status}`),
+        why,
+        net && net.amountPaise > 0
+          ? t('inbox.closed.paid', { amount: formatMoney(net, i18n.language ?? 'en') })
+          : t('inbox.closed.unpaid'),
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
   );
 }
 

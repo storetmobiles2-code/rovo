@@ -5,11 +5,12 @@ import { isApiError, type RiderDelivery } from '@rovo/api-client';
 import { useFormatters, useTranslation } from '@rovo/i18n';
 import { Button, Card, Checkbox, ErrorState, SkeletonList } from '@rovo/ui';
 import { newIdempotencyKey } from '@rovo/utils';
-import { type Milestone, useMilestone, useRiderDelivery } from './api';
+import { type Milestone, useLogCall, useMilestone, useRiderDelivery } from './api';
 import { isGeoFailure } from './geo';
 import { Protected } from './guard';
 import { errorMessage } from './lib/errors';
 import { Screen } from './lib/screen';
+import { CantDeliver } from './undeliverable';
 
 const route = getRouteApi('/deliveries/$deliveryId');
 
@@ -59,10 +60,12 @@ function Flow({ delivery: d }: { delivery: RiderDelivery }) {
   const { t } = useTranslation(['rider', 'errors']);
   const fmt = useFormatters();
   const milestone = useMilestone(d);
+  const logCall = useLogCall(d.id);
   // One event id per step, reused on retry so a repeat is recognised by the server.
   const [eventId, setEventId] = useState(newIdempotencyKey);
   const [cashTaken, setCashTaken] = useState(false);
-  const next = NEXT[d.status];
+  // While the team decides on a failed handover, the order can't be marked delivered.
+  const next = d.undeliverable.request ? undefined : NEXT[d.status];
   const toPickup = d.status === 'ASSIGNED' || d.status === 'AT_RESTAURANT';
   const toDrop = d.status === 'PICKED_UP' || d.status === 'AT_DROP';
   const cod = d.cod.required ? d.cod.amount : null;
@@ -97,6 +100,7 @@ function Flow({ delivery: d }: { delivery: RiderDelivery }) {
             ? t('rider:delivery.cashNote', { amount: fmt.money(cod) })
             : t('rider:delivery.backHome')}
         </p>
+        {d.status === 'FAILED' && <p className="text-fg">{t('rider:delivery.failedNote')}</p>}
         <Link
           to="/"
           className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-4 font-semibold text-on-primary"
@@ -141,13 +145,14 @@ function Flow({ delivery: d }: { delivery: RiderDelivery }) {
           }
           phone={d.drop.contactPhone}
           callLabel={t('rider:delivery.callCustomer', { name: d.drop.customerFirstName })}
+          onCall={d.status === 'AT_DROP' ? () => logCall.mutate() : undefined}
           mapsHref={directions(d.drop.location)}
         />
       )}
       {cod && d.status !== 'AT_DROP' && (
         <p className="text-fg">{t('rider:delivery.codAhead', { amount: fmt.money(cod) })}</p>
       )}
-      {d.status === 'AT_DROP' && cod && (
+      {next && d.status === 'AT_DROP' && cod && (
         <Card className="flex flex-col gap-2">
           <p className="text-xl font-semibold text-fg">
             {t('rider:delivery.collect', { amount: fmt.money(cod) })}
@@ -174,6 +179,8 @@ function Flow({ delivery: d }: { delivery: RiderDelivery }) {
           {t(`rider:delivery.action.${next}`)}
         </Button>
       )}
+      {d.status === 'AT_DROP' && <CantDeliver delivery={d} />}
+      {toPickup && <p className="text-sm text-fg-muted">{t('rider:delivery.pickupTrouble')}</p>}
     </>
   );
 }
@@ -208,6 +215,7 @@ function Place({
   note,
   phone,
   callLabel,
+  onCall,
   mapsHref,
 }: {
   heading: string;
@@ -216,6 +224,7 @@ function Place({
   note?: ReactNode;
   phone?: string | null;
   callLabel: string;
+  onCall?: () => void;
   mapsHref: string;
 }) {
   const { t } = useTranslation('rider');
@@ -233,7 +242,7 @@ function Place({
       {note && <p className="text-fg-muted">{note}</p>}
       <div className="mt-1 flex gap-2">
         {phone && (
-          <a href={`tel:${phone}`} className={action}>
+          <a href={`tel:${phone}`} onClick={onCall} className={action}>
             <Phone aria-hidden className="size-5" />
             {callLabel}
           </a>

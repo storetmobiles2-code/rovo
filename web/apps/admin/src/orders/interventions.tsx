@@ -263,7 +263,7 @@ function AcceptDialog({ order: o, onClose }: DialogProps) {
             />
           )}
         </Field>
-        {accept.error != null && (
+        {!!accept.error && (
           <p role="alert" className="font-medium text-danger">
             {failure(accept.error, t)}
           </p>

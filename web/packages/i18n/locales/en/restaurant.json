@@ -8,21 +8,51 @@
     "more": "More"
   },
   "screens": {
-    "outlets": { "title": "Choose your outlet" },
-    "start": { "title": "Start shift" },
-    "inbox": { "title": "Live orders" },
-    "orders": { "title": "Order history" },
-    "orderDetail": { "title": "Order details" },
-    "menu": { "title": "Menu" },
-    "menuItem": { "title": "Edit item" },
-    "availability": { "title": "Outlet status and stock" },
-    "hours": { "title": "Opening hours" },
-    "analytics": { "title": "Today and this week" },
-    "payouts": { "title": "Payouts" },
-    "payoutDetail": { "title": "Payout statement" },
-    "devices": { "title": "Order-receiver devices" },
-    "alerts": { "title": "Alert self-test" },
-    "help": { "title": "Help" }
+    "outlets": {
+      "title": "Choose your outlet"
+    },
+    "start": {
+      "title": "Start shift"
+    },
+    "inbox": {
+      "title": "Live orders"
+    },
+    "orders": {
+      "title": "Order history"
+    },
+    "orderDetail": {
+      "title": "Order details"
+    },
+    "menu": {
+      "title": "Menu"
+    },
+    "menuItem": {
+      "title": "Edit item"
+    },
+    "availability": {
+      "title": "Outlet status and stock"
+    },
+    "hours": {
+      "title": "Opening hours"
+    },
+    "analytics": {
+      "title": "Today and this week"
+    },
+    "payouts": {
+      "title": "Payouts"
+    },
+    "payoutDetail": {
+      "title": "Payout statement"
+    },
+    "devices": {
+      "title": "Order-receiver devices"
+    },
+    "alerts": {
+      "title": "Alert self-test"
+    },
+    "help": {
+      "title": "Help"
+    }
   },
   "onboarding": {
     "title": "Partner with rovo",
@@ -329,6 +359,26 @@
       "REJECTED": "Rejected",
       "CANCELLED": "Cancelled",
       "UNDELIVERABLE": "Not delivered"
+    },
+    "justCancelled": "Order {{code}} was cancelled. If you are preparing it, stop now.",
+    "gotIt": "OK, got it",
+    "closed": {
+      "CANCELLED": "This order was cancelled.",
+      "UNDELIVERABLE": "The rider couldn't hand this order to the customer. The food won't come back to you.",
+      "paid": "You are still paid {{amount}} for it.",
+      "unpaid": "There is no payment for this order."
+    },
+    "closedReasons": {
+      "RESTAURANT_UNRESPONSIVE": "It wasn't accepted in time.",
+      "RESTAURANT_CANNOT_FULFIL": "Your outlet couldn't make it.",
+      "NO_RIDER_AVAILABLE": "No rider was free.",
+      "ZONE_PAUSED": "Deliveries in the area were stopped.",
+      "CUSTOMER_REQUEST_AFTER_GRACE": "The customer asked to cancel.",
+      "CUSTOMER_UNREACHABLE_BEFORE_PICKUP": "The customer couldn't be reached.",
+      "RIDER_ACCIDENT": "The rider had an accident.",
+      "FOOD_DAMAGED": "The food was damaged on the way.",
+      "DUPLICATE_ORDER": "It was a duplicate order.",
+      "customer": "The customer cancelled it."
     }
   }
 }

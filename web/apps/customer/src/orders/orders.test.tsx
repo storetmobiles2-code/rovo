@@ -121,6 +121,25 @@ describe('order tracking', () => {
     );
     expect(screen.queryByTestId('order-cod')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['CANCELLED', 'NO_RIDER_AVAILABLE', 'No rider was free to deliver this order'],
+    ['CANCELLED', 'ADMIN_OTHER', "This order was cancelled. You don't need to pay anything."],
+    ['UNDELIVERABLE', 'CUSTOMER_UNREACHABLE', "The rider couldn't reach you at the address"],
+    ['UNDELIVERABLE', 'RIDER_OTHER', "We couldn't deliver this order, so it is closed."],
+  ] as const)('says why an order ended: %s, %s', async (status, cancelReasonCode, text) => {
+    current = order({
+      status,
+      paymentStatus: 'COD_NOT_COLLECTED',
+      cancelReasonCode,
+      cancellable: { allowed: false },
+    });
+    renderAt(`/orders/${ORDER_ID}`);
+    expect(await screen.findByTestId('order-headline')).toHaveTextContent(text);
+    expect(screen.queryByTestId('order-cod')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument();
+    await expectNoAxeViolations();
+  });
 });
 
 describe('orders list', () => {

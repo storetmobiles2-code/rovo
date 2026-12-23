@@ -8,21 +8,51 @@
     "more": "మరిన్ని"
   },
   "screens": {
-    "outlets": { "title": "మీ అవుట్‌లెట్ ఎంచుకోండి" },
-    "start": { "title": "షిఫ్ట్ ప్రారంభించండి" },
-    "inbox": { "title": "లైవ్ ఆర్డర్లు" },
-    "orders": { "title": "ఆర్డర్ చరిత్ర" },
-    "orderDetail": { "title": "ఆర్డర్ వివరాలు" },
-    "menu": { "title": "మెనూ" },
-    "menuItem": { "title": "ఐటమ్ మార్చండి" },
-    "availability": { "title": "అవుట్‌లెట్ స్థితి మరియు స్టాక్" },
-    "hours": { "title": "తెరిచే సమయాలు" },
-    "analytics": { "title": "ఈరోజు మరియు ఈ వారం" },
-    "payouts": { "title": "చెల్లింపులు" },
-    "payoutDetail": { "title": "చెల్లింపు స్టేట్‌మెంట్" },
-    "devices": { "title": "ఆర్డర్ స్వీకరించే పరికరాలు" },
-    "alerts": { "title": "అలర్ట్ సెల్ఫ్-టెస్ట్" },
-    "help": { "title": "సహాయం" }
+    "outlets": {
+      "title": "మీ అవుట్‌లెట్ ఎంచుకోండి"
+    },
+    "start": {
+      "title": "షిఫ్ట్ ప్రారంభించండి"
+    },
+    "inbox": {
+      "title": "లైవ్ ఆర్డర్లు"
+    },
+    "orders": {
+      "title": "ఆర్డర్ చరిత్ర"
+    },
+    "orderDetail": {
+      "title": "ఆర్డర్ వివరాలు"
+    },
+    "menu": {
+      "title": "మెనూ"
+    },
+    "menuItem": {
+      "title": "ఐటమ్ మార్చండి"
+    },
+    "availability": {
+      "title": "అవుట్‌లెట్ స్థితి మరియు స్టాక్"
+    },
+    "hours": {
+      "title": "తెరిచే సమయాలు"
+    },
+    "analytics": {
+      "title": "ఈరోజు మరియు ఈ వారం"
+    },
+    "payouts": {
+      "title": "చెల్లింపులు"
+    },
+    "payoutDetail": {
+      "title": "చెల్లింపు స్టేట్‌మెంట్"
+    },
+    "devices": {
+      "title": "ఆర్డర్ స్వీకరించే పరికరాలు"
+    },
+    "alerts": {
+      "title": "అలర్ట్ సెల్ఫ్-టెస్ట్"
+    },
+    "help": {
+      "title": "సహాయం"
+    }
   },
   "onboarding": {
     "title": "rovo తో భాగస్వామి అవ్వండి",
@@ -329,6 +359,26 @@
       "REJECTED": "తిరస్కరించారు",
       "CANCELLED": "రద్దయింది",
       "UNDELIVERABLE": "డెలివరీ కాలేదు"
+    },
+    "justCancelled": "ఆర్డర్ {{code}} రద్దయింది. మీరు తయారు చేస్తుంటే ఇప్పుడే ఆపండి.",
+    "gotIt": "సరే, అర్థమైంది",
+    "closed": {
+      "CANCELLED": "ఈ ఆర్డర్ రద్దయింది.",
+      "UNDELIVERABLE": "రైడర్ ఈ ఆర్డర్‌ను కస్టమర్‌కు అందించలేకపోయారు. ఆహారం మీకు తిరిగి రాదు.",
+      "paid": "దీనికి మీకు {{amount}} చెల్లిస్తాం.",
+      "unpaid": "ఈ ఆర్డర్‌కు చెల్లింపు లేదు."
+    },
+    "closedReasons": {
+      "RESTAURANT_UNRESPONSIVE": "సమయానికి అంగీకరించలేదు.",
+      "RESTAURANT_CANNOT_FULFIL": "మీ అవుట్‌లెట్ దీన్ని తయారు చేయలేకపోయింది.",
+      "NO_RIDER_AVAILABLE": "రైడర్ అందుబాటులో లేరు.",
+      "ZONE_PAUSED": "ఈ ప్రాంతంలో డెలివరీలు ఆపారు.",
+      "CUSTOMER_REQUEST_AFTER_GRACE": "కస్టమర్ రద్దు చేయమని అడిగారు.",
+      "CUSTOMER_UNREACHABLE_BEFORE_PICKUP": "కస్టమర్‌ను సంప్రదించలేకపోయాం.",
+      "RIDER_ACCIDENT": "రైడర్‌కు ప్రమాదం జరిగింది.",
+      "FOOD_DAMAGED": "దారిలో ఆహారం పాడైంది.",
+      "DUPLICATE_ORDER": "ఇది రెండోసారి వచ్చిన ఆర్డర్.",
+      "customer": "కస్టమర్ రద్దు చేశారు."
     }
   }
 }

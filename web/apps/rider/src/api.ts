@@ -177,6 +177,53 @@ export function useMilestone(delivery: RiderDelivery) {
   });
 }
 
+/** Tells the team the order cannot be handed over; the delivery waits for their answer. */
+export function useReportUndeliverable(deliveryId: string) {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<
+    RiderDelivery,
+    ApiError,
+    { reasonCode: string; note: string | null; key: string }
+  >({
+    mutationFn: ({ reasonCode, note, key }) =>
+      unwrap(
+        api.POST('/rider/deliveries/{deliveryId}/undeliverable-requests', {
+          params: { path: { deliveryId }, header: idempotencyHeaders(key) },
+          body: { reasonCode, note },
+        }),
+      ),
+    onSuccess: (next) => {
+      queryClient.setQueryData(qk.rider.delivery(next.id), next);
+      void queryClient.invalidateQueries({ queryKey: qk.rider.state() });
+    },
+    // A refusal means the delivery is not where this screen thinks it is.
+    onError: () => void queryClient.invalidateQueries({ queryKey: qk.rider.delivery(deliveryId) }),
+  });
+}
+
+/** Logs a tap on "call the customer" (never the number), which "doesn't answer" needs twice. */
+export function useLogCall(deliveryId: string) {
+  const { api } = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation<{ callAttempts: number }, ApiError, void>({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/rider/deliveries/{deliveryId}/call-attempts', {
+          params: {
+            path: { deliveryId },
+            header: idempotencyHeaders(newIdempotencyKey()),
+          },
+          body: { at: new Date().toISOString() },
+        }),
+      ),
+    onSuccess: ({ callAttempts }) =>
+      queryClient.setQueryData<RiderDelivery>(qk.rider.delivery(deliveryId), (d) =>
+        d ? { ...d, undeliverable: { ...d.undeliverable, callAttempts } } : d,
+      ),
+  });
+}
+
 export function useCash() {
   const { api } = useApiClient();
   return useQuery<RiderCash, ApiError>({

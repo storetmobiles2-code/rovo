@@ -345,7 +345,7 @@
       "REJECTED": "The restaurant couldn't take your order. You don't need to pay anything.",
       "CANCELLED": "This order was cancelled. You don't need to pay anything.",
       "CANCELLED_UNRESPONSIVE": "The restaurant didn't respond, so we cancelled this order. You don't need to pay anything.",
-      "UNDELIVERABLE": "We couldn't deliver this order. Our team will contact you.",
+      "UNDELIVERABLE": "We couldn't deliver this order, so it is closed. You don't need to pay anything.",
       "generic": "We're updating your order"
     },
     "step": {
@@ -355,6 +355,22 @@
       "READY_FOR_PICKUP": "Ready for pickup",
       "PICKED_UP": "On the way",
       "DELIVERED": "Delivered"
+    },
+    "cancelledBecause": {
+      "RESTAURANT_CANNOT_FULFIL": "The restaurant couldn't make this order, so we cancelled it. You don't need to pay anything.",
+      "NO_RIDER_AVAILABLE": "No rider was free to deliver this order, so we cancelled it. You don't need to pay anything.",
+      "ZONE_PAUSED": "We had to stop deliveries in your area, so we cancelled this order. You don't need to pay anything.",
+      "CUSTOMER_REQUEST_AFTER_GRACE": "We cancelled this order as you asked. You don't need to pay anything.",
+      "CUSTOMER_UNREACHABLE_BEFORE_PICKUP": "We couldn't reach you about this order, so we cancelled it. You don't need to pay anything.",
+      "RIDER_ACCIDENT": "Something went wrong on the way, so we cancelled this order. You don't need to pay anything.",
+      "FOOD_DAMAGED": "Your food was damaged on the way, so we cancelled this order. You don't need to pay anything.",
+      "DUPLICATE_ORDER": "This order was placed twice, so we cancelled one. You don't need to pay anything for it."
+    },
+    "undeliveredBecause": {
+      "CUSTOMER_UNREACHABLE": "The rider couldn't reach you at the address, so this order is closed. You don't need to pay anything.",
+      "CUSTOMER_REFUSED": "This order was not accepted at the door, so it is closed. You don't need to pay anything.",
+      "COD_PAYMENT_REFUSED": "This order was not paid for at the door, so it is closed.",
+      "WRONG_OR_INCOMPLETE_ADDRESS": "The rider couldn't find the address, so this order is closed. You don't need to pay anything. Please check your saved address."
     }
   }
 }
