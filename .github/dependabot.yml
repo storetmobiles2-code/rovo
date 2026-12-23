@@ -86,3 +86,20 @@ updates:
     commit-message:
       prefix: build
     labels: [dependencies, docker]
+
+  # --- Third-party images of the real server (deploy/compose/compose.server.yaml)
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+    labels: [dependencies, docker]
+    ignore:
+      # A new Postgres major version needs a data migration, not just a new image.
+      - dependency-name: "postgis/postgis"
+        update-types: ["version-update:semver-major"]

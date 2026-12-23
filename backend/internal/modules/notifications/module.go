@@ -8,6 +8,7 @@ package notifications
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -157,6 +158,17 @@ func (f FakeSMS) SendSMS(_ context.Context, toE164, templateID string, vars map[
 }
 
 var _ SMSSender = FakeSMS{}
+
+// NoSMS is the setup without an SMS provider (ROVO_SMS_PROVIDER=none, doc 34 §1). Sending is an
+// error, so a message that would be lost is noticed.
+type NoSMS struct{}
+
+// SendSMS always fails.
+func (NoSMS) SendSMS(context.Context, string, string, map[string]string) (string, error) {
+	return "", errors.New("notifications: no SMS provider is configured")
+}
+
+var _ SMSSender = NoSMS{}
 
 // FakePush records Web Push sends to the testhooks outbox.
 type FakePush struct{ Outbox *testhooks.Outbox }

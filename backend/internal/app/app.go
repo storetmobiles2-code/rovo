@@ -116,10 +116,22 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 
 	a := &App{Deps: deps, Outbox: &testhooks.Outbox{}, jobs: queue.NewRegistry(), work: opts.Worker}
 
-	sms := notifications.FakeSMS{Outbox: a.Outbox}
-	wa := newWhatsApp(cfg, a.Outbox)
+	// The outbox keeps login codes and messages in memory for tests; production records nothing.
+	outbox := a.Outbox
+	if cfg.IsProd() {
+		outbox = nil
+	}
+	var sms notifications.SMSSender = notifications.FakeSMS{Outbox: outbox}
+	if cfg.SMSProvider == "none" {
+		sms = notifications.NoSMS{}
+	}
+	var payment payments.Provider = payments.NewFakePA(cfg.FakePAWebhookSecret, "")
+	if cfg.PaymentProvider == "none" {
+		payment = payments.NoProvider{}
+	}
+	wa := newWhatsApp(cfg, outbox)
 	otp := otpSender{channel: "SMS", sms: sms, wa: wa, template: cfg.WhatsApp.LoginTemplate,
-		lang: cfg.WhatsApp.LoginLang, outbox: a.Outbox, logger: logger}
+		lang: cfg.WhatsApp.LoginLang, outbox: outbox, logger: logger}
 	if cfg.OTPChannel == "whatsapp" {
 		otp.channel = "WHATSAPP"
 	}
@@ -138,11 +150,11 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, opts Optio
 		pricing.New(deps),
 		promotions.New(deps),
 		ordering.New(deps),
-		payments.New(deps, payments.NewFakePA(cfg.FakePAWebhookSecret, "")),
+		payments.New(deps, payment),
 		dispatch.New(deps),
 		ledger.New(deps),
 		ratings.New(deps),
-		notifications.New(deps, sms, notifications.FakePush{Outbox: a.Outbox}, wa, notifications.AlertConfig{Enabled: cfg.WhatsApp.Alerts}),
+		notifications.New(deps, sms, notifications.FakePush{Outbox: outbox}, wa, notifications.AlertConfig{Enabled: cfg.WhatsApp.Alerts}),
 		support.New(deps),
 		adminaudit.New(deps),
 		reporting.New(deps),

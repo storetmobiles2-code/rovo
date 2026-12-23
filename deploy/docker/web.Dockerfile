@@ -12,7 +12,7 @@
 # this image is the local/demo equivalent of that edge.
 
 ARG NODE_VERSION=22
-ARG CADDY_VERSION=2.11
+ARG CADDY_VERSION=2.11.9
 
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm \
@@ -44,6 +44,17 @@ RUN set -eu; \
       test -f "apps/${app}/dist/index.html"; \
     done
 
+# Caddy with the rate limiting module the Caddyfile uses (doc 19 §6.11). Both versions are pinned;
+# Go checks the module against its public checksum database.
+FROM --platform=$BUILDPLATFORM caddy:${CADDY_VERSION}-builder AS caddy
+ARG CADDY_VERSION
+ARG CADDY_RATELIMIT_VERSION=v0.1.1-0.20260612195517-5625512f24f6
+ARG TARGETOS TARGETARCH
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build "v${CADDY_VERSION}" \
+      --with "github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_VERSION}" \
+      --output /out/caddy
+
 FROM caddy:${CADDY_VERSION}
 ARG VERSION=dev
 ARG COMMIT=unknown
@@ -54,6 +65,7 @@ LABEL org.opencontainers.image.title="rovo-web" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}"
 
+COPY --from=caddy /out/caddy /usr/bin/caddy
 COPY deploy/caddy/ /etc/caddy/
 COPY --from=build /src/web/apps/customer/dist/   /srv/customer/
 COPY --from=build /src/web/apps/restaurant/dist/ /srv/restaurant/
@@ -62,6 +74,11 @@ COPY --from=build /src/web/apps/admin/dist/      /srv/admin/
 
 RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
       || (echo "Caddyfile failed validation" >&2; exit 1)
+
+# Run as an ordinary user (Docker lets any user in a container listen on 80 and 443). New volumes
+# mounted on /data and /config take over this owner.
+RUN chown -R 65532:65532 /data /config
+USER 65532:65532
 
 EXPOSE 80 443
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \

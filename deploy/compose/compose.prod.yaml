@@ -11,6 +11,9 @@
 #
 # Secrets come from .env (generate with `make dev-keys`); the stack refuses to
 # start without them. Fake payment/SMS/push providers are used throughout.
+#
+# The real server uses this file plus compose.server.yaml, which refuses every
+# fake (docs/runbooks/server-setup.md).
 
 name: rovo
 
@@ -52,7 +55,8 @@ x-app-env: &app-env
   ROVO_COOKIE_SECURE: ${ROVO_PROD_COOKIE_SECURE:-false}
   ROVO_TRUSTED_ORIGIN_SECRET: ${ROVO_TRUSTED_ORIGIN_SECRET:?run make dev-keys}
   ROVO_PAYMENT_PROVIDER: ${ROVO_PAYMENT_PROVIDER:-fake}
-  ROVO_FAKEPA_WEBHOOK_SECRET: ${ROVO_FAKEPA_WEBHOOK_SECRET:?run make dev-keys}
+  # Only the fake payment provider needs it; the API refuses to start without it then.
+  ROVO_FAKEPA_WEBHOOK_SECRET: ${ROVO_FAKEPA_WEBHOOK_SECRET:-}
   ROVO_SMS_PROVIDER: ${ROVO_SMS_PROVIDER:-fake}
   ROVO_OTP_PRIMARY: ${ROVO_OTP_PRIMARY:-whatsapp}
   ROVO_WHATSAPP_PROVIDER: ${ROVO_WHATSAPP_PROVIDER:-fake}
@@ -67,6 +71,10 @@ x-app-env: &app-env
   ROVO_PUSH_VAPID_PUBLIC_KEY: ${ROVO_PUSH_VAPID_PUBLIC_KEY:-}
   ROVO_PUSH_VAPID_PRIVATE_KEY: ${ROVO_PUSH_VAPID_PRIVATE_KEY:-}
   ROVO_S3_ENDPOINT: http://minio:9000
+  # Browsers PUT photos to this host with presigned URLs; Caddy lets nothing else through. Set
+  # ROVO_UPLOADS_ORIGIN when the edge is on another port, e.g. http://uploads.rovo.localhost:8088
+  # (it is in the signature and in the CSP).
+  ROVO_S3_PRESIGN_ENDPOINT: ${ROVO_UPLOADS_ORIGIN:-${ROVO_SITE_SCHEME:-http}://uploads.${ROVO_DOMAIN:-rovo.localhost}}
   ROVO_S3_REGION: ${ROVO_S3_REGION:-ap-south-1}
   ROVO_S3_ACCESS_KEY: ${ROVO_S3_ACCESS_KEY:-rovo-dev}
   ROVO_S3_SECRET_KEY: ${ROVO_S3_SECRET_KEY:-rovo-dev-secret}
@@ -74,6 +82,21 @@ x-app-env: &app-env
   ROVO_S3_BUCKET_KYC: ${ROVO_S3_BUCKET_KYC:-kyc}
   ROVO_S3_PUBLIC_MEDIA_BASE_URL: /media
   ROVO_SMTP_ADDR: mailpit:1025
+  # Public company details on the legal, contact and help pages; empty shows "Not published yet"
+  # (docs/runbooks/legal-pages.md).
+  ROVO_LEGAL_NAME: ${ROVO_LEGAL_NAME:-}
+  ROVO_LEGAL_ADDRESS: ${ROVO_LEGAL_ADDRESS:-}
+  ROVO_LEGAL_CIN: ${ROVO_LEGAL_CIN:-}
+  ROVO_LEGAL_GSTIN: ${ROVO_LEGAL_GSTIN:-}
+  ROVO_LEGAL_FSSAI: ${ROVO_LEGAL_FSSAI:-}
+  ROVO_SUPPORT_PHONE: ${ROVO_SUPPORT_PHONE:-}
+  ROVO_SUPPORT_WHATSAPP: ${ROVO_SUPPORT_WHATSAPP:-}
+  ROVO_SUPPORT_EMAIL: ${ROVO_SUPPORT_EMAIL:-}
+  ROVO_SUPPORT_HOURS: ${ROVO_SUPPORT_HOURS:-}
+  ROVO_GRIEVANCE_NAME: ${ROVO_GRIEVANCE_NAME:-}
+  ROVO_GRIEVANCE_DESIGNATION: ${ROVO_GRIEVANCE_DESIGNATION:-}
+  ROVO_GRIEVANCE_PHONE: ${ROVO_GRIEVANCE_PHONE:-}
+  ROVO_GRIEVANCE_EMAIL: ${ROVO_GRIEVANCE_EMAIL:-}
   ROVO_LOG_LEVEL: ${ROVO_PROD_LOG_LEVEL:-info}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   # Only honoured by images built with BUILD_TAGS=testhooks (E2E); empty = off.
@@ -193,8 +216,8 @@ services:
       - no-new-privileges:true
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: ${ROVO_S3_ACCESS_KEY:-rovo-dev}
-      MINIO_ROOT_PASSWORD: ${ROVO_S3_SECRET_KEY:-rovo-dev-secret}
+      MINIO_ROOT_USER: ${ROVO_MINIO_ROOT_USER:-${ROVO_S3_ACCESS_KEY:-rovo-dev}}
+      MINIO_ROOT_PASSWORD: ${ROVO_MINIO_ROOT_PASSWORD:-${ROVO_S3_SECRET_KEY:-rovo-dev-secret}}
       MINIO_REGION: ${ROVO_S3_REGION:-ap-south-1}
       MINIO_BROWSER: "off"
     volumes:
@@ -216,8 +239,12 @@ services:
       minio:
         condition: service_healthy
     environment:
-      MINIO_ROOT_USER: ${ROVO_S3_ACCESS_KEY:-rovo-dev}
-      MINIO_ROOT_PASSWORD: ${ROVO_S3_SECRET_KEY:-rovo-dev-secret}
+      MINIO_ROOT_USER: ${ROVO_MINIO_ROOT_USER:-${ROVO_S3_ACCESS_KEY:-rovo-dev}}
+      MINIO_ROOT_PASSWORD: ${ROVO_MINIO_ROOT_PASSWORD:-${ROVO_S3_SECRET_KEY:-rovo-dev-secret}}
+      # The API's own key. When it is not the root key, minio-init.sh creates it with access to the
+      # two buckets only.
+      ROVO_S3_ACCESS_KEY: ${ROVO_S3_ACCESS_KEY:-rovo-dev}
+      ROVO_S3_SECRET_KEY: ${ROVO_S3_SECRET_KEY:-rovo-dev-secret}
       ROVO_S3_BUCKET_MEDIA: ${ROVO_S3_BUCKET_MEDIA:-media}
       ROVO_S3_BUCKET_KYC: ${ROVO_S3_BUCKET_KYC:-kyc}
     volumes:
@@ -270,6 +297,9 @@ services:
       ROVO_API_UPSTREAM: api:8080
       ROVO_API_HEALTH_UPSTREAM: api:9090
       ROVO_MEDIA_UPSTREAM: minio:9000
+      ROVO_UPLOADS_ORIGIN: ${ROVO_UPLOADS_ORIGIN:-${ROVO_SITE_SCHEME:-http}://uploads.${ROVO_DOMAIN:-rovo.localhost}}
+      ROVO_EDGE_RATE_LIMITS: ${ROVO_EDGE_RATE_LIMITS:-off}
+      ROVO_ADMIN_ALLOWED_IPS: ${ROVO_ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
     # Mount the repo Caddyfile over the baked one (edit without rebuilding).
     volumes:
       - ../caddy:/etc/caddy:ro

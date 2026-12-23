@@ -1,0 +1,8 @@
+# ROVO_EDGE_RATE_LIMITS=on: photo uploads per address (a full menu is about 100 photos).
+rate_limit {
+	zone uploads {
+		key {remote_host}
+		events 300
+		window 5m
+	}
+}
