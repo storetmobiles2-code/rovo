@@ -1,5 +1,8 @@
 # Runbook: Deploy a release
 
+> **The real server** is run with the `rovo` command: [server-operations.md](server-operations.md).
+> This page is about the local production-like stack and the later cloud setup.
+
 How a release reaches the running stack. Based on `docs/planning/22-deployment-architecture.md`
 §8 and `docs/planning/21-cicd-strategy.md`. Migrations are **expand/contract**,
 so a new release is always compatible with the previous one and rollback does

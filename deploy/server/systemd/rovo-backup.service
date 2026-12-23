@@ -1,0 +1,12 @@
+[Unit]
+Description=rovo: back up the database and photos, on and off this server
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/var/lib/rovo/release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rovo backup
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

@@ -1,0 +1,11 @@
+[Unit]
+Description=rovo: check the server and send alerts
+After=docker.service
+ConditionPathExists=/var/lib/rovo/release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rovo monitor
+TimeoutStartSec=3min
+# One run a minute: log only what the checks print, not every start and stop.
+LogLevelMax=notice
