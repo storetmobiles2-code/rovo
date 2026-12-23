@@ -17,7 +17,6 @@ import (
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/httpx"
-	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
 )
 
 // Service is the users module's public API (charter §5).
@@ -189,8 +188,6 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	s.registerUploadRoutes(mux)
 	mux.Handle("POST /api/v1/admin/users/{id}/cod-status", s.handleCODStatus)
 }
-
-func (s *service) registerJobs(_ *queue.Registry, _ *app.Deps) {}
 
 func (s *service) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	p := httpx.Principal(r)

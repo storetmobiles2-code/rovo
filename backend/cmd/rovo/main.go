@@ -59,6 +59,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// After the first signal, restore the default handling so a second Ctrl-C ends a slow drain.
+	context.AfterFunc(ctx, stop)
 
 	var runErr error
 	switch cmd {
@@ -189,6 +191,8 @@ func runSeed(ctx context.Context, cfg *config.Config, logger *slog.Logger) error
 // drains connections. The public mux carries the platform middleware chain; feature
 // routes are added by module registration through the composition root (internal/app).
 func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, api, worker bool) error {
+	ctx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
 	pool, err := db.NewPool(ctx, cfg.DatabaseURL, db.Options{
 		MaxConns:         10,
 		StatementTimeout: 5 * time.Second,
@@ -246,24 +250,40 @@ func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, ap
 		logger.Info("worker enabled", "working_jobs", application.Working())
 	}
 
+	var runErr error
 	select {
-	case err := <-errCh:
-		return err
+	case runErr = <-errCh:
+		logger.Error("listener failed; shutting down", "err", runErr)
 	case <-ctx.Done():
 		logger.Info("shutdown signal received; draining")
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
+	// Stop in this order: requests, then jobs and the LISTEN loop, then the internal listener. The
+	// pool closes last (the deferred Close above), when nothing uses it any more.
+	cancelRun()
+	httpCtx, cancelHTTP := context.WithTimeout(context.Background(), httpDrainTimeout)
+	defer cancelHTTP()
 	if publicSrv != nil {
-		_ = publicSrv.Shutdown(shutdownCtx)
+		_ = publicSrv.Shutdown(httpCtx)
 	}
-	_ = internalSrv.Shutdown(shutdownCtx)
-	if err := application.Stop(shutdownCtx); err != nil {
-		logger.Warn("river stop", "err", err)
+	jobsCtx, cancelJobs := context.WithTimeout(context.Background(), jobDrainTimeout)
+	defer cancelJobs()
+	if err := application.Stop(jobsCtx); err != nil {
+		logger.Warn("background work did not stop cleanly", "err", err)
 	}
-	return nil
+	internalCtx, cancelInternal := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancelInternal()
+	_ = internalSrv.Shutdown(internalCtx)
+	logger.Info("shutdown complete")
+	return runErr
 }
+
+// Drain budgets. They stay inside the container stop grace periods: 30 s for api, 120 s for the
+// worker (doc 22 §5).
+const (
+	httpDrainTimeout = 15 * time.Second
+	jobDrainTimeout  = 90 * time.Second
+)
 
 func serverRole(api, worker bool) string {
 	switch {
