@@ -123,6 +123,9 @@ export type Money = Schemas['Money'];
 // Admin order board and daily cash report — launch plan step 4.
 export type AdminOrderRow = Schemas['AdminOrderRow'];
 export type AdminOrder = Schemas['AdminOrder'];
+export type AdminOrderResult = Schemas['AdminOrderResult'];
+export type FaultParty = Schemas['FaultParty'];
+export type UndeliverableRequest = Schemas['UndeliverableRequest'];
 export type AdminOrderView = NonNullable<
   NonNullable<operations['adminListOrders']['parameters']['query']>['view']
 >;

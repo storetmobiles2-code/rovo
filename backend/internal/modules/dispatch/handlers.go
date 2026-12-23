@@ -48,6 +48,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("GET /api/v1/admin/deliveries", ad(s.handleAdminDeliveries))
 	mux.Handle("POST /api/v1/admin/deliveries/{deliveryId}/assign", ad(s.handleAssign))
 	mux.Handle("POST /api/v1/admin/deliveries/{deliveryId}/unassign", ad(s.handleUnassign))
+	s.registerUndeliverableRoutes(mux)
 	s.registerDocumentRoutes(mux)
 }
 
@@ -364,13 +365,18 @@ func (s *service) handleAssign(w http.ResponseWriter, r *http.Request, p *auth.P
 	})
 }
 
+type unassignBody struct {
+	Reason       string `json:"reason"`
+	RiderOffline bool   `json:"riderOffline"`
+}
+
 func (s *service) handleUnassign(w http.ResponseWriter, r *http.Request, p *auth.Principal) {
 	s.deliveryCommand(w, r, func(id uuid.UUID) (AdminDelivery, error) {
-		in, err := httpx.DecodeJSON[reasonBody](w, r, maxBody)
+		in, err := httpx.DecodeJSON[unassignBody](w, r, maxBody)
 		if err != nil {
 			return AdminDelivery{}, err
 		}
-		return s.Unassign(r.Context(), p, id, in.Reason)
+		return s.Unassign(r.Context(), p, id, in.Reason, in.RiderOffline)
 	})
 }
 

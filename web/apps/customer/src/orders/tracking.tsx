@@ -63,10 +63,15 @@ function OrderView({ order }: { order: Order }) {
     return hit ? formatTime(hit.at, lang) : undefined;
   };
   const address = order.deliveryAddress as Record<string, string | null | undefined> | undefined;
-  const headlineKey =
+  // An order that ended early says why, when the reason is one the customer should hear.
+  const because =
     status === 'CANCELLED' && order.cancelReasonCode === 'RESTAURANT_UNRESPONSIVE'
-      ? 'CANCELLED_UNRESPONSIVE'
-      : status;
+      ? 'orders.headline.CANCELLED_UNRESPONSIVE'
+      : status === 'CANCELLED'
+        ? `orders.cancelledBecause.${order.cancelReasonCode}`
+        : status === 'UNDELIVERABLE'
+          ? `orders.undeliveredBecause.${order.cancelReasonCode}`
+          : null;
 
   return (
     <>
@@ -80,7 +85,11 @@ function OrderView({ order }: { order: Order }) {
           </Badge>
         </div>
         <p className="text-lg font-semibold">
-          {t([`orders.headline.${headlineKey}`, 'orders.headline.generic'])}
+          {t([
+            ...(because ? [because] : []),
+            `orders.headline.${status}`,
+            'orders.headline.generic',
+          ])}
         </p>
         {isLive(status) && order.etaAt && step >= 1 && (
           <p className="text-sm" data-testid="order-eta">

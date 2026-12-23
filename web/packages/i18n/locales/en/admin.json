@@ -591,8 +591,8 @@
     "saved": "Saved. {{name}} now holds {{amount}}."
   },
   "dispatch": {
-    "intro": "Orders the restaurant accepted that still need a delivery partner, oldest first.",
-    "empty": "Every open delivery has a partner.",
+    "intro": "Every order on its way through, oldest first. Orders that need a decision are marked.",
+    "empty": "No open deliveries right now.",
     "prepaid": "Paid online",
     "noPartner": "No partner yet",
     "assign": "Assign",
@@ -623,7 +623,9 @@
     "assigned": "Order {{code}} assigned to {{name}}",
     "unassignTitle": "Unassign order {{code}}",
     "unassignBody": "{{name}} is taken off this order and it goes back to unassigned.",
-    "unassigned": "Order {{code}} is unassigned again"
+    "unassigned": "Order {{code}} is unassigned again",
+    "unassignOffline": "They can't carry on",
+    "unassignOfflineHint": "Breakdown, accident or illness. This also takes them offline."
   },
   "orderStatus": {
     "PENDING_PAYMENT": "Awaiting payment",
@@ -665,7 +667,7 @@
   },
   "orderDetail": {
     "back": "All orders",
-    "cancelReason": "Why it was cancelled",
+    "cancelReason": "Why it was closed",
     "parties": "Who is involved",
     "restaurant": "Restaurant",
     "customer": "Customer",
@@ -717,11 +719,15 @@
       "rovo_order_on_the_way": "On the way",
       "rovo_order_delivered": "Delivered",
       "rovo_order_cancelled": "Order cancelled"
-    }
+    },
+    "cancelNote": "Note",
+    "fault": "Whose fault",
+    "restaurantGets": "The restaurant gets",
+    "closedBy": "Closed by"
   },
   "cashReport": {
     "title": "Daily cash report",
-    "intro": "Cash on delivery for one day: what riders collected and handed in, and what each restaurant is owed for its delivered orders.",
+    "intro": "Cash on delivery for one day: what riders collected and handed in, and what each restaurant is owed, including orders that failed after the food was prepared.",
     "city": "City",
     "date": "Day",
     "download": "Download CSV",
@@ -731,11 +737,12 @@
       "codCollected": "Cash collected",
       "handedIn": "Cash handed in",
       "owed": "Owed to restaurants",
-      "commission": "rovo commission {{amount}}"
+      "commission": "rovo commission {{amount}}",
+      "compensation": "includes {{amount}} for failed orders"
     },
     "restaurants": "Restaurants",
     "riders": "Delivery partners",
-    "noDeliveries": "No orders were delivered on this day.",
+    "noDeliveries": "No restaurant is owed anything for this day.",
     "noCash": "No cash was collected or handed in on this day.",
     "inHandNote": "Cash in hand is each partner's balance now, not at the end of the day.",
     "columns": {
@@ -748,7 +755,9 @@
       "deliveries": "Deliveries",
       "collected": "Collected",
       "handedIn": "Handed in",
-      "inHandNow": "In hand now"
+      "inHandNow": "In hand now",
+      "compensated": "Failed, still paid",
+      "compensation": "For failed orders"
     },
     "csv": {
       "restaurant": "Restaurant",
@@ -785,5 +794,101 @@
     "imageAlt": "{{doc}} filed by {{name}}",
     "rejectReason": "What should the partner fix?",
     "rejectHint": "The partner sees this note. At least 5 characters."
+  },
+  "faultParty": {
+    "CUSTOMER": "Customer",
+    "RESTAURANT": "Restaurant",
+    "RIDER": "Delivery partner",
+    "PLATFORM": "rovo",
+    "NONE": "Nobody"
+  },
+  "closeReasons": {
+    "CUSTOMER_CHANGED_MIND": "Customer changed their mind",
+    "CUSTOMER_ORDERED_BY_MISTAKE": "Ordered by mistake",
+    "CUSTOMER_WRONG_ADDRESS": "Customer gave the wrong address",
+    "CUSTOMER_TAKING_TOO_LONG": "Taking too long",
+    "CUSTOMER_OTHER": "Customer, other reason",
+    "CUSTOMER_ABANDONED_PAYMENT": "Payment not completed",
+    "RESTAURANT_UNRESPONSIVE": "Restaurant did not respond",
+    "PAYMENT_TIMEOUT": "Payment timed out",
+    "ITEMS_OUT_OF_STOCK": "Items out of stock",
+    "TOO_BUSY": "Kitchen too busy",
+    "CLOSING_SOON": "Closing soon",
+    "KITCHEN_ISSUE": "Kitchen problem",
+    "RESTAURANT_OTHER": "Restaurant, other reason",
+    "RESTAURANT_CANNOT_FULFIL": "Restaurant can't make the order",
+    "NO_RIDER_AVAILABLE": "No delivery partner available",
+    "ZONE_PAUSED": "Area paused",
+    "CUSTOMER_REQUEST_AFTER_GRACE": "Customer asked to cancel",
+    "CUSTOMER_UNREACHABLE_BEFORE_PICKUP": "Customer can't be reached",
+    "RIDER_ACCIDENT": "Delivery partner had an accident",
+    "FOOD_DAMAGED": "Food was damaged",
+    "FRAUD_SUSPECTED": "Suspected fraud",
+    "DUPLICATE_ORDER": "Duplicate order",
+    "ADMIN_OTHER": "Other reason",
+    "CUSTOMER_UNREACHABLE": "Customer can't be reached at the address",
+    "CUSTOMER_REFUSED": "Customer refused the order",
+    "COD_PAYMENT_REFUSED": "Customer would not pay in cash",
+    "WRONG_OR_INCOMPLETE_ADDRESS": "Wrong or incomplete address",
+    "UNSAFE_LOCATION": "Unsafe location",
+    "RIDER_OTHER": "Delivery partner, other reason"
+  },
+  "orderActions": {
+    "title": "Step in",
+    "cancel": "Cancel order",
+    "accept": "Accept for the restaurant",
+    "ready": "Mark ready for the restaurant",
+    "cancelTitle": "Cancel order {{code}}",
+    "cancelBody": "The customer and the restaurant are told on WhatsApp. A delivery partner on this order is freed.",
+    "cancelBodyPickedUp": "The food has left the restaurant. The customer is told on WhatsApp and the delivery partner is freed. No cash is collected.",
+    "fault": "Whose fault is it?",
+    "faultHint": "This decides what the restaurant is paid.",
+    "note": "Note",
+    "noteHint": "Kept in the audit log. The customer and the restaurant don't see it.",
+    "pays": {
+      "NOTHING": "The restaurant is paid nothing for this order.",
+      "FOOD": "The food was already being prepared, so the restaurant is paid for it, without commission.",
+      "AS_DELIVERED": "The restaurant is paid as if the order was delivered."
+    },
+    "strike": "This counts against the customer. After two, they can't pay by cash until someone allows it again.",
+    "keep": "Keep order",
+    "cancelled": "Order {{code}} is cancelled",
+    "acceptTitle": "Accept order {{code}} for the restaurant",
+    "acceptBody": "Only after the restaurant agreed, for example by phone.",
+    "prep": "Minutes to prepare",
+    "prepError": "Enter 5 to 90 minutes.",
+    "reason": "Reason",
+    "reasonHint": "Kept in the audit log. 3 to 500 characters.",
+    "accepted": "Order {{code}} is accepted",
+    "readyTitle": "Mark order {{code}} ready",
+    "readyBody": "Only after the restaurant said the food is ready.",
+    "readyDone": "Order {{code}} is ready for pickup",
+    "codOff": "Cash on delivery is off for this customer after repeated failed orders, so they can't order until it is allowed again.",
+    "codAllow": "Allow cash again",
+    "codTitle": "Allow cash on delivery again",
+    "codBody": "The customer's failed-order count goes back to zero.",
+    "codAllowed": "The customer can pay by cash again"
+  },
+  "undeliverable": {
+    "title": "Can't deliver: decide now",
+    "who": "{{name}} is with the customer and can't hand over this order.",
+    "reported": "Reported {{when}}",
+    "calls_one": "{{count}} call to the customer",
+    "calls_other": "{{count}} calls to the customer",
+    "arrived": "at the address since {{time}}",
+    "late": "Waiting more than 5 minutes",
+    "badge": "Can't deliver",
+    "retry": "Try again",
+    "retryFor": "Try order {{code}} again",
+    "close": "Close as undeliverable",
+    "closeFor": "Close order {{code}} as undeliverable",
+    "retryTitle": "Ask for another try at {{code}}",
+    "retryBody": "Call the customer first. The delivery partner sees your message and can hand over the order.",
+    "retryMessage": "Message to the delivery partner",
+    "retryHint": "3 to 500 characters, for example \"They are coming down now\".",
+    "retried": "The delivery partner was asked to try {{code}} again",
+    "closeTitle": "Close order {{code}} as undeliverable",
+    "closeBody": "The delivery ends, the partner is free for other orders and no cash is collected. This can't be undone.",
+    "closed": "Order {{code}} is closed as undeliverable"
   }
 }

@@ -118,6 +118,13 @@ function delivery(over: Partial<RiderDelivery> = {}): RiderDelivery {
     requiresDeliveryCode: false,
     distanceM: 2400,
     milestones: [],
+    undeliverable: {
+      request: null,
+      reply: null,
+      callAttempts: 0,
+      callsRequired: 2,
+      waitUntil: null,
+    },
     ...over,
   };
 }
@@ -540,6 +547,118 @@ describe('a delivery', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "The restaurant hasn't started this order yet.",
     );
+  });
+});
+
+describe("can't deliver", () => {
+  const atDoor = (over: Partial<RiderDelivery['undeliverable']> = {}) =>
+    delivery({
+      status: 'AT_DROP',
+      undeliverable: { ...delivery().undeliverable, ...over },
+      drop: { ...delivery().drop, contactPhone: '+919876543210' },
+    });
+
+  it('asks for two calls and a wait before "doesn\'t answer", then waits for the team (axe)', async () => {
+    let d = atDoor({ waitUntil: new Date(Date.now() - 1000).toISOString() });
+    let reported: unknown;
+    let calls = 0;
+    server.use(
+      http.get(`${API}/rider/deliveries/:id`, () => HttpResponse.json(d)),
+      http.post(`${API}/rider/deliveries/:id/call-attempts`, () => {
+        calls += 1;
+        d = atDoor({ ...d.undeliverable, callAttempts: calls });
+        return HttpResponse.json({ callAttempts: calls });
+      }),
+      http.post(`${API}/rider/deliveries/:id/undeliverable-requests`, async ({ request }) => {
+        reported = await request.json();
+        d = atDoor({
+          ...d.undeliverable,
+          request: {
+            reasonCode: 'CUSTOMER_UNREACHABLE',
+            note: null,
+            requestedAt: new Date().toISOString(),
+          },
+        });
+        return HttpResponse.json(d);
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt('/deliveries/dlv_1');
+    await user.click(await screen.findByRole('button', { name: "Can't deliver" }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const send = screen.getByRole('button', { name: 'Tell the rovo team' });
+    await user.click(send);
+    expect(screen.getByText('Choose a reason.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: "Customer doesn't answer" }));
+    expect(send).toBeDisabled();
+    expect(screen.getByText(/0 of 2 calls made/)).toBeInTheDocument();
+    await expectNoAxeViolations();
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+    const call = screen.getByRole('link', { name: 'Call Lakshmi' });
+    await user.click(call);
+    await user.click(call);
+    await waitFor(() => expect(calls).toBe(2));
+    await user.click(screen.getByRole('button', { name: "Can't deliver" }));
+    await user.click(await screen.findByRole('radio', { name: "Customer doesn't answer" }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Tell the rovo team' })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Tell the rovo team' }));
+    expect(
+      await screen.findByRole('heading', { name: 'The rovo team is checking' }),
+    ).toBeInTheDocument();
+    expect(reported).toEqual({ reasonCode: 'CUSTOMER_UNREACHABLE', note: null });
+    expect(screen.queryByRole('button', { name: 'Mark delivered' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await expectNoAxeViolations();
+  });
+
+  it('needs a note for an unsafe place and says how long to wait', async () => {
+    server.use(
+      http.get(`${API}/rider/deliveries/:id`, () =>
+        HttpResponse.json(
+          atDoor({
+            callAttempts: 2,
+            waitUntil: new Date(Date.now() + 5 * 60_000).toISOString(),
+          }),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt('/deliveries/dlv_1');
+    await user.click(await screen.findByRole('button', { name: "Can't deliver" }));
+    await user.click(await screen.findByRole('radio', { name: "Customer doesn't answer" }));
+    expect(screen.getByText(/^Wait at the address until/)).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: "This place isn't safe" }));
+    await user.click(screen.getByRole('button', { name: 'Tell the rovo team' }));
+    expect(screen.getByText('Tell us what happened.')).toBeInTheDocument();
+  });
+
+  it("shows the team's answer and lets the partner deliver again", async () => {
+    server.use(
+      http.get(`${API}/rider/deliveries/:id`, () =>
+        HttpResponse.json(atDoor({ reply: 'They are coming down now' })),
+      ),
+    );
+    renderAt('/deliveries/dlv_1');
+    expect(
+      await screen.findByText('The rovo team says: They are coming down now'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark delivered' })).toBeInTheDocument();
+  });
+
+  it('says no cash is counted once the delivery is closed', async () => {
+    server.use(
+      http.get(`${API}/rider/deliveries/:id`, () =>
+        HttpResponse.json(delivery({ status: 'FAILED' })),
+      ),
+    );
+    renderAt('/deliveries/dlv_1');
+    expect(
+      await screen.findByText('This delivery is closed as not delivered.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No cash is counted for this order/)).toBeInTheDocument();
   });
 });
 

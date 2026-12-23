@@ -1175,7 +1175,7 @@ components:
             deliveryCode: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
     RiderDelivery:
       type: object
-      required: [id, orderId, orderCode, status, version, pickup, drop, cod, requiresDeliveryCode, distanceM, milestones]
+      required: [id, orderId, orderCode, status, version, pickup, drop, cod, requiresDeliveryCode, distanceM, milestones, undeliverable]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         orderId: { $ref: '#/components/schemas/Uuid' }
@@ -1223,6 +1223,46 @@ components:
             properties:
               status: { $ref: '#/components/schemas/DeliveryStatus' }
               at: { $ref: '#/components/schemas/Timestamp' }
+        undeliverable:
+          type: object
+          description: Where a handover that is not working out stands (at the customer only).
+          required: [request, reply, callAttempts, callsRequired, waitUntil]
+          properties:
+            request: { oneOf: [ { $ref: '#/components/schemas/UndeliverableRequest' }, { type: 'null' } ] }
+            reply: { type: [string, 'null'], description: What the rovo team said when they asked for another try }
+            callAttempts: { type: integer }
+            callsRequired: { type: integer, description: Calls to make before reporting CUSTOMER_UNREACHABLE }
+            waitUntil: { type: [string, 'null'], format: date-time, description: CUSTOMER_UNREACHABLE is refused before this time }
+    UndeliverableRequest:
+      type: object
+      required: [reasonCode, note, requestedAt]
+      properties:
+        reasonCode: { type: string }
+        note: { type: [string, 'null'] }
+        requestedAt: { $ref: '#/components/schemas/Timestamp' }
+    AdminUndeliverableRequest:
+      type: object
+      description: A rider's open request to give up on a delivery, for ops or support to decide.
+      required: [reasonCode, note, requestedAt, callAttempts, atDropAt]
+      properties:
+        reasonCode: { type: string }
+        note: { type: [string, 'null'] }
+        requestedAt: { $ref: '#/components/schemas/Timestamp' }
+        callAttempts: { type: integer }
+        atDropAt: { type: [string, 'null'], format: date-time }
+    FaultParty: { type: string, enum: [CUSTOMER, RESTAURANT, RIDER, PLATFORM, NONE] }
+    AdminOrderResult:
+      type: object
+      description: Where an order stands after an ops command. It carries no customer details.
+      required: [id, code, status, version, cancelReasonCode, faultParty, restaurantOwed]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        code: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        version: { type: integer }
+        cancelReasonCode: { type: [string, 'null'] }
+        faultParty: { oneOf: [ { $ref: '#/components/schemas/FaultParty' }, { type: 'null' } ] }
+        restaurantOwed: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
     RiderAvailability:
       type: object
       required: [state, activeDeliveryCount, cashInHand, codBlocked]
@@ -1333,10 +1373,19 @@ components:
       allOf:
         - $ref: '#/components/schemas/AdminOrderRow'
         - type: object
-          required: [cancelReasonCode, cancelledByRole, customerNote, items, amounts, history, messages]
+          required: [cancelReasonCode, cancelledByRole, cancelNote, faultParty, restaurantOwed, customerId, customerCodOff, deliveryId, undeliverableRequest, customerNote, items, amounts, history, messages]
           properties:
             cancelReasonCode: { type: [string, 'null'] }
             cancelledByRole: { type: [string, 'null'] }
+            cancelNote: { type: [string, 'null'] }
+            faultParty: { oneOf: [ { $ref: '#/components/schemas/FaultParty' }, { type: 'null' } ] }
+            restaurantOwed:
+              description: What the restaurant gets for an order ops closed without a delivery.
+              oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
+            customerId: { $ref: '#/components/schemas/Uuid' }
+            customerCodOff: { type: boolean, description: Cash on delivery is switched off for this customer }
+            deliveryId: { oneOf: [ { $ref: '#/components/schemas/Uuid' }, { type: 'null' } ] }
+            undeliverableRequest: { oneOf: [ { $ref: '#/components/schemas/AdminUndeliverableRequest' }, { type: 'null' } ] }
             customerNote: { type: [string, 'null'] }
             items:
               type: array
@@ -1363,12 +1412,13 @@ components:
               type: array
               items:
                 type: object
-                required: [fromStatus, toStatus, actorType, reasonCode, at]
+                required: [fromStatus, toStatus, actorType, reasonCode, note, at]
                 properties:
                   fromStatus: { type: [string, 'null'] }
                   toStatus: { type: string }
                   actorType: { type: string }
                   reasonCode: { type: [string, 'null'] }
+                  note: { type: [string, 'null'] }
                   at: { $ref: '#/components/schemas/Timestamp' }
             messages:
               type: array
@@ -1415,22 +1465,25 @@ components:
           type: array
           items:
             type: object
-            required: [restaurantId, name, delivered, foodValue, commission, owed]
+            required: [restaurantId, name, delivered, foodValue, commission, compensated, compensation, owed]
             properties:
               restaurantId: { $ref: '#/components/schemas/Uuid' }
               name: { type: string }
               delivered: { type: integer }
               foodValue: { $ref: '#/components/schemas/Money' }
               commission: { $ref: '#/components/schemas/Money' }
-              owed: { $ref: '#/components/schemas/Money' }
+              compensated: { type: integer, description: 'Orders closed that day without a delivery that the restaurant is still paid for' }
+              compensation: { $ref: '#/components/schemas/Money', description: What it is owed for those orders }
+              owed: { $ref: '#/components/schemas/Money', description: foodValue - commission + compensation }
         totals:
           type: object
-          required: [codCollected, handedIn, owedToRestaurants, commission]
+          required: [codCollected, handedIn, owedToRestaurants, commission, compensation]
           properties:
             codCollected: { $ref: '#/components/schemas/Money' }
             handedIn: { $ref: '#/components/schemas/Money' }
             owedToRestaurants: { $ref: '#/components/schemas/Money' }
             commission: { $ref: '#/components/schemas/Money' }
+            compensation: { $ref: '#/components/schemas/Money' }
     RiderHistoryPage:
       type: object
       required: [items, nextCursor, summary]
@@ -1473,7 +1526,7 @@ components:
         nextCursor: { type: [string, 'null'] }
     AdminDelivery:
       type: object
-      required: [id, orderId, orderCode, orderStatus, status, version, cityId, restaurantName, dropPinCode, distanceM, cod, rider, createdAt, pickupLocation, total]
+      required: [id, orderId, orderCode, orderStatus, status, version, cityId, restaurantName, dropPinCode, distanceM, cod, rider, createdAt, pickupLocation, total, undeliverableRequest]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         orderId: { $ref: '#/components/schemas/Uuid' }
@@ -1509,6 +1562,7 @@ components:
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         pickupLocation: { $ref: '#/components/schemas/LatLng' }
         total: { $ref: '#/components/schemas/Money' }
+        undeliverableRequest: { oneOf: [ { $ref: '#/components/schemas/AdminUndeliverableRequest' }, { type: 'null' } ] }
     AdminDeliveryPage:
       type: object
       required: [items, nextCursor]
@@ -4289,7 +4343,11 @@ paths:
     post:
       operationId: requestUndeliverable
       tags: [Rider Deliveries]
-      summary: Request undeliverable (support approval required)
+      summary: Report that the order cannot be handed over (ops or support decide)
+      description: |
+        Only at the customer (AT_DROP). The delivery keeps its status with an open request until ops
+        confirm or ask for another try; "delivered" is refused meanwhile. CUSTOMER_UNREACHABLE needs
+        two logged calls and ten minutes at the address.
       parameters:
         - { $ref: '#/components/parameters/DeliveryIdPath' }
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -4301,11 +4359,42 @@ paths:
             schema: { $ref: '#/components/schemas/ReasonCodeRequest' }
       responses:
         '200':
-          description: Awaiting support
+          description: The delivery, with the open request
           content:
             application/json:
-              schema: { type: object, properties: { ticketId: { $ref: '#/components/schemas/Uuid' }, status: { type: string } } }
+              schema: { $ref: '#/components/schemas/RiderDelivery' }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /rider/deliveries/{deliveryId}/call-attempts:
+    post:
+      operationId: logCallAttempt
+      tags: [Rider Deliveries]
+      summary: Log a tap on "call the customer" (never the number)
+      parameters:
+        - { $ref: '#/components/parameters/DeliveryIdPath' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/XRovoClient' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                at: { type: string, format: date-time }
+                location: { $ref: '#/components/schemas/LatLng' }
+      responses:
+        '200':
+          description: Logged
+          content:
+            application/json:
+              schema: { type: object, required: [callAttempts], properties: { callAttempts: { type: integer } } }
+        '400': { $ref: '#/components/responses/Problem400' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
   /rider/history:
     get:
       operationId: getRiderHistory
@@ -4441,6 +4530,11 @@ paths:
       operationId: adminCancelOrder
       tags: [Admin Orders]
       summary: Ops cancel with fault attribution and refund policy (maker-checker above threshold)
+      description: |
+        Ops and support cancel before pickup; after pickup only ops, with a fresh step-up. The
+        delivery is cancelled and its rider freed. A cash order has nothing to refund, so
+        refundPolicy must be NONE. Leave restaurantCompensation out to follow the rules for the
+        fault party (doc 13 section 6.2); false withholds it.
       parameters:
         - { $ref: '#/components/parameters/OrderIdPath' }
         - { $ref: '#/components/parameters/IdempotencyKey' }
@@ -4455,25 +4549,27 @@ paths:
               required: [reasonCode, faultParty, refundPolicy]
               properties:
                 reasonCode: { type: string }
-                faultParty: { type: string, enum: [CUSTOMER, RESTAURANT, RIDER, PLATFORM, NONE] }
+                faultParty: { $ref: '#/components/schemas/FaultParty' }
                 refundPolicy: { type: string, enum: [FULL, PARTIAL, NONE] }
                 refundAmount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
                 restaurantCompensation: { type: boolean }
-                note: { type: [string, 'null'] }
+                note: { type: [string, 'null'], maxLength: 500 }
       responses:
         '200':
           description: Cancelled
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Order' }
+              schema: { $ref: '#/components/schemas/AdminOrderResult' }
         '202':
           description: Approval required
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApprovalRequest' }
+        '400': { $ref: '#/components/responses/Problem400' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/deliveries:
     get:
@@ -4538,13 +4634,18 @@ paths:
               additionalProperties: false
               required: [faultParty]
               properties:
-                faultParty: { type: string, enum: [CUSTOMER, RESTAURANT, RIDER, PLATFORM, NONE] }
-                note: { type: [string, 'null'] }
+                faultParty: { $ref: '#/components/schemas/FaultParty' }
+                note: { type: [string, 'null'], maxLength: 500 }
       responses:
-        '200': { description: Confirmed }
+        '200':
+          description: The failed delivery
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDelivery' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409': { $ref: '#/components/responses/Problem409' }
         '422': { $ref: '#/components/responses/Problem422' }
   /admin/refunds:
     get:
@@ -5530,7 +5631,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminOrderResult' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5560,7 +5661,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminOrderResult' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5585,6 +5686,7 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 3, maxLength: 500 }
+                riderOffline: { type: boolean, description: 'Take the rider offline too: a breakdown or an accident' }
       responses:
         '200':
           description: Command applied; the updated resource
@@ -5651,7 +5753,7 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema: { $ref: '#/components/schemas/AdminDelivery' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -5759,7 +5861,13 @@ paths:
           description: Command applied; the updated resource
           content:
             application/json:
-              schema: { type: object, additionalProperties: true }
+              schema:
+                type: object
+                required: [userId, status, strikes]
+                properties:
+                  userId: { $ref: '#/components/schemas/Uuid' }
+                  status: { type: string, enum: [ENABLED, DISABLED] }
+                  strikes: { type: integer }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }

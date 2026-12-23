@@ -362,6 +362,26 @@
       "REJECTED": "తిరస్కరించారు",
       "CANCELLED": "రద్దయింది",
       "UNDELIVERABLE": "డెలివరీ కాలేదు"
+    },
+    "justCancelled": "ఆర్డర్ {{code}} రద్దయింది. మీరు తయారు చేస్తుంటే ఇప్పుడే ఆపండి.",
+    "gotIt": "సరే, అర్థమైంది",
+    "closed": {
+      "CANCELLED": "ఈ ఆర్డర్ రద్దయింది.",
+      "UNDELIVERABLE": "రైడర్ ఈ ఆర్డర్‌ను కస్టమర్‌కు అందించలేకపోయారు. ఆహారం మీకు తిరిగి రాదు.",
+      "paid": "దీనికి మీకు {{amount}} చెల్లిస్తాం.",
+      "unpaid": "ఈ ఆర్డర్‌కు చెల్లింపు లేదు."
+    },
+    "closedReasons": {
+      "RESTAURANT_UNRESPONSIVE": "సమయానికి అంగీకరించలేదు.",
+      "RESTAURANT_CANNOT_FULFIL": "మీ అవుట్‌లెట్ దీన్ని తయారు చేయలేకపోయింది.",
+      "NO_RIDER_AVAILABLE": "రైడర్ అందుబాటులో లేరు.",
+      "ZONE_PAUSED": "ఈ ప్రాంతంలో డెలివరీలు ఆపారు.",
+      "CUSTOMER_REQUEST_AFTER_GRACE": "కస్టమర్ రద్దు చేయమని అడిగారు.",
+      "CUSTOMER_UNREACHABLE_BEFORE_PICKUP": "కస్టమర్‌ను సంప్రదించలేకపోయాం.",
+      "RIDER_ACCIDENT": "రైడర్‌కు ప్రమాదం జరిగింది.",
+      "FOOD_DAMAGED": "దారిలో ఆహారం పాడైంది.",
+      "DUPLICATE_ORDER": "ఇది రెండోసారి వచ్చిన ఆర్డర్.",
+      "customer": "కస్టమర్ రద్దు చేశారు."
     }
   }
 }

@@ -50,13 +50,32 @@ type AdminOrderRow struct {
 // has it and which WhatsApp alerts went out.
 type AdminOrder struct {
 	AdminOrderRow
-	CancelReasonCode *string             `json:"cancelReasonCode"`
-	CancelledByRole  *string             `json:"cancelledByRole"`
-	CustomerNote     *string             `json:"customerNote"`
-	Items            []AdminOrderItem    `json:"items"`
-	Amounts          AdminOrderAmounts   `json:"amounts"`
-	History          []AdminOrderStep    `json:"history"`
-	Messages         []AdminOrderMessage `json:"messages"`
+	CancelReasonCode *string `json:"cancelReasonCode"`
+	CancelledByRole  *string `json:"cancelledByRole"`
+	CancelNote       *string `json:"cancelNote"`
+	FaultParty       *string `json:"faultParty"`
+	// RestaurantOwed is what the restaurant gets for an order ops closed without a delivery.
+	RestaurantOwed *money.Money `json:"restaurantOwed"`
+	// CustomerID and CustomerCODOff let ops give a customer cash on delivery back (R5).
+	CustomerID     uuid.UUID  `json:"customerId"`
+	CustomerCODOff bool       `json:"customerCodOff"`
+	DeliveryID     *uuid.UUID `json:"deliveryId"`
+	// UndeliverableRequest is the rider's open request to give up on the delivery (doc 13 D-11).
+	UndeliverableRequest *AdminOrderRequest  `json:"undeliverableRequest"`
+	CustomerNote         *string             `json:"customerNote"`
+	Items                []AdminOrderItem    `json:"items"`
+	Amounts              AdminOrderAmounts   `json:"amounts"`
+	History              []AdminOrderStep    `json:"history"`
+	Messages             []AdminOrderMessage `json:"messages"`
+}
+
+// AdminOrderRequest is a rider's open undeliverable request, with what ops weigh it against.
+type AdminOrderRequest struct {
+	ReasonCode   string     `json:"reasonCode"`
+	Note         *string    `json:"note"`
+	RequestedAt  time.Time  `json:"requestedAt"`
+	CallAttempts int        `json:"callAttempts"`
+	AtDropAt     *time.Time `json:"atDropAt"`
 }
 
 // AdminOrderItem is one ordered line.
@@ -84,6 +103,7 @@ type AdminOrderStep struct {
 	ToStatus   string    `json:"toStatus"`
 	ActorType  string    `json:"actorType"`
 	ReasonCode *string   `json:"reasonCode"`
+	Note       *string   `json:"note"`
 	At         time.Time `json:"at"`
 }
 
@@ -193,12 +213,31 @@ func (s *service) AdminOrder(ctx context.Context, p *auth.Principal, id uuid.UUI
 	if err != nil {
 		return AdminOrder{}, err
 	}
-	var item, pack, fee, plat, small, disc, tax int64
-	if err := s.deps.Pool.QueryRow(ctx, `SELECT cancel_reason_code, cancelled_by_role, customer_note, item_total_paise,
-		  packaging_paise, delivery_fee_paise, platform_fee_paise, small_cart_fee_paise, discount_paise, tax_paise
-		FROM orders WHERE id = $1`, id).Scan(&o.CancelReasonCode, &o.CancelledByRole, &o.CustomerNote,
-		&item, &pack, &fee, &plat, &small, &disc, &tax); err != nil {
+	var (
+		item, pack, fee, plat, small, disc, tax int64
+		owed                                    *int64
+		reqReason                               *string
+		reqAt                                   *time.Time
+		req                                     AdminOrderRequest
+	)
+	if err := s.deps.Pool.QueryRow(ctx, `SELECT o.cancel_reason_code, o.cancelled_by_role, o.cancel_reason_text, o.fault_party,
+		  o.restaurant_net_paise, o.customer_id, COALESCE(cp.cod_status = 'DISABLED', false), o.customer_note, o.item_total_paise,
+		  o.packaging_paise, o.delivery_fee_paise, o.platform_fee_paise, o.small_cart_fee_paise, o.discount_paise, o.tax_paise,
+		  d.id, d.undeliverable_requested_at, d.undeliverable_reason_code, d.undeliverable_note, COALESCE(d.call_attempts, 0), d.at_drop_at
+		FROM orders o LEFT JOIN deliveries d ON d.order_id = o.id
+		LEFT JOIN customer_profiles cp ON cp.user_id = o.customer_id
+		WHERE o.id = $1`, id).Scan(&o.CancelReasonCode, &o.CancelledByRole, &o.CancelNote, &o.FaultParty, &owed,
+		&o.CustomerID, &o.CustomerCODOff, &o.CustomerNote, &item, &pack, &fee, &plat, &small, &disc, &tax,
+		&o.DeliveryID, &reqAt, &reqReason, &req.Note, &req.CallAttempts, &req.AtDropAt); err != nil {
 		return AdminOrder{}, err
+	}
+	if owed != nil && (o.Status == "CANCELLED" || o.Status == "UNDELIVERABLE") {
+		m := money.INR(money.Paise(*owed))
+		o.RestaurantOwed = &m
+	}
+	if o.DeliveryStatus != nil && *o.DeliveryStatus == "AT_DROP" && reqAt != nil && reqReason != nil {
+		req.RequestedAt, req.ReasonCode = *reqAt, *reqReason
+		o.UndeliverableRequest = &req
 	}
 	inr := func(p int64) money.Money { return money.INR(money.Paise(p)) }
 	o.Amounts = AdminOrderAmounts{ItemTotal: inr(item), Packaging: inr(pack), DeliveryFee: inr(fee),
@@ -224,14 +263,14 @@ func (s *service) AdminOrder(ctx context.Context, p *auth.Principal, id uuid.UUI
 	if err := rows.Err(); err != nil {
 		return AdminOrder{}, err
 	}
-	rows, err = s.deps.Pool.Query(ctx, `SELECT from_status, to_status, actor_type, reason_code, occurred_at
+	rows, err = s.deps.Pool.Query(ctx, `SELECT from_status, to_status, actor_type, reason_code, reason_text, occurred_at
 		FROM order_status_history WHERE order_id = $1 ORDER BY seq`, id)
 	if err != nil {
 		return AdminOrder{}, err
 	}
 	for rows.Next() {
 		var st AdminOrderStep
-		if err := rows.Scan(&st.FromStatus, &st.ToStatus, &st.ActorType, &st.ReasonCode, &st.At); err != nil {
+		if err := rows.Scan(&st.FromStatus, &st.ToStatus, &st.ActorType, &st.ReasonCode, &st.Note, &st.At); err != nil {
 			rows.Close()
 			return AdminOrder{}, err
 		}

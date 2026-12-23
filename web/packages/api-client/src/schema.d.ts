@@ -797,7 +797,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ops cancel with fault attribution and refund policy (maker-checker above threshold) */
+        /**
+         * Ops cancel with fault attribution and refund policy (maker-checker above threshold)
+         * @description Ops and support cancel before pickup; after pickup only ops, with a fresh step-up. The
+         *     delivery is cancelled and its rider freed. A cash order has nothing to refund, so
+         *     refundPolicy must be NONE. Leave restaurantCompensation out to follow the rules for the
+         *     fault party (doc 13 section 6.2); false withholds it.
+         */
         post: operations["adminCancelOrder"];
         delete?: never;
         options?: never;
@@ -3465,6 +3471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rider/deliveries/{deliveryId}/call-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log a tap on "call the customer" (never the number) */
+        post: operations["logCallAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rider/deliveries/{deliveryId}/delivered": {
         parameters: {
             query?: never;
@@ -3508,7 +3531,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request undeliverable (support approval required) */
+        /**
+         * Report that the order cannot be handed over (ops or support decide)
+         * @description Only at the customer (AT_DROP). The delivery keeps its status with an open request until ops
+         *     confirm or ask for another try; "delivered" is refused meanwhile. CUSTOMER_UNREACHABLE needs
+         *     two logged calls and ten minutes at the address.
+         */
         post: operations["requestUndeliverable"];
         delete?: never;
         options?: never;
@@ -3950,6 +3978,7 @@ export interface components {
             };
             status: components["schemas"]["DeliveryStatus"];
             total: components["schemas"]["Money"];
+            undeliverableRequest: components["schemas"]["AdminUndeliverableRequest"] | null;
             version: number;
         };
         AdminDeliveryPage: {
@@ -3980,12 +4009,19 @@ export interface components {
                 total: components["schemas"]["Money"];
             };
             cancelledByRole: string | null;
+            cancelNote: string | null;
             cancelReasonCode: string | null;
+            /** @description Cash on delivery is switched off for this customer */
+            customerCodOff: boolean;
+            customerId: components["schemas"]["Uuid"];
             customerNote: string | null;
+            deliveryId: components["schemas"]["Uuid"] | null;
+            faultParty: components["schemas"]["FaultParty"] | null;
             history: {
                 actorType: string;
                 at: components["schemas"]["Timestamp"];
                 fromStatus: string | null;
+                note: string | null;
                 reasonCode: string | null;
                 toStatus: string;
             }[];
@@ -4007,6 +4043,19 @@ export interface components {
                 status: "QUEUED" | "SENT" | "FAILED";
                 template: string;
             }[];
+            /** @description What the restaurant gets for an order ops closed without a delivery. */
+            restaurantOwed: components["schemas"]["Money"] | null;
+            undeliverableRequest: components["schemas"]["AdminUndeliverableRequest"] | null;
+        };
+        /** @description Where an order stands after an ops command. It carries no customer details. */
+        AdminOrderResult: {
+            cancelReasonCode: string | null;
+            code: string;
+            faultParty: components["schemas"]["FaultParty"] | null;
+            id: components["schemas"]["Uuid"];
+            restaurantOwed: components["schemas"]["Money"] | null;
+            status: components["schemas"]["OrderStatus"];
+            version: number;
         };
         AdminOrderRow: {
             cityId: components["schemas"]["Uuid"];
@@ -4083,6 +4132,15 @@ export interface components {
             totpSecret: string;
             /** @description otpauth:// URI for the QR code */
             totpUri: string;
+        };
+        /** @description A rider's open request to give up on a delivery, for ops or support to decide. */
+        AdminUndeliverableRequest: {
+            /** Format: date-time */
+            atDropAt: string | null;
+            callAttempts: number;
+            note: string | null;
+            reasonCode: string;
+            requestedAt: components["schemas"]["Timestamp"];
         };
         AdminZone: {
             activeOutlets: number;
@@ -4242,9 +4300,14 @@ export interface components {
             };
             restaurants: {
                 commission: components["schemas"]["Money"];
+                /** @description Orders closed that day without a delivery that the restaurant is still paid for */
+                compensated: number;
+                /** @description What it is owed for those orders */
+                compensation: components["schemas"]["Money"];
                 delivered: number;
                 foodValue: components["schemas"]["Money"];
                 name: string;
+                /** @description foodValue - commission + compensation */
                 owed: components["schemas"]["Money"];
                 restaurantId: components["schemas"]["Uuid"];
             }[];
@@ -4261,6 +4324,7 @@ export interface components {
             totals: {
                 codCollected: components["schemas"]["Money"];
                 commission: components["schemas"]["Money"];
+                compensation: components["schemas"]["Money"];
                 handedIn: components["schemas"]["Money"];
                 owedToRestaurants: components["schemas"]["Money"];
             };
@@ -4279,6 +4343,8 @@ export interface components {
         DeliveryOfferStatus: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "REVOKED";
         /** @enum {string} */
         DeliveryStatus: "UNASSIGNED" | "OFFERED" | "ASSIGNED" | "AT_RESTAURANT" | "PICKED_UP" | "AT_DROP" | "DELIVERED" | "FAILED" | "CANCELLED";
+        /** @enum {string} */
+        FaultParty: "CUSTOMER" | "RESTAURANT" | "RIDER" | "PLATFORM" | "NONE";
         FieldError: {
             /** @example OUT_OF_RANGE */
             code: string;
@@ -4842,6 +4908,20 @@ export interface components {
             };
             requiresDeliveryCode: boolean;
             status: components["schemas"]["DeliveryStatus"];
+            /** @description Where a handover that is not working out stands (at the customer only). */
+            undeliverable: {
+                callAttempts: number;
+                /** @description Calls to make before reporting CUSTOMER_UNREACHABLE */
+                callsRequired: number;
+                /** @description What the rovo team said when they asked for another try */
+                reply: string | null;
+                request: components["schemas"]["UndeliverableRequest"] | null;
+                /**
+                 * Format: date-time
+                 * @description CUSTOMER_UNREACHABLE is refused before this time
+                 */
+                waitUntil: string | null;
+            };
             version: number;
         };
         /** @enum {string} */
@@ -4982,6 +5062,11 @@ export interface components {
          * @example 2026-10-04T13:05:12.345Z
          */
         Timestamp: string;
+        UndeliverableRequest: {
+            note: string | null;
+            reasonCode: string;
+            requestedAt: components["schemas"]["Timestamp"];
+        };
         UploadedFile: {
             contentType: string;
             height: number | null;
@@ -5151,11 +5236,13 @@ export type SchemaAdminDelivery = components['schemas']['AdminDelivery'];
 export type SchemaAdminDeliveryPage = components['schemas']['AdminDeliveryPage'];
 export type SchemaAdminLocality = components['schemas']['AdminLocality'];
 export type SchemaAdminOrder = components['schemas']['AdminOrder'];
+export type SchemaAdminOrderResult = components['schemas']['AdminOrderResult'];
 export type SchemaAdminOrderRow = components['schemas']['AdminOrderRow'];
 export type SchemaAdminRecoveryCodes = components['schemas']['AdminRecoveryCodes'];
 export type SchemaAdminRestaurant = components['schemas']['AdminRestaurant'];
 export type SchemaAdminRiderPage = components['schemas']['AdminRiderPage'];
 export type SchemaAdminTotpEnrolment = components['schemas']['AdminTOTPEnrolment'];
+export type SchemaAdminUndeliverableRequest = components['schemas']['AdminUndeliverableRequest'];
 export type SchemaAdminZone = components['schemas']['AdminZone'];
 export type SchemaAdminZoneList = components['schemas']['AdminZoneList'];
 export type SchemaApplicationCreated = components['schemas']['ApplicationCreated'];
@@ -5177,6 +5264,7 @@ export type SchemaDeliveredRequest = components['schemas']['DeliveredRequest'];
 export type SchemaDeliveryMilestoneRequest = components['schemas']['DeliveryMilestoneRequest'];
 export type SchemaDeliveryOfferStatus = components['schemas']['DeliveryOfferStatus'];
 export type SchemaDeliveryStatus = components['schemas']['DeliveryStatus'];
+export type SchemaFaultParty = components['schemas']['FaultParty'];
 export type SchemaFieldError = components['schemas']['FieldError'];
 export type SchemaGrievanceOfficer = components['schemas']['GrievanceOfficer'];
 export type SchemaI18nText = components['schemas']['I18nText'];
@@ -5238,6 +5326,7 @@ export type SchemaServiceability = components['schemas']['Serviceability'];
 export type SchemaSupportContact = components['schemas']['SupportContact'];
 export type SchemaTicket = components['schemas']['Ticket'];
 export type SchemaTimestamp = components['schemas']['Timestamp'];
+export type SchemaUndeliverableRequest = components['schemas']['UndeliverableRequest'];
 export type SchemaUploadedFile = components['schemas']['UploadedFile'];
 export type SchemaUploadTicket = components['schemas']['UploadTicket'];
 export type SchemaUuid = components['schemas']['Uuid'];
@@ -6323,6 +6412,8 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /** @description Take the rider offline too: a breakdown or an accident */
+                    riderOffline?: boolean;
                 };
             };
         };
@@ -6360,23 +6451,25 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    faultParty: "CUSTOMER" | "RESTAURANT" | "RIDER" | "PLATFORM" | "NONE";
+                    faultParty: components["schemas"]["FaultParty"];
                     note?: string | null;
                 };
             };
         };
         responses: {
-            /** @description Confirmed */
+            /** @description The failed delivery */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AdminDelivery"];
+                };
             };
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -6408,9 +6501,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminDelivery"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7059,9 +7150,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminOrderResult"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -7088,8 +7177,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    faultParty: "CUSTOMER" | "RESTAURANT" | "RIDER" | "PLATFORM" | "NONE";
+                    faultParty: components["schemas"]["FaultParty"];
                     note?: string | null;
                     reasonCode: string;
                     refundAmount?: components["schemas"]["Money"] | null;
@@ -7106,7 +7194,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Order"];
+                    "application/json": components["schemas"]["AdminOrderResult"];
                 };
             };
             /** @description Approval required */
@@ -7118,9 +7206,11 @@ export interface operations {
                     "application/json": components["schemas"]["ApprovalRequest"];
                 };
             };
+            400: components["responses"]["Problem400"];
             401: components["responses"]["Problem401"];
             403: components["responses"]["Problem403"];
             404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };
@@ -7152,9 +7242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AdminOrderResult"];
                 };
             };
             401: components["responses"]["Problem401"];
@@ -9236,7 +9324,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** @enum {string} */
+                        status: "ENABLED" | "DISABLED";
+                        strikes: number;
+                        userId: components["schemas"]["Uuid"];
                     };
                 };
             };
@@ -12567,6 +12658,46 @@ export interface operations {
             409: components["responses"]["Problem409"];
         };
     };
+    logCallAttempt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One UUIDv7 per user intent, reused on retries (§1.7). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Required on unsafe methods on app hosts (customer-web|restaurant-web|rider-web|admin-web). */
+                "X-Rovo-Client"?: components["parameters"]["XRovoClient"];
+            };
+            path: {
+                deliveryId: components["parameters"]["DeliveryIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    at?: string;
+                    location?: components["schemas"]["LatLng"];
+                };
+            };
+        };
+        responses: {
+            /** @description Logged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        callAttempts: number;
+                    };
+                };
+            };
+            400: components["responses"]["Problem400"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
+        };
+    };
     markDeliveryDelivered: {
         parameters: {
             query?: never;
@@ -12659,18 +12790,18 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Awaiting support */
+            /** @description The delivery, with the open request */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        status?: string;
-                        ticketId?: components["schemas"]["Uuid"];
-                    };
+                    "application/json": components["schemas"]["RiderDelivery"];
                 };
             };
+            400: components["responses"]["Problem400"];
+            404: components["responses"]["Problem404"];
+            409: components["responses"]["Problem409"];
             422: components["responses"]["Problem422"];
         };
     };

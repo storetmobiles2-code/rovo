@@ -103,6 +103,16 @@ func (s *service) OrderAccepted(ctx context.Context, tx pgx.Tx, orderID uuid.UUI
 	return s.history(ctx, tx, id, nil, DeliveryUnassigned, "Create", systemActor, nil, nil, nil, nil)
 }
 
+// LockDelivery locks the order's delivery ahead of a cancel, so the cancel and the rider's
+// milestones take their row locks in the same order (doc 13 §7.1).
+func (s *service) LockDelivery(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
+	_, err := s.lockDelivery(ctx, tx, `order_id = $1`, orderID)
+	if apperr.IsCode(err, apperr.CodeNotFound) {
+		return nil
+	}
+	return err
+}
+
 // OrderClosed cancels the order's open delivery and frees the rider who had it (D-15).
 func (s *service) OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
 	var (
@@ -121,6 +131,10 @@ func (s *service) OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID)
 	now := s.deps.Clock.Now()
 	if _, err := tx.Exec(ctx, `UPDATE deliveries SET status = 'CANCELLED', cancelled_at = $2, close_reason_code = 'ORDER_CANCELLED',
 		version = version + 1 WHERE id = $1`, id, now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE delivery_offers SET status = 'REVOKED', close_reason = 'REVOKED_ORDER_CANCELLED',
+		responded_at = $2 WHERE delivery_id = $1 AND status = 'PENDING'`, id, now); err != nil {
 		return err
 	}
 	if riderID != nil && slices.Contains(activeStatuses, status) {
@@ -161,6 +175,8 @@ type RiderDelivery struct {
 	RequiresDeliveryCode bool        `json:"requiresDeliveryCode"`
 	DistanceM            int         `json:"distanceM"`
 	Milestones           []Milestone `json:"milestones"`
+	// Undeliverable is the state of a handover that is not working out (D-11).
+	Undeliverable RiderUndeliverable `json:"undeliverable"`
 }
 
 // PickupView is where the rider collects the food.
@@ -207,13 +223,14 @@ type deliveryRow struct {
 	version             int
 	cod                 int64
 	distanceM           int
+	undeliverable       bool // the rider has an open undeliverable request
 }
 
 func (s *service) lockDelivery(ctx context.Context, tx pgx.Tx, where string, args ...any) (deliveryRow, error) {
 	var d deliveryRow
-	err := tx.QueryRow(ctx, `SELECT id, order_id, city_id, rider_id, status, version, cod_amount_paise, est_road_distance_m
-		FROM deliveries WHERE `+where+` FOR UPDATE`, args...).
-		Scan(&d.id, &d.orderID, &d.cityID, &d.riderID, &d.status, &d.version, &d.cod, &d.distanceM)
+	err := tx.QueryRow(ctx, `SELECT id, order_id, city_id, rider_id, status, version, cod_amount_paise, est_road_distance_m,
+		undeliverable_requested_at IS NOT NULL FROM deliveries WHERE `+where+` FOR UPDATE`, args...).
+		Scan(&d.id, &d.orderID, &d.cityID, &d.riderID, &d.status, &d.version, &d.cod, &d.distanceM, &d.undeliverable)
 	if db.IsNoRows(err) {
 		return d, errDeliveryNotFound
 	}
@@ -272,8 +289,15 @@ func (s *service) riderView(ctx context.Context, q db.Querier, deliveryID uuid.U
 	if (v.Status == DeliveryPickedUp || v.Status == DeliveryAtDrop) && phone != "" {
 		v.Drop.ContactPhone = &phone
 	}
+	if v.Undeliverable, err = s.riderUndeliverable(ctx, q, deliveryID); err != nil {
+		return v, err
+	}
+	// Steps since the delivery last waited for a rider, so one who takes over does not see the
+	// previous rider's; an undeliverable request keeps the status and is not a step.
 	rows, err := q.Query(ctx, `SELECT DISTINCT ON (to_status) to_status, occurred_at FROM delivery_status_history
-		WHERE delivery_id = $1 ORDER BY to_status, seq DESC`, deliveryID)
+		WHERE delivery_id = $1 AND from_status IS DISTINCT FROM to_status
+		  AND seq >= coalesce((SELECT max(seq) FROM delivery_status_history WHERE delivery_id = $1 AND to_status = 'UNASSIGNED'), 0)
+		ORDER BY to_status, seq DESC`, deliveryID)
 	if err != nil {
 		return v, err
 	}
@@ -409,6 +433,9 @@ func (s *service) Milestone(ctx context.Context, userID, deliveryID uuid.UUID, s
 				return apperr.Conflict(apperr.CodeDeliveryInvalidTransition, "This delivery is already "+humanDelivery(d.status)+".").
 					With("currentStatus", d.status)
 			}
+			if d.undeliverable {
+				return errRequestOpen
+			}
 			if err := s.applyMilestone(ctx, tx, r, d, rule, in, now); err != nil {
 				return err
 			}
@@ -522,6 +549,8 @@ type AdminDelivery struct {
 	CreatedAt      time.Time   `json:"createdAt"`
 	PickupLocation LatLng      `json:"pickupLocation"`
 	Total          money.Money `json:"total"`
+	// UndeliverableRequest is the rider's open request to give up, for ops to decide (D-11).
+	UndeliverableRequest *AdminUndeliverableRequest `json:"undeliverableRequest"`
 }
 
 // RiderRef names a delivery's rider for ops.
@@ -535,7 +564,8 @@ const adminDeliverySelect = `SELECT d.id, d.order_id, o.code, o.status, d.status
 	coalesce(o.restaurant_snapshot->>'name', ''), coalesce(o.delivery_address_snapshot->>'pinCode', ''),
 	d.est_road_distance_m, d.cod_amount_paise, d.rider_id, u.full_name, u.phone_e164, o.prep_time_min,
 	o.accepted_at, o.ready_at, d.assigned_at, d.picked_up_at, d.delivered_at, d.created_at,
-	ST_Y(d.pickup_location::geometry), ST_X(d.pickup_location::geometry), o.total_paise
+	ST_Y(d.pickup_location::geometry), ST_X(d.pickup_location::geometry), o.total_paise,
+	d.undeliverable_requested_at, d.undeliverable_reason_code, d.undeliverable_note, d.call_attempts, d.at_drop_at
 	FROM deliveries d JOIN orders o ON o.id = d.order_id
 	LEFT JOIN riders r ON r.id = d.rider_id LEFT JOIN users u ON u.id = r.user_id`
 
@@ -545,10 +575,14 @@ func scanAdminDelivery(row scanner) (AdminDelivery, error) {
 		cod, total int64
 		riderID    *uuid.UUID
 		name, ph   *string
+		reqAt      *time.Time
+		reason     *string
+		req        AdminUndeliverableRequest
 	)
 	err := row.Scan(&a.ID, &a.OrderID, &a.OrderCode, &a.OrderStatus, &a.Status, &a.Version, &a.CityID, &a.RestaurantName,
 		&a.DropPinCode, &a.DistanceM, &cod, &riderID, &name, &ph, &a.PrepMinutes, &a.AcceptedAt, &a.ReadyAt,
-		&a.AssignedAt, &a.PickedUpAt, &a.DeliveredAt, &a.CreatedAt, &a.PickupLocation.Lat, &a.PickupLocation.Lng, &total)
+		&a.AssignedAt, &a.PickedUpAt, &a.DeliveredAt, &a.CreatedAt, &a.PickupLocation.Lat, &a.PickupLocation.Lng, &total,
+		&reqAt, &reason, &req.Note, &req.CallAttempts, &req.AtDropAt)
 	if err != nil {
 		return a, err
 	}
@@ -556,6 +590,10 @@ func scanAdminDelivery(row scanner) (AdminDelivery, error) {
 	a.Total = money.INR(money.Paise(total))
 	if riderID != nil {
 		a.Rider = &RiderRef{ID: *riderID, Name: name, Phone: ph}
+	}
+	if a.Status == DeliveryAtDrop && reqAt != nil && reason != nil {
+		req.RequestedAt, req.ReasonCode = *reqAt, *reason
+		a.UndeliverableRequest = &req
 	}
 	return a, nil
 }
@@ -700,8 +738,9 @@ func (s *service) Assign(ctx context.Context, p *auth.Principal, deliveryID uuid
 }
 
 // Unassign takes a delivery back from its rider before pickup (D-13). The rider goes back to
-// available and the delivery waits for another rider.
-func (s *service) Unassign(ctx context.Context, p *auth.Principal, deliveryID uuid.UUID, reason string) (AdminDelivery, error) {
+// available, or offline when they cannot carry on (a breakdown or an accident), and the delivery
+// waits for another rider.
+func (s *service) Unassign(ctx context.Context, p *auth.Principal, deliveryID uuid.UUID, reason string, riderOffline bool) (AdminDelivery, error) {
 	if err := opsOnly(p); err != nil {
 		return AdminDelivery{}, err
 	}
@@ -709,6 +748,7 @@ func (s *service) Unassign(ctx context.Context, p *auth.Principal, deliveryID uu
 	if err != nil {
 		return AdminDelivery{}, err
 	}
+	now := s.deps.Clock.Now()
 	var out AdminDelivery
 	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		d, err := s.lockDelivery(ctx, tx, `id = $1`, deliveryID)
@@ -721,22 +761,31 @@ func (s *service) Unassign(ctx context.Context, p *auth.Principal, deliveryID uu
 		if d.status != DeliveryAssigned && d.status != DeliveryAtRestaurant {
 			msg := "This delivery is " + humanDelivery(d.status) + "."
 			if d.status == DeliveryPickedUp || d.status == DeliveryAtDrop {
-				msg = "The rider already has the food, so it cannot be unassigned."
+				msg = "The rider already has the food, so it cannot be unassigned. Cancel the order if they cannot carry on."
 			}
 			return apperr.Conflict(apperr.CodeDeliveryInvalidTransition, msg).With("currentStatus", d.status)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE deliveries SET status = 'UNASSIGNED', rider_id = NULL, assigned_at = NULL,
-			at_restaurant_at = NULL, version = version + 1 WHERE id = $1`, d.id); err != nil {
+			at_restaurant_at = NULL, dispatch_after = $2, version = version + 1 WHERE id = $1`, d.id, now); err != nil {
 			return err
 		}
 		if err := s.freeRider(ctx, tx, *d.riderID, 0); err != nil {
 			return err
+		}
+		if riderOffline {
+			if _, err := tx.Exec(ctx, `UPDATE rider_availability SET state = 'OFFLINE', offline_reason = 'ADMIN_FORCED',
+				online_since = NULL, state_changed_at = $2 WHERE rider_id = $1 AND state <> 'OFFLINE'`, *d.riderID, now); err != nil {
+				return err
+			}
 		}
 		a := actor{kind: "ADMIN", userID: &p.UserID, riderID: d.riderID}
 		if err := s.history(ctx, tx, d.id, &d.status, DeliveryUnassigned, "Unassign", a, &reason, nil, nil, nil); err != nil {
 			return err
 		}
 		changes := map[string]any{"status": map[string]string{"from": d.status, "to": DeliveryUnassigned}, "riderId": d.riderID}
+		if riderOffline {
+			changes["riderOffline"] = true
+		}
 		if err := s.record(ctx, tx, p, d.cityID, "delivery.unassign", "delivery", d.id, reason, changes); err != nil {
 			return err
 		}

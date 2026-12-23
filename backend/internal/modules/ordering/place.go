@@ -156,7 +156,7 @@ func (s *service) place(ctx context.Context, req PlaceRequest, complete func(tx 
 			return err
 		}
 		actor := actor{kind: "CUSTOMER", id: &req.UserID, role: "CUSTOMER"}
-		if err := s.history(ctx, tx, r, "", StatusPlaced, "Place", actor, "", uuid.Nil, now); err != nil {
+		if err := s.history(ctx, tx, r, "", change{to: StatusPlaced, command: "Place", actor: actor}, now); err != nil {
 			return err
 		}
 		if err := s.deps.Queue.EnqueueTx(ctx, tx, AcceptLadderArgs{OrderID: orderID}, s.timerOpts(now.Add(AcceptWindow))); err != nil {

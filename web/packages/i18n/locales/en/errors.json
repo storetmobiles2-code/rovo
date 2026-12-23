@@ -71,5 +71,7 @@
   "COD_AMOUNT_MISMATCH": "The cash amount doesn't match what the customer owes.",
   "INVALID_LOCATION": "We couldn't read your location. Turn on location and try again.",
   "UNDERAGE": "Delivery partners must be at least 18 years old.",
-  "PRECONDITION_FAILED": "This changed while you were looking. Refresh and try again."
+  "PRECONDITION_FAILED": "This changed while you were looking. Refresh and try again.",
+  "UNDELIVERABLE_REQUEST_OPEN": "The rovo team is already looking at this delivery. Wait for their answer.",
+  "UNDELIVERABLE_PRECONDITION": "Call the customer twice and wait 10 minutes at the address first."
 }

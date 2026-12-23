@@ -6,6 +6,7 @@ import { useFormatters, useTranslation } from '@rovo/i18n';
 import { Badge, type BadgeTone, Card, ErrorState, SkeletonList } from '@rovo/ui';
 import { DeliveryStatusBadge } from '../riders/status';
 import { useAdminOrder } from './api';
+import { Interventions } from './interventions';
 import { OrderStatusBadge } from './status';
 
 /** One order: what was ordered, where it stands, who has it and the WhatsApp alerts (A-03). */
@@ -71,11 +72,32 @@ function Detail({ order: o }: { order: AdminOrder }) {
       </div>
       {o.cancelReasonCode && (
         <Card role="status">
-          <Fact label={t('admin:orderDetail.cancelReason')}>
-            {[o.cancelReasonCode, o.cancelledByRole].filter(Boolean).join(' · ')}
-          </Fact>
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Fact label={t('admin:orderDetail.cancelReason')}>
+              {t(`admin:closeReasons.${o.cancelReasonCode}`, { defaultValue: o.cancelReasonCode })}
+            </Fact>
+            {o.cancelledByRole && (
+              <Fact label={t('admin:orderDetail.closedBy')}>
+                {t(`admin:orderDetail.actor.${o.cancelledByRole}`, {
+                  defaultValue: o.cancelledByRole,
+                })}
+              </Fact>
+            )}
+            {o.faultParty && (
+              <Fact label={t('admin:orderDetail.fault')}>
+                {t(`admin:faultParty.${o.faultParty}`)}
+              </Fact>
+            )}
+            {o.restaurantOwed && (
+              <Fact label={t('admin:orderDetail.restaurantGets')}>
+                {fmt.money(o.restaurantOwed)}
+              </Fact>
+            )}
+            {o.cancelNote && <Fact label={t('admin:orderDetail.cancelNote')}>{o.cancelNote}</Fact>}
+          </dl>
         </Card>
       )}
+      <Interventions order={o} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card as="section" aria-labelledby="parties-heading">
           <h2 id="parties-heading" className="mb-3 text-lg font-semibold text-fg">
@@ -148,8 +170,10 @@ function Detail({ order: o }: { order: AdminOrder }) {
                   <span className="text-fg-muted">
                     {' · '}
                     {t(`admin:orderDetail.actor.${h.actorType}`, { defaultValue: h.actorType })}
-                    {h.reasonCode ? ` · ${h.reasonCode}` : ''}
+                    {h.reasonCode &&
+                      ` · ${t(`admin:closeReasons.${h.reasonCode}`, { defaultValue: h.reasonCode })}`}
                   </span>
+                  {h.note && <span className="block text-sm text-fg-muted">{h.note}</span>}
                 </span>
                 <span className="text-fg-muted">{fmt.time(h.at)}</span>
               </li>

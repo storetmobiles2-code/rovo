@@ -33,7 +33,7 @@ export function usePartnerOrders(restaurantId: string, view: PartnerOrderView, e
           params: { path: { restaurantId }, query: { view } },
         }),
       ),
-    refetchInterval: view === 'NEW' ? NEW_POLL_MS : view === 'HISTORY' ? false : VIEW_POLL_MS,
+    refetchInterval: view === 'NEW' ? NEW_POLL_MS : VIEW_POLL_MS,
   });
 }
 

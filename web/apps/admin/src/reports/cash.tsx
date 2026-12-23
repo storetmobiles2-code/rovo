@@ -108,7 +108,15 @@ function Report({ report: r }: { report: DailyCashReport }) {
         <Tile
           label={t('admin:cashReport.tiles.owed')}
           value={fmt.money(r.totals.owedToRestaurants)}
-          note={t('admin:cashReport.tiles.commission', { amount: fmt.money(r.totals.commission) })}
+          note={[
+            t('admin:cashReport.tiles.commission', { amount: fmt.money(r.totals.commission) }),
+            r.totals.compensation.amountPaise > 0 &&
+              t('admin:cashReport.tiles.compensation', {
+                amount: fmt.money(r.totals.compensation),
+              }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         />
       </dl>
 
@@ -136,6 +144,12 @@ function Report({ report: r }: { report: DailyCashReport }) {
                     {t('admin:cashReport.columns.commission')}
                   </th>
                   <th scope="col" className={num}>
+                    {t('admin:cashReport.columns.compensated')}
+                  </th>
+                  <th scope="col" className={num}>
+                    {t('admin:cashReport.columns.compensation')}
+                  </th>
+                  <th scope="col" className={num}>
                     {t('admin:cashReport.columns.owed')}
                   </th>
                 </tr>
@@ -149,6 +163,8 @@ function Report({ report: r }: { report: DailyCashReport }) {
                     <td className={cell}>{fmt.number(x.delivered)}</td>
                     <td className={cell}>{fmt.money(x.foodValue)}</td>
                     <td className={cell}>{fmt.money(x.commission)}</td>
+                    <td className={cell}>{fmt.number(x.compensated)}</td>
+                    <td className={cell}>{fmt.money(x.compensation)}</td>
                     <td className={`${cell} font-semibold`}>{fmt.money(x.owed)}</td>
                   </tr>
                 ))}

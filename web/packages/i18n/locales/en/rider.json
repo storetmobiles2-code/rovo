@@ -206,7 +206,7 @@
     "done": {
       "DELIVERED": "Delivered. Well done!",
       "CANCELLED": "This order was cancelled.",
-      "FAILED": "This delivery was stopped."
+      "FAILED": "This delivery is closed as not delivered."
     },
     "cashNote": "Keep the {{amount}} safe and hand it in with your other cash.",
     "backHome": "You can go back and take the next order.",
@@ -229,7 +229,35 @@
       "delivered": "Mark delivered"
     },
     "progress": "Delivery progress",
-    "stepDone": "done"
+    "stepDone": "done",
+    "failedNote": "No cash is counted for this order. Don't take the food back to the restaurant, and never sell it.",
+    "pickupTrouble": "Can't pick up this order? If the restaurant is closed or your vehicle breaks down, tell the rovo team. They can give it to another partner.",
+    "cant": {
+      "open": "Can't deliver",
+      "title": "Why can't you deliver?",
+      "body": "The rovo team checks and answers you here. Stay near the address until then.",
+      "reason": "Reason",
+      "pick": "Choose a reason.",
+      "reasons": {
+        "CUSTOMER_UNREACHABLE": "Customer doesn't answer",
+        "CUSTOMER_REFUSED": "Customer refuses the order",
+        "COD_PAYMENT_REFUSED": "Customer won't pay in cash",
+        "WRONG_OR_INCOMPLETE_ADDRESS": "Address is wrong or incomplete",
+        "UNSAFE_LOCATION": "This place isn't safe",
+        "RIDER_OTHER": "Something else"
+      },
+      "note": "What happened?",
+      "noteOptional": "What happened? (optional)",
+      "noteNeeded": "Tell us what happened.",
+      "calls": "Call the customer from this screen: {{done}} of {{need}} calls made.",
+      "wait": "Wait at the address until {{time}}.",
+      "send": "Tell the rovo team",
+      "back": "Go back",
+      "waitingTitle": "The rovo team is checking",
+      "waitingBody": "You told us: {{reason}}. Stay near the address. The answer shows here by itself.",
+      "reply": "The rovo team says: {{text}}",
+      "replyBody": "Please try to deliver again."
+    }
   },
   "cash": {
     "inHand": "Cash you hold",

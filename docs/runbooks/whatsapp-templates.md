@@ -83,7 +83,8 @@ recommendation and an expiry of **5 minutes** (the code's lifetime, doc 12 §2.2
 | Picked up | | `rovo_order_on_the_way_cod` (cash) |
 | Delivered | | `rovo_order_delivered` |
 | Rejected | | `rovo_order_cancelled` |
-| Cancelled | `rovo_order_cancelled_shop` (unless the restaurant cancelled) | `rovo_order_cancelled` (unless the customer cancelled) |
+| Cancelled | `rovo_order_cancelled_shop` (unless the restaurant cancelled, or the rider already had the food) | `rovo_order_cancelled` (unless the customer cancelled) |
+| Could not be delivered | | `rovo_order_cancelled` |
 
 Restaurant messages go to the outlet's phone number; customer messages go to the number they
 signed in with, in their app language. Each message is kept in `outbound_messages`; the admin

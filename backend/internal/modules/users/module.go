@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/apperr"
@@ -32,6 +33,9 @@ type Service interface {
 	// CODStanding reports whether the member may pay cash on delivery and whether their next
 	// order would be their first (R5, R6).
 	CODStanding(ctx context.Context, userID uuid.UUID) (CODStanding, error)
+	// AddCODStrike counts a cash order that failed through the member's fault, inside tx. The
+	// second strike switches cash on delivery off for them (R5).
+	AddCODStrike(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error
 	// ContactPhone returns a member's phone number for a purpose-limited call button (doc 06
 	// §9: the rider calls the customer). Callers never show it as text.
 	ContactPhone(ctx context.Context, userID uuid.UUID) (string, error)
@@ -182,6 +186,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("PATCH /api/v1/me", httpx.RequireAuth(s.handlePatchMe))
 	s.registerAddressRoutes(mux)
 	s.registerUploadRoutes(mux)
+	mux.Handle("POST /api/v1/admin/users/{id}/cod-status", s.handleCODStatus)
 }
 
 func (s *service) handleGetMe(w http.ResponseWriter, r *http.Request) {

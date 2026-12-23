@@ -65,7 +65,8 @@ beforeEach(() => {
     HttpResponse.json(partnerOrder({ status: 'ACCEPTED', version: 2, acceptBy: null }));
   state = createAuthState({ loginAs: fixtures.restaurantOwner() });
   state.session = fixtures.restaurantOwner();
-  const record = (action: string) =>
+  const record =
+    (action: string) =>
     async ({ request }: { request: Request }) => {
       calls.push({
         action,
@@ -189,5 +190,61 @@ describe('order inbox', () => {
     expect(await within(card).findByRole('alert')).toHaveTextContent(
       'The time to accept this order has passed.',
     );
+  });
+
+  it('says an order was cancelled while the screen is open, until it is tapped away', async () => {
+    const old = partnerOrder({
+      id: 'ord_0',
+      code: 'RV-OLD00',
+      status: 'CANCELLED',
+      cancelReasonCode: 'CUSTOMER_OTHER',
+      acceptBy: null,
+    });
+    views.HISTORY = [old];
+    respondAccept = () => {
+      views.HISTORY = [
+        partnerOrder({
+          id: 'ord_2',
+          code: 'RV-GONE2',
+          status: 'CANCELLED',
+          cancelReasonCode: 'NO_RIDER_AVAILABLE',
+          acceptBy: null,
+          earnings: { foodValue: inr(8000), commission: inr(0), net: inr(8000) },
+        }),
+        partnerOrder({
+          id: 'ord_3',
+          code: 'RV-DOOR3',
+          status: 'UNDELIVERABLE',
+          cancelReasonCode: 'CUSTOMER_REFUSED',
+          acceptBy: null,
+          earnings: { foodValue: inr(8000), commission: inr(0), net: inr(0) },
+        }),
+        old,
+      ];
+      return HttpResponse.json(partnerOrder({ status: 'ACCEPTED', version: 2, acceptBy: null }));
+    };
+    renderAt('/inbox');
+    const card = await screen.findByTestId('inbox-order-RV-7Q2K9');
+    await userEvent.click(within(card).getByTestId('inbox-accept'));
+    const notice = await screen.findByTestId('inbox-cancelled-RV-GONE2');
+    expect(notice).toHaveTextContent('Order RV-GONE2 was cancelled.');
+    expect(screen.queryByTestId('inbox-cancelled-RV-OLD00')).not.toBeInTheDocument();
+    await expectNoAxeViolations();
+    await userEvent.click(within(notice).getByRole('button', { name: 'OK, got it' }));
+    expect(screen.queryByTestId('inbox-cancelled-RV-GONE2')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('inbox-tab-HISTORY'));
+    const gone = await screen.findByTestId('inbox-order-RV-GONE2');
+    expect(within(gone).getByTestId('inbox-closed')).toHaveTextContent(
+      'This order was cancelled. No rider was free. You are still paid ₹80 for it.',
+    );
+    expect(gone).not.toHaveTextContent('You get');
+    expect(
+      within(screen.getByTestId('inbox-order-RV-DOOR3')).getByTestId('inbox-closed'),
+    ).toHaveTextContent(/couldn't hand this order to the customer.*There is no payment/);
+    expect(
+      within(screen.getByTestId('inbox-order-RV-OLD00')).getByTestId('inbox-closed'),
+    ).toHaveTextContent('The customer cancelled it.');
+    await expectNoAxeViolations();
   });
 });

@@ -22,6 +22,8 @@ export interface ReasonDialogProps {
   pending: boolean;
   /** Translated error from the last attempt, shown above the buttons. */
   error?: string | null;
+  /** Extra controls between the text box and the buttons. */
+  children?: ReactNode;
   onConfirm: (value: ReasonValue) => void;
   onClose: () => void;
 }
@@ -89,6 +91,7 @@ export function ReasonDialog(props: ReasonDialogProps) {
             />
           )}
         </Field>
+        {props.children}
         {props.error && (
           <p role="alert" className="font-medium text-danger">
             {props.error}

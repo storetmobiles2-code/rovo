@@ -5,7 +5,8 @@
 //
 // The launch version (doc 34 step 3) runs on manual assignment: ops assign each delivery to an
 // online rider from the admin app, and the rider moves it through arrived, picked up and
-// delivered from the rider app. Offers and the automatic cascade come later; StartDispatch and
+// delivered from the rider app. A delivery that fails at the door is reported by the rider and
+// decided by ops (undeliverable.go). Offers and the automatic cascade come later; StartDispatch and
 // AcceptOffer stay unimplemented until then.
 package dispatch
 
@@ -35,6 +36,8 @@ type Service interface {
 	OrderAccepted(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 	// OrderClosed cancels the order's open delivery and frees its rider (D-15).
 	OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
+	// LockDelivery locks the order's delivery, if any, ahead of a cancel (doc 13 §7.1).
+	LockDelivery(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 }
 
 // Delivery is the delivery aggregate view.

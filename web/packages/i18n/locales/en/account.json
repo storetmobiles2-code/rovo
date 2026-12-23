@@ -88,11 +88,11 @@
       },
       "cannot": {
         "q": "I accepted an order but cannot make it",
-        "a": "Call us at once with the order code. We tell the customer and stop the rider."
+        "a": "Call us at once with the order code. We cancel the order, tell the customer and stop the rider. You are not paid for an order your outlet cannot make."
       },
       "paid": {
         "q": "When am I paid?",
-        "a": "rovo works out what it owes each outlet from the delivered orders and pays each week."
+        "a": "rovo works out what it owes each outlet from its delivered orders, and from orders that failed after cooking started when the outlet was not at fault. It pays each week."
       },
       "details": {
         "q": "My licence, address or bank details changed",
@@ -102,7 +102,7 @@
     "rider": {
       "reach": {
         "q": "I cannot reach the customer",
-        "a": "Call the customer from the delivery page and wait at the address. If there is still no answer, call us with the order code before you leave."
+        "a": "Call the customer at least twice from the delivery page and wait 10 minutes at the address. If there is still no answer, tap Can't deliver and choose the reason. Stay near the address until our answer shows on that page."
       },
       "cash": {
         "q": "What do I do with the cash?",
