@@ -23,7 +23,7 @@ type Config struct {
 }
 
 // Controls are the hooks the composition root hands the test surface: an advanceable clock, a
-// function to run due River jobs, and the fake-provider outbox.
+// function to run due River jobs, and the fake-provider outbox. A nil control answers 501.
 type Controls struct {
 	Clock  *clock.Offset
 	Outbox *Outbox
@@ -52,7 +52,14 @@ func Mount(mux *http.ServeMux, cfg *Config, deps *app.Deps) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(v)
 	}
+	notWired := func(w http.ResponseWriter, what string) {
+		http.Error(w, what+" is not wired in this process", http.StatusNotImplemented)
+	}
 	mux.HandleFunc("POST /_test/clock/advance", guard(func(w http.ResponseWriter, r *http.Request) {
+		if c.Clock == nil {
+			notWired(w, "clock")
+			return
+		}
 		var body struct {
 			Advance string `json:"advance"`
 		}
@@ -66,6 +73,10 @@ func Mount(mux *http.ServeMux, cfg *Config, deps *app.Deps) {
 		writeJSON(w, map[string]any{"offsetSeconds": int(c.Clock.Offset().Seconds())})
 	}))
 	mux.HandleFunc("POST /_test/jobs/run-due", guard(func(w http.ResponseWriter, r *http.Request) {
+		if c.RunDue == nil {
+			notWired(w, "job runner")
+			return
+		}
 		n, err := c.RunDue(r.Context())
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -85,14 +96,15 @@ func Mount(mux *http.ServeMux, cfg *Config, deps *app.Deps) {
 		writeJSON(w, c.Outbox.Drain())
 	}))
 	mux.HandleFunc("POST /_test/reset", guard(func(w http.ResponseWriter, r *http.Request) {
-		if c.Reset != nil {
-			if err := c.Reset(r.Context()); err != nil {
+		if c.Reset == nil || c.Seed == nil {
+			notWired(w, "reset")
+			return
+		}
+		for _, step := range []func(context.Context) error{c.Reset, c.Seed} {
+			if err := step(r.Context()); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-		}
-		if c.Seed != nil {
-			_ = c.Seed(r.Context())
 		}
 		writeJSON(w, map[string]string{"status": "ok"})
 	}))

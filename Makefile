@@ -168,7 +168,6 @@ test-integration: up ## Go integration tests against a throwaway PostGIS
 	@$(ROOT)/scripts/test-integration.sh
 
 test-e2e: ## Playwright golden flow against compose.prod (e2e/)
-	@test -d $(ROOT)/e2e || { echo "e2e/ not present yet (QA engineer owns it)"; exit 0; }
 	@$(with_env) pnpm --dir $(ROOT)/e2e exec playwright test
 
 check: lint test test-integration ## lint + unit + integration (what CI gates on)

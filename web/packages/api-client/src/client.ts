@@ -9,7 +9,7 @@ export const API_BASE_URL = '/api/v1';
 
 export interface ApiClientOptions {
   app: AppId;
-  /** App semver (package.json), sent as `X-Rovo-Client: <app>@<version>`. */
+  /** App semver (package.json), sent as `X-Rovo-App-Version: <app>/<version>`. */
   version: string;
   baseUrl?: string;
   /** Override fetch (tests, React Native). */
@@ -55,8 +55,9 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
   let onExpired = opts.onSessionExpired;
 
   const headers = (): Record<string, string> => ({
-    // CSRF layer (doc 12 AUTH-D06) + telemetry/min-version gate (doc 11 §1).
-    'X-Rovo-Client': `${opts.app}@${opts.version}`,
+    // CSRF layer (doc 12 AUTH-D06): the API refuses every unsafe request whose value is not exactly
+    // this. The version goes in its own header (telemetry + min-version gate, doc 11 §1).
+    'X-Rovo-Client': `${opts.app}-web`,
     'X-Rovo-App-Version': `${opts.app}/${opts.version}`,
     'Accept-Language': acceptLanguage(opts.getLanguage?.()),
   });

@@ -34,6 +34,7 @@ jobs:
       deploy: ${{ steps.filter.outputs.deploy }}
       terraform: ${{ steps.filter.outputs.terraform }}
       docker: ${{ steps.filter.outputs.docker }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -58,6 +59,15 @@ jobs:
               - 'deploy/docker/**'
               - 'backend/**'
               - 'web/**'
+            e2e:
+              - 'e2e/**'
+              - 'backend/**'
+              - 'web/**'
+              - 'openapi/**'
+              - 'deploy/compose/**'
+              - 'deploy/docker/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
 
   go:
     needs: changes
@@ -106,6 +116,11 @@ jobs:
       - name: go test -race (unit + integration)
         working-directory: backend
         run: go test -race -shuffle=on -tags=integration -coverprofile=coverage.out ./...
+      - name: go vet + test the testhooks build (the image e2e runs on)
+        working-directory: backend
+        run: |
+          go vet -tags=testhooks ./...
+          go test -tags=testhooks ./internal/app/ ./internal/platform/testhooks/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -277,57 +292,72 @@ jobs:
 
   e2e:
     needs: [changes, go, web]
-    # Build the prod-like stack and run Playwright. Only when both sides exist
-    # and either changed; tolerant while e2e/ is still being authored (QA owns it).
-    if: |
-      always() &&
-      needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true'
+    # The launch flow through the real UIs on the production-like stack. Runs even when go or web
+    # were skipped or failed, so an e2e-only change is tested and a failure shows its full effect.
+    if: ${{ !cancelled() && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      # Login codes are readable only in an image built with this tag, and only when the
+      # listener has an address (published on the runner's loopback).
+      ROVO_BUILD_TAGS: testhooks
+      ROVO_PROD_TESTHOOKS_ADDR: ":9191"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A missing piece is a failure: this job once reported success for months without a test.
       - name: Preconditions
-        id: pre
         run: |
-          if [ -f backend/cmd/rovo/main.go ] && [ -f web/apps/customer/package.json ] && [ -d e2e ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::e2e skipped — backend/cmd/rovo, web apps or e2e/ not present yet"
-          fi
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.pre.outputs.ready == 'true'
-      - name: Generate dev secrets
-        if: steps.pre.outputs.ready == 'true'
-        run: ./scripts/dev-keys.sh .env
-      - name: Start production-like stack (testhooks image)
-        if: steps.pre.outputs.ready == 'true'
-        run: |
-          ROVO_BUILD_TAGS=testhooks \
-          docker compose -f deploy/compose/compose.prod.yaml --env-file .env up -d --build --wait
-      - name: Run Playwright
-        if: steps.pre.outputs.ready == 'true'
+          missing=0
+          for f in backend/cmd/rovo/main.go web/apps/customer/package.json e2e/package.json \
+            e2e/pnpm-lock.yaml e2e/playwright.config.ts scripts/dev-keys.sh scripts/smoke.sh \
+            deploy/compose/compose.prod.yaml; do
+            if [ ! -f "$f" ]; then
+              echo "::error::e2e cannot run: $f is missing"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: e2e/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: e2e/pnpm-lock.yaml
+      - name: Install Playwright
         working-directory: e2e
         run: |
-          corepack enable
           pnpm install --frozen-lockfile
+          pnpm typecheck
           pnpm exec playwright install --with-deps chromium
-          pnpm exec playwright test
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Generate dev secrets
+        run: ./scripts/dev-keys.sh .env
+      - name: Start production-like stack (testhooks image)
+        run: docker compose -f deploy/compose/compose.prod.yaml --env-file .env up -d --build --wait
+      - name: Run Playwright
+        working-directory: e2e
+        run: pnpm exec playwright test
       - name: Edge smoke test
-        if: steps.pre.outputs.ready == 'true'
         run: |
           # *.localhost hosts are pinned to 127.0.0.1 by the script (no /etc/hosts needed).
           ./scripts/smoke.sh rovo.localhost
+      # Traces and reports hold only this run's throwaway accounts and keys.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.pre.outputs.ready == 'true'
+        if: failure()
         with:
           name: playwright-report
-          path: e2e/playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
           if-no-files-found: ignore
+          retention-days: 7
       - name: Stack logs on failure
-        if: failure() && steps.pre.outputs.ready == 'true'
-        run: docker compose -f deploy/compose/compose.prod.yaml logs --no-color | tail -300
+        if: failure()
+        run: docker compose -f deploy/compose/compose.prod.yaml --env-file .env logs --no-color --tail=200
 
   security:
     runs-on: ubuntu-24.04
