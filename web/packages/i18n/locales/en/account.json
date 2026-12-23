@@ -70,7 +70,7 @@
       },
       "fees": {
         "q": "What fees do I pay?",
-        "a": "The bill shows every charge before you order: food, packaging, GST, a delivery fee that depends on distance, a platform fee, and a small cart fee on small orders."
+        "a": "The bill shows every charge before you order: food, packaging, GST, a delivery fee that depends on distance, and a small cart fee on small orders."
       },
       "code": {
         "q": "I did not get my login code",

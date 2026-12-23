@@ -112,7 +112,7 @@
       },
       "price": {
         "h": "Prices and fees",
-        "p": ["Restaurants set the prices of their food. Before you order, the bill shows everything you pay: the food, packaging, GST, a delivery fee based on distance, a platform fee, and a small cart fee on small orders. Nothing is added after you order."]
+        "p": ["Restaurants set the prices of their food. Before you order, the bill shows everything you pay: the food, packaging, GST, a delivery fee based on distance, and a small cart fee on small orders. Nothing is added after you order."]
       },
       "pay": {
         "h": "Payment",
