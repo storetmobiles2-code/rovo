@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -60,6 +61,8 @@ type App struct {
 	jobs  *queue.Registry
 	queue *queue.Client
 	work  bool
+	// background counts the goroutines Start launched (the LISTEN loop).
+	background sync.WaitGroup
 }
 
 // Options select what the process runs.
@@ -217,11 +220,11 @@ func (a *App) PublicMiddleware() []httpx.Middleware {
 // Working reports whether this process works River jobs (false for the api-only process).
 func (a *App) Working() bool { return a.work }
 
-// Start launches the background pieces: the realtime LISTEN loop when serving the API and the
-// River client when working jobs. Both stop when ctx is cancelled / Stop is called.
+// Start launches the background pieces: the realtime LISTEN loop when serving the API, which ends
+// when ctx is cancelled, and the River client when working jobs, which only ends with Stop.
 func (a *App) Start(ctx context.Context, api bool) error {
 	if api {
-		go a.Deps.Realtime.Run(ctx)
+		a.background.Go(func() { a.Deps.Realtime.Run(ctx) })
 	}
 	if a.work {
 		if err := a.queue.Start(ctx); err != nil {
@@ -231,12 +234,15 @@ func (a *App) Start(ctx context.Context, api bool) error {
 	return nil
 }
 
-// Stop drains the River client.
+// Stop drains the River client and waits for the LISTEN loop, so nothing uses the database pool
+// once it returns. Cancel the context given to Start first; close the pool afterwards.
 func (a *App) Stop(ctx context.Context) error {
+	var err error
 	if a.work {
-		return a.queue.Stop(ctx)
+		err = a.queue.Stop(ctx)
 	}
-	return nil
+	a.background.Wait()
+	return err
 }
 
 // otpSender delivers login codes by WhatsApp (launch, doc 34 §1) or through the SMS port.
