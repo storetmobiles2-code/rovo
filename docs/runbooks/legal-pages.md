@@ -13,6 +13,7 @@
 | Terms of use | `/legal/terms` | `terms` in the same files |
 | Cancellation and refund policy | `/legal/refunds` | `refunds` |
 | Company details and complaints | `/legal/contact` | `contact` |
+| How to delete an account | `/legal/delete-account` (given to Google Play) | `deleteAccount` |
 | Help | `/help`, `/orders/<id>/help` | `faq` in `account.json` |
 
 When a text changes, change its date in `web/apps/customer/src/legal/screen.tsx`. The restaurant and
@@ -44,6 +45,32 @@ Fill in all of these before launch:
 The number that sends login codes is a WhatsApp Business API number. Unless somebody reads its
 inbox, do not use it as `ROVO_SUPPORT_WHATSAPP`.
 
+## Deleting an account
+
+People delete their own account in any app, with a fresh code. One step removes the whole account in
+all three apps. What happens to each kind of data:
+
+| Data | What happens |
+|---|---|
+| Name, number, email, addresses, sessions, devices, quotes, ratings, reviews, message records, waiting-list entry | deleted or emptied at once |
+| Orders and bills | kept; name, house number, landmark, notes and the exact map point are removed, the PIN code and locality stay (place of supply) |
+| Rider record | name, birth date, licence, vehicle, emergency contact and location history are removed; deliveries and cash records stay without a name |
+| Outlet owned by this person alone | closed for good (`OFFBOARDED`); contact details removed; licence and tax numbers stay if it was ever approved |
+| Documents that were approved | kept |
+| Other documents and photos | the rows go at once, the stored images within about an hour (`erasure.purge_files`) |
+| Audit log, consents, wrong-code counters | kept (security records) |
+
+It is refused, with the reason, while the person has an open order, a delivery in progress, rovo's
+cash in hand, or is the only owner of an active outlet. **To let an owner leave**, first suspend the
+outlet in the admin app; the owner can then delete the account.
+
+`erasure_requests` has one row per deletion. A row that stays `EXECUTING` past its `due_at` means that
+stored images could not be removed: look for `erasure.purge_files` errors in the log.
+
+Not built: a way for staff to delete an account for somebody who cannot sign in (lost number, blocked
+account). The page tells people to ask customer care, so until there is an admin action a developer
+has to do it. Rider pay or restaurant money still owed is not checked either; settle it first.
+
 ## Points for the lawyer
 
 Each of these is a promise or a claim that the draft makes:
@@ -65,3 +92,8 @@ Each of these is a promise or a claim that the draft makes:
    The rider and restaurant agreements are separate texts and are not part of these pages.
 9. The policy lists the right to nominate another person and to get a summary of the data. Both are
    handled by hand through customer care.
+10. Deletion: is it right to remove a rider's name from the delivery and cash records, or does labour
+    or gig-worker law ask to keep the registration? Are the approved documents kept the right ones,
+    and for how long?
+11. After a deletion the consent records (with internet address and browser type) and the security log
+    stay. Is one year the right period?

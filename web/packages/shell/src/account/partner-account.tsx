@@ -4,6 +4,7 @@ import { useSession } from '@rovo/auth';
 import { useTranslation } from '@rovo/i18n';
 import { Button, Card, LanguageSwitcher, SkeletonList } from '@rovo/ui';
 import { LegalLinks } from './contact';
+import { DeleteAccount } from './delete-account';
 
 export interface PartnerAccountProps {
   /** Called after the session has ended. */
@@ -12,7 +13,7 @@ export interface PartnerAccountProps {
   children?: ReactNode;
 }
 
-/** Account body shared by the restaurant and delivery partner apps: who is signed in, language, policies, log out. */
+/** Account body shared by the restaurant and delivery partner apps: who is signed in, language, policies, log out, delete. */
 export function PartnerAccount({ onSignedOut, children }: PartnerAccountProps) {
   const { t, ready } = useTranslation(['account', 'common']);
   const { me, logout } = useSession();
@@ -45,6 +46,7 @@ export function PartnerAccount({ onSignedOut, children }: PartnerAccountProps) {
       >
         {t('common:actions.logout')}
       </Button>
+      <DeleteAccount onDeleted={onSignedOut} />
     </>
   );
 }

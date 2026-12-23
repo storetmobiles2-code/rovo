@@ -107,6 +107,7 @@ describe('rider app shell', () => {
       'href',
       'https://app.example.com/legal/privacy',
     );
+    expect(screen.getByTestId('delete-start')).toBeInTheDocument();
     await expectNoAxeViolations();
     await user.click(screen.getByTestId('logout-button'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'));

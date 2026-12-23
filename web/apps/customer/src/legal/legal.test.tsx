@@ -24,6 +24,7 @@ describe('legal pages', () => {
     ['terms', 'Terms of use', 'Prices and fees'],
     ['refunds', 'Cancellation and refund policy', 'If you cancel'],
     ['contact', 'Company details and complaints', 'How to complain'],
+    ['delete-account', 'How to delete your account', 'Before you delete'],
   ])('shows %s to a guest', async (doc, title, heading) => {
     renderAt(`/legal/${doc}`);
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
@@ -31,6 +32,11 @@ describe('legal pages', () => {
     expect(await screen.findByTestId('company-details')).toHaveTextContent('Test Company');
     expect(screen.getByTestId('grievance-officer')).toHaveTextContent('Test Officer');
     await expectNoAxeViolations();
+  });
+
+  it('leads from the public page to deleting the account', async () => {
+    renderAt('/legal/delete-account');
+    expect(await screen.findByTestId('legal-delete-account')).toHaveAttribute('href', '/account/privacy');
   });
 
   it('marks unset company details as not published', async () => {

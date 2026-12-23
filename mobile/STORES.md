@@ -78,17 +78,38 @@ you add each restaurant's or rider's Google account as a tester and they install
 
 ## Needed in rovo before either store review
 
-These are app features, not store steps; they are not built yet.
-
 The **privacy policy page** is built: `https://app.<your domain>/legal/privacy`, and customer
 support is at `/help`. The text is a draft. Have a lawyer approve it and fill in the company details
 first (`docs/runbooks/legal-pages.md`).
 
-- **Delete my account inside the app.** Both stores require it for apps where people create an
-  account. Play also asks for a web page where people can ask for deletion.
-- **A sign-in that store reviewers can use.** rovo signs in with a WhatsApp code, which a
-  reviewer cannot receive. The usual answer is one review phone number with a fixed code that
-  only works for that number.
+**Deleting an account** is built in all three apps (customer: Account → Privacy and data; partner
+apps: Account and privacy). Give Google Play this web address, which works without the app:
+`https://app.<your domain>/legal/delete-account`. In the Data safety form, answer that users can ask
+for deletion, and that order records are kept for tax law.
+
+### Sign-in for the store reviewers (customer app)
+
+rovo signs in with a WhatsApp code, which a reviewer cannot receive. While a review is running you
+can give one number a fixed code:
+
+1. Pick a mobile number **you own** that has no restaurant, rider or staff role in rovo.
+2. Choose a 6-digit code that is hard to guess. The server refuses to start with a weak one (for
+   example 123456, 112211, or part of the number).
+3. Set `ROVO_REVIEWER_LOGINS=+91XXXXXXXXXX:YYYYYY` where the API's other secrets are, and restart
+   it. The start-up log then says that reviewer sign-in is on. Use a different code for each store.
+4. Put the number and code in Play Console (App content → App access) and App Store Connect (App
+   Review Information → Sign-in required). Tell the reviewer to set the location to Mahabubnagar.
+5. **Clear the setting and restart when the review is over.** That also ends the reviewer's session.
+
+What it can do: sign in to the customer app as an ordinary customer called "Test (app review)". It
+does not work on the restaurant, rider or admin apps, and the server refuses it if the number has any
+other role. The usual limits on wrong codes apply, and each sign-in is in the audit log.
+
+**A reviewer's order is a real order.** It reaches the restaurant you have open. Tell the restaurants
+before a review, and cancel test orders by hand.
+
+Still missing:
+
 - **Native push notifications** (optional but recommended before the App Store): Apple may
   reject an app that only shows a website (guideline 4.2), and order alerts through the app make
   the case that it is a real app. They need a free Firebase project (Android) and the Apple key
