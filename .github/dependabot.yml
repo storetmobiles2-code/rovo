@@ -55,6 +55,23 @@ updates:
       web-minor:
         update-types: [minor, patch]
 
+  # --- End-to-end tests (e2e/, Playwright) -----------------------------------
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    commit-message:
+      prefix: build
+    labels: [dependencies, web]
+    groups:
+      e2e-minor:
+        update-types: [minor, patch]
+
   # --- Store apps (mobile/, Capacitor) ---------------------------------------
   - package-ecosystem: npm
     directory: /mobile

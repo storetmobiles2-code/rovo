@@ -227,7 +227,15 @@ func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, ap
 		publicSrv = &http.Server{Addr: cfg.HTTPAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	}
 
-	errCh := make(chan error, 2)
+	// Test control surface: only in images built with -tags testhooks and only when an address is
+	// configured (config refuses it in prod). Never exposed through the edge.
+	var hooksSrv *http.Server
+	if h := application.TesthooksHandler(); api && h != nil {
+		logger.Warn("TEST HOOKS ENABLED: login codes are readable; never run this build in production", "addr", cfg.TesthooksAddr)
+		hooksSrv = &http.Server{Addr: cfg.TesthooksAddr, Handler: h, ReadHeaderTimeout: 5 * time.Second}
+	}
+
+	errCh := make(chan error, 3)
 	go func() {
 		logger.Info("internal listener up", "addr", cfg.InternalAddr)
 		if err := internalSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -240,6 +248,13 @@ func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, ap
 			logger.Info("api listener up", "addr", cfg.HTTPAddr)
 			if err := publicSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errCh <- fmt.Errorf("api server: %w", err)
+			}
+		}()
+	}
+	if hooksSrv != nil {
+		go func() {
+			if err := hooksSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("testhooks server: %w", err)
 			}
 		}()
 	}
@@ -265,6 +280,9 @@ func runServers(ctx context.Context, cfg *config.Config, logger *slog.Logger, ap
 	defer cancelHTTP()
 	if publicSrv != nil {
 		_ = publicSrv.Shutdown(httpCtx)
+	}
+	if hooksSrv != nil {
+		_ = hooksSrv.Shutdown(httpCtx)
 	}
 	jobsCtx, cancelJobs := context.WithTimeout(context.Background(), jobDrainTimeout)
 	defer cancelJobs()

@@ -31,7 +31,7 @@ describe('createApiClient', () => {
     const req = calls[0]!;
     expect(new URL(req.url, 'http://x').pathname).toBe('/api/v1/me');
     expect(req.credentials).toBe('include');
-    expect(req.headers.get('X-Rovo-Client')).toBe('customer@1.2.3');
+    expect(req.headers.get('X-Rovo-Client')).toBe('customer-web');
     expect(req.headers.get('X-Rovo-App-Version')).toBe('customer/1.2.3');
     expect(req.headers.get('Accept-Language')).toMatch(/^te-IN/);
   });
@@ -56,7 +56,7 @@ describe('createApiClient', () => {
       'POST /api/v1/auth/refresh',
       'PATCH /api/v1/me',
     ]);
-    expect(calls[1]!.headers.get('X-Rovo-Client')).toBe('customer@1.0.0');
+    expect(calls[1]!.headers.get('X-Rovo-Client')).toBe('customer-web');
   });
 
   it('single-flights concurrent refreshes', async () => {
