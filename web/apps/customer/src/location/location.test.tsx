@@ -8,7 +8,7 @@ import {
   HttpResponse,
   setupMsw,
 } from '@rovo/testing/msw';
-import { card, city, locality, renderAt, resetStores } from '../test/render';
+import { card, city, locality, problem, renderAt, resetStores } from '../test/render';
 import { locationStore } from './store';
 
 const server = setupMsw();
@@ -72,9 +72,7 @@ describe('first open and location', () => {
     await expectNoAxeViolations();
 
     await userEvent.type(screen.getByTestId('location-search'), 'shanti');
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Shanti Nagar/ }, { timeout: 10_000 }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /Shanti Nagar/ }));
 
     expect(await screen.findByTestId('restaurant-list')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
@@ -85,7 +83,7 @@ describe('first open and location', () => {
       cityCode: 'mbnr',
     });
     expect(screen.getByTestId('home-location')).toHaveTextContent('Shanti Nagar');
-  }, 15_000);
+  });
 
   it('uses a GPS fix and keeps the locality the server guessed as the label', async () => {
     stubGeolocation((ok) =>
@@ -111,22 +109,50 @@ describe('first open and location', () => {
   it('does not save a pin outside the service area', async () => {
     status = 'OUTSIDE_SERVICE_AREA';
     renderAt('/location');
-    await userEvent.click(
-      await screen.findByRole('button', { name: /New Town/ }, { timeout: 10_000 }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /New Town/ }));
     expect(await screen.findByTestId('location-not-serviceable')).toHaveTextContent(
       /don't deliver here yet/i,
     );
     expect(locationStore.get()).toBeNull();
     await expectNoAxeViolations();
-  }, 15_000);
+  });
+
+  it('lists the areas for a guest even when the cities answer after the session check', async () => {
+    let refreshed = () => {};
+    const sessionChecked = new Promise<void>((resolve) => (refreshed = resolve));
+    server.use(
+      http.post(`${API}/auth/refresh`, () => {
+        // Let the app handle the refusal first, then answer the cities request.
+        setTimeout(refreshed, 200);
+        return problem(401, 'SESSION_REVOKED');
+      }),
+      http.get(`${API}/public/cities`, async () => {
+        await sessionChecked;
+        return HttpResponse.json([city()]);
+      }),
+    );
+    renderAt('/location');
+    expect(await screen.findByRole('button', { name: /New Town/ })).toBeInTheDocument();
+  });
+
+  it('offers a retry when the cities do not load', async () => {
+    let fail = true;
+    server.use(
+      http.get(`${API}/public/cities`, () =>
+        fail ? problem(500, 'INTERNAL') : HttpResponse.json([city()]),
+      ),
+    );
+    renderAt('/location');
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByRole('button', { name: /New Town/ })).toBeInTheDocument();
+  });
 
   it('lets a guest join the waitlist for an area we do not serve', async () => {
     status = 'OUTSIDE_SERVICE_AREA';
     renderAt('/location');
-    await userEvent.click(
-      await screen.findByRole('button', { name: /New Town/ }, { timeout: 10_000 }),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: /New Town/ }));
     const form = await screen.findByTestId('waitlist-form');
     await userEvent.type(within(form).getByLabelText('Your phone number'), '9876543210');
     await userEvent.click(within(form).getByRole('button', { name: 'Notify me' }));
@@ -146,7 +172,7 @@ describe('first open and location', () => {
     });
     expect(locationStore.get()).toBeNull();
     await expectNoAxeViolations();
-  }, 15_000);
+  });
 
   it('switches the language from the location screen', async () => {
     renderAt('/location');

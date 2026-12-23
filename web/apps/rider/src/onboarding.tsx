@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CircleUserRound } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import {
   type City,
@@ -67,7 +68,20 @@ function OnboardingScreen() {
   const me = useRiderMe();
   const [editing, setEditing] = useState(false);
   return (
-    <Screen title={t('screens.onboarding.title')} testId="onboarding-screen">
+    <Screen
+      title={t('screens.onboarding.title')}
+      testId="onboarding-screen"
+      actions={
+        <Link
+          to="/settings"
+          aria-label={t('screens.settings.title')}
+          className="flex size-11 items-center justify-center rounded-full text-fg hover:bg-surface-muted"
+          data-testid="open-settings"
+        >
+          <CircleUserRound aria-hidden className="size-6" />
+        </Link>
+      }
+    >
       {me.isPending ? (
         <SkeletonList rows={5} />
       ) : me.isError ? (

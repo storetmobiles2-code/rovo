@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '@rovo/api-client';
-import { ApiClientProvider } from '@rovo/api-client/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApiClientProvider, useApiClient } from '@rovo/api-client/react';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authHandlers, createAuthState, type FakeAuthState, fixtures, setupMsw } from '@rovo/testing/msw';
 import { type ReactNode } from 'react';
 import { useAdminLogin } from './admin';
@@ -112,6 +112,40 @@ describe('usePhoneOtp', () => {
       await result.current.verify('000000').catch(() => {});
     });
     await waitFor(() => expect(result.current.verifyError?.code).toBe('OTP_INVALID'));
+  });
+});
+
+describe('SessionProvider', () => {
+  // The hook does not read the session, like the public screens: nothing re-renders it when the
+  // session turns out to be a guest, so a cancelled first load would stay pending for ever.
+  it('lets a first load finish when the visitor turns out to be a guest', async () => {
+    let answer = (_: string) => {};
+    const slow = new Promise<string>((resolve) => (answer = resolve));
+    const { result } = renderHook(
+      () => ({
+        client: useApiClient(),
+        cities: useQuery({ queryKey: ['cities'], queryFn: () => slow }),
+      }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(state.calls).toContain('refresh'));
+    act(() => result.current.client.expireSession());
+    expect(result.current.cities.isPending).toBe(true);
+    act(() => answer('Mahabubnagar'));
+    await waitFor(() => expect(result.current.cities.data).toBe('Mahabubnagar'));
+  });
+
+  it('drops loaded data when the session expires', async () => {
+    state.session = fixtures.customer();
+    const { result } = renderHook(
+      () => ({ session: useSession(), client: useApiClient(), queries: useQueryClient() }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(result.current.session.status).toBe('authenticated'));
+    result.current.queries.setQueryData(['orders'], ['RV-1']);
+    act(() => result.current.client.expireSession());
+    await waitFor(() => expect(result.current.session.status).toBe('guest'));
+    expect(result.current.queries.getQueryData(['orders'])).toBeUndefined();
   });
 });
 

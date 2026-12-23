@@ -13,6 +13,7 @@ import (
 )
 
 func (s *service) registerRoutes(mux *httpx.Mux, deps *app.Deps) {
+	mux.Handle("GET /api/v1/config/client", s.handleClientConfig)
 	mux.Handle("GET /api/v1/public/cities", s.handleCities)
 	mux.Handle("GET /api/v1/public/serviceability", s.handleServiceability)
 	mux.Handle("GET /api/v1/public/localities", s.handleLocalities)

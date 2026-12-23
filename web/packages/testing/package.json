@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.tsx",
     "./setup": "./src/setup.ts",
-    "./msw": "./src/msw.ts"
+    "./msw": "./src/msw.ts",
+    "./client-config": "./src/client-config.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

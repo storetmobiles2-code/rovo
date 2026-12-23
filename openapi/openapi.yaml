@@ -626,21 +626,57 @@ components:
             name: { type: string }
     ClientConfig:
       type: object
-      required: [cities, minVersions, features]
+      required: [cities, minVersions, features, support, company, grievanceOfficer, legalLinks]
       properties:
         cities: { type: array, items: { $ref: '#/components/schemas/City' } }
         minVersions:
           type: object
           additionalProperties: { type: string }
-        supportPhone: { type: [string, 'null'] }
         features:
           type: object
           additionalProperties: { type: boolean }
         tileStyleUrl: { type: [string, 'null'] }
         pushVapidPublicKey: { type: [string, 'null'] }
-        legalLinks:
-          type: object
-          additionalProperties: { type: string }
+        support: { $ref: '#/components/schemas/SupportContact' }
+        company: { $ref: '#/components/schemas/CompanyDetails' }
+        grievanceOfficer: { $ref: '#/components/schemas/GrievanceOfficer' }
+        legalLinks: { $ref: '#/components/schemas/LegalLinks' }
+    SupportContact:
+      description: Customer care contact. A null field has not been published yet; never show a stand-in value.
+      type: object
+      required: [phone, whatsapp, email, hours]
+      properties:
+        phone: { type: [string, 'null'], description: E.164 }
+        whatsapp: { type: [string, 'null'], description: E.164 }
+        email: { type: [string, 'null'] }
+        hours: { type: [string, 'null'], description: Free text such as opening hours }
+    CompanyDetails:
+      description: Seller identity shown on legal pages (Consumer Protection (E-Commerce) Rules 2020). Null means not published yet.
+      type: object
+      required: [legalName, address, cin, gstin, fssaiLicenseNo]
+      properties:
+        legalName: { type: [string, 'null'] }
+        address: { type: [string, 'null'] }
+        cin: { type: [string, 'null'] }
+        gstin: { type: [string, 'null'] }
+        fssaiLicenseNo: { type: [string, 'null'] }
+    GrievanceOfficer:
+      type: object
+      required: [name, designation, phone, email]
+      properties:
+        name: { type: [string, 'null'] }
+        designation: { type: [string, 'null'] }
+        phone: { type: [string, 'null'], description: E.164 }
+        email: { type: [string, 'null'] }
+    LegalLinks:
+      description: Absolute links to the public legal pages, for the partner apps and store listings. Null when the customer site address is not configured.
+      type: object
+      required: [privacy, terms, refunds, contact]
+      properties:
+        privacy: { type: [string, 'null'] }
+        terms: { type: [string, 'null'] }
+        refunds: { type: [string, 'null'] }
+        contact: { type: [string, 'null'] }
     RestaurantCard:
       type: object
       required: [id, name, dietType, availability]

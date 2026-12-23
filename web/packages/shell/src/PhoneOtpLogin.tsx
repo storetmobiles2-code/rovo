@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { usePhoneOtp } from '@rovo/auth';
 import { useTranslation } from '@rovo/i18n';
 import { isApiError } from '@rovo/api-client';
@@ -11,10 +11,12 @@ export interface PhoneOtpLoginScreenProps {
   onSuccess: () => void;
   /** Show the language switcher (customer/partner apps). */
   showLanguage?: boolean;
+  /** Shown under the phone form: links to the terms and privacy policy. */
+  notice?: ReactNode;
 }
 
 /** Shared phone + OTP login (customer, restaurant, rider). Wires @rovo/auth's usePhoneOtp. */
-export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtpLoginScreenProps) {
+export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true, notice }: PhoneOtpLoginScreenProps) {
   const { t } = useTranslation(['auth', 'errors']);
   const otp = usePhoneOtp();
   const [phone, setPhone] = useState('');
@@ -79,6 +81,7 @@ export function PhoneOtpLoginScreen({ onSuccess, showLanguage = true }: PhoneOtp
           <Button type="submit" size="lg" fullWidth loading={otp.requesting} disabled={phone.length !== 10} data-testid="login-request-otp">
             {t('auth:phone.submit')}
           </Button>
+          {notice && <p className="text-sm text-fg-muted">{notice}</p>}
         </form>
       ) : (
         <form
