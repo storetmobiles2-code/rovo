@@ -3,6 +3,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Link,
   Outlet,
   type RouterHistory,
@@ -41,6 +42,12 @@ const inTabs = <const P extends string>(path: P, component: () => React.ReactNod
   createRoute({ getParentRoute: () => layoutRoute, path, component });
 const fullPage = <const P extends string>(path: P, component: () => React.ReactNode) =>
   createRoute({ getParentRoute: () => rootRoute, path, component });
+const lazyPage = <const P extends string>(path: P, name: 'SettingsScreen' | 'HelpScreen') =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    component: lazyRouteComponent(() => import('./account'), name),
+  });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -69,8 +76,8 @@ const routeTree = rootRoute.addChildren([
   ),
   fullPage('/deliveries/$deliveryId', DeliveryRoute),
   full('/earnings/$weekId', 'screens.earnings.title', 'earnings-week-screen'),
-  full('/settings', 'screens.profile.title', 'settings-screen'),
-  full('/help', 'screens.help.title', 'help-screen'),
+  lazyPage('/settings', 'SettingsScreen'),
+  lazyPage('/help', 'HelpScreen'),
 ]);
 
 /** `history` is injectable so tests can drive the app with a memory history. */

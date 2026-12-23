@@ -37,8 +37,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // query itself — removing it would remount useQuery and refetch /me, which 401s and
       // re-fires this callback in a loop. Config and me are preserved.
       queryClient.setQueryData(qk.me(), null);
+      // Neither remove a first load that is still running: it holds no data to drop, and removing
+      // it cancels the request while the screen keeps waiting. A guest's session check fails on
+      // every cold start, so public screens (cities, restaurants) would sometimes load for ever.
       queryClient.removeQueries({
-        predicate: (q) => q.queryKey[0] !== 'client-config' && q.queryKey[0] !== 'me',
+        predicate: (q) =>
+          q.queryKey[0] !== 'client-config' &&
+          q.queryKey[0] !== 'me' &&
+          !(q.state.data === undefined && q.state.fetchStatus !== 'idle'),
       });
     });
     return () => client.setOnSessionExpired(undefined);

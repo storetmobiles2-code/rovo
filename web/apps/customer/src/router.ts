@@ -10,7 +10,7 @@ import {
 import { RootLayout } from './layout';
 import { LoginScreen } from './login';
 import { NotFound } from './not-found';
-import { guarded, publicScreen } from './route-screens';
+import { guarded } from './route-screens';
 // Each customer screen is its own lazy chunk so the first load stays inside the budget (doc 17 §12).
 const HomeScreen = lazyRouteComponent(() => import('./discovery/home'), 'HomeScreen');
 const RestaurantScreen = lazyRouteComponent(
@@ -25,6 +25,11 @@ const AddressNewScreen = lazyRouteComponent(() => import('./addresses/form'), 'A
 const AddressEditScreen = lazyRouteComponent(() => import('./addresses/form'), 'AddressEditScreen');
 const CheckoutScreen = lazyRouteComponent(() => import('./checkout/screen'), 'CheckoutScreen');
 const OrdersScreen = lazyRouteComponent(() => import('./orders/list'), 'OrdersScreen');
+const AccountScreen = lazyRouteComponent(() => import('./account/screen'), 'AccountScreen');
+const PrivacyScreen = lazyRouteComponent(() => import('./account/privacy'), 'PrivacyScreen');
+const HelpScreen = lazyRouteComponent(() => import('./account/help'), 'HelpScreen');
+const OrderHelpScreen = lazyRouteComponent(() => import('./account/help'), 'OrderHelpScreen');
+const LegalScreen = lazyRouteComponent(() => import('./legal/screen'), 'LegalScreen');
 const OrderScreen = lazyRouteComponent(() => import('./orders/tracking'), 'OrderScreen');
 
 const redirectSearch = (s: Record<string, unknown>): { redirect?: string } => ({
@@ -80,7 +85,7 @@ const ordersRoute = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: '/account',
-  component: guarded('screens.account.title', undefined, 'account-screen'),
+  component: AccountScreen,
 });
 
 // Full-screen routes (no bottom nav).
@@ -120,7 +125,7 @@ const orderRateRoute = createRoute({
 const orderHelpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/orders/$orderId/help',
-  component: guarded('screens.orderHelp.title', undefined, 'order-help-screen'),
+  component: OrderHelpScreen,
 });
 // Saved addresses (CUS-ADDR-004). `redirect` brings the customer back to the cart after picking
 // or adding one.
@@ -145,12 +150,17 @@ const addressEditRoute = createRoute({
 const privacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account/privacy',
-  component: guarded('screens.privacy.title', undefined, 'privacy-screen'),
+  component: PrivacyScreen,
+});
+const helpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/help',
+  component: HelpScreen,
 });
 const legalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/legal/$doc',
-  component: publicScreen('screens.legal.title', 'legal-screen'),
+  component: LegalScreen,
 });
 
 const routeTree = rootRoute.addChildren([
@@ -174,6 +184,7 @@ const routeTree = rootRoute.addChildren([
   addressNewRoute,
   addressEditRoute,
   privacyRoute,
+  helpRoute,
   legalRoute,
 ]);
 

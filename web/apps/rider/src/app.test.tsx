@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '@rovo/api-client';
 import { ApiClientProvider } from '@rovo/api-client/react';
 import { SessionProvider } from '@rovo/auth';
-import { expectNoAxeViolations, render, screen } from '@rovo/testing';
+import { expectNoAxeViolations, render, screen, userEvent, waitFor } from '@rovo/testing';
 import {
   API,
   authHandlers,
@@ -15,6 +15,7 @@ import {
   HttpResponse,
   setupMsw,
 } from '@rovo/testing/msw';
+import { clientConfig } from '@rovo/testing/client-config';
 import { createAppRouter } from './router';
 
 let state: FakeAuthState;
@@ -31,6 +32,7 @@ beforeEach(() => {
       ),
     ),
     http.get(`${API}/public/cities`, () => HttpResponse.json([])),
+    http.get(`${API}/config/client`, () => HttpResponse.json(clientConfig())),
   );
 });
 
@@ -92,6 +94,28 @@ describe('rider app shell', () => {
   it('shows 404 for an unknown path', async () => {
     renderAt('/no/such/page/here');
     expect(await screen.findByTestId('page-not-found')).toBeInTheDocument();
+    await expectNoAxeViolations();
+  });
+
+  it('opens account and privacy for an applicant, and logs out', async () => {
+    state.session = fixtures.customer();
+    const user = userEvent.setup();
+    const router = renderAt('/onboarding');
+    await user.click(await screen.findByTestId('open-settings'));
+    expect(await screen.findByTestId('settings-screen')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Privacy policy' })).toHaveAttribute(
+      'href',
+      'https://app.example.com/legal/privacy',
+    );
+    await expectNoAxeViolations();
+    await user.click(screen.getByTestId('logout-button'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  });
+
+  it('shows help to a guest', async () => {
+    renderAt('/help');
+    expect(await screen.findByTestId('support-call')).toBeInTheDocument();
+    expect(screen.getByText('What do I do with the cash?')).toBeInTheDocument();
     await expectNoAxeViolations();
   });
 });

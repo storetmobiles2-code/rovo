@@ -90,7 +90,8 @@ export function defineRovoApp(opts: RovoAppOptions): UserConfig {
           globPatterns: ['**/*.{js,css,html}', 'icons/icon-192.png', 'logo-*.webp', 'favicon-32.png'],
           // The MapLibre chunk (~1 MB) loads only on the address screens and is cached at
           // runtime instead, so nobody downloads it just by installing the app (doc 18 §3).
-          globIgnores: ['**/*.map', '**/map-view-*'],
+          // Legal texts are long and rarely opened, so they are not downloaded up front either.
+          globIgnores: ['**/*.map', '**/map-view-*', '**/legal-*'],
           maximumFileSizeToCacheInBytes: 600 * 1024,
         },
         devOptions: { enabled: false },

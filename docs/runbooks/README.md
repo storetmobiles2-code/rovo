@@ -15,6 +15,7 @@ compromise) live in `docs/planning/23-backup-disaster-recovery.md` §8.
 | [backup-restore.md](backup-restore.md) | Taking and restoring database backups |
 | [incident.md](incident.md) | Responding to a page/alert (one section per alert id) |
 | [whatsapp-templates.md](whatsapp-templates.md) | Setting up the WhatsApp templates for login codes and order alerts |
+| [legal-pages.md](legal-pages.md) | Filling in company details and approving the legal, contact and help pages before launch |
 
 **On-call quick reference**
 
