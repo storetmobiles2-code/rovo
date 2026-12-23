@@ -11,6 +11,9 @@ export const NAMESPACES = [
   'restaurant',
   'rider',
   'admin',
+  // Loaded only when a help, account or legal screen opens.
+  'account',
+  'legal',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 

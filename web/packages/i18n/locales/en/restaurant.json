@@ -52,6 +52,9 @@
     },
     "help": {
       "title": "Help"
+    },
+    "profile": {
+      "title": "Account and privacy"
     }
   },
   "onboarding": {

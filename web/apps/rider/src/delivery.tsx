@@ -180,7 +180,14 @@ function Flow({ delivery: d }: { delivery: RiderDelivery }) {
         </Button>
       )}
       {d.status === 'AT_DROP' && <CantDeliver delivery={d} />}
-      {toPickup && <p className="text-sm text-fg-muted">{t('rider:delivery.pickupTrouble')}</p>}
+      {toPickup && (
+        <div className="flex flex-col items-start text-sm text-fg-muted">
+          <p>{t('rider:delivery.pickupTrouble')}</p>
+          <Link to="/help" className="inline-flex min-h-11 items-center font-semibold text-link">
+            {t('rider:screens.help.title')}
+          </Link>
+        </div>
+      )}
     </>
   );
 }

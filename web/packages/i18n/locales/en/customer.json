@@ -63,6 +63,9 @@
     },
     "legal": {
       "title": "Terms and policies"
+    },
+    "help": {
+      "title": "Help"
     }
   },
   "location": {
@@ -356,6 +359,7 @@
       "PICKED_UP": "On the way",
       "DELIVERED": "Delivered"
     },
+    "help": "Help with this order",
     "cancelledBecause": {
       "RESTAURANT_CANNOT_FULFIL": "The restaurant couldn't make this order, so we cancelled it. You don't need to pay anything.",
       "NO_RIDER_AVAILABLE": "No rider was free to deliver this order, so we cancelled it. You don't need to pay anything.",
@@ -372,5 +376,39 @@
       "COD_PAYMENT_REFUSED": "This order was not paid for at the door, so it is closed.",
       "WRONG_OR_INCOMPLETE_ADDRESS": "The rider couldn't find the address, so this order is closed. You don't need to pay anything. Please check your saved address."
     }
+  },
+  "account": {
+    "phone": "Mobile number",
+    "name": "Your name",
+    "noName": "No name added",
+    "editName": "Edit name",
+    "nameHint": "Restaurants and riders see only your first name.",
+    "saveName": "Save name",
+    "nameSaved": "Name saved.",
+    "language": "Language",
+    "addresses": "Saved addresses",
+    "orders": "Your orders",
+    "privacy": "Privacy and data",
+    "help": "Help",
+    "policies": "Policies",
+    "logoutTitle": "Log out of rovo?",
+    "logoutBody": "You need a new code to log in again on this phone.",
+    "version": "Version {{version}}"
+  },
+  "privacy": {
+    "keepTitle": "What we keep",
+    "keep": [
+      "Your mobile number and your name",
+      "Your saved addresses",
+      "Your orders and the notes you added"
+    ],
+    "useTitle": "What we use it for",
+    "use": "To log you in, deliver your food and help when something goes wrong. We do not sell your information.",
+    "policy": "Read the full privacy policy",
+    "manageAddresses": "Change or delete addresses",
+    "changeName": "Change your name",
+    "askTitle": "Ask about your data",
+    "askBody": "To get a summary of the information we hold about you, or to have something corrected, contact us.",
+    "askMessage": "Hi rovo, I have a question about my personal data."
   }
 }

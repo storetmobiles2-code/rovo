@@ -1,0 +1,125 @@
+{
+  "support": {
+    "title": "Talk to us",
+    "whatsapp": "Message us on WhatsApp",
+    "call": "Call {{phone}}",
+    "email": "Send an email",
+    "hours": "Hours: {{hours}}",
+    "missing": "Our customer care contact is not published yet.",
+    "message": "Hi rovo, I need help.",
+    "orderMessage": "Hi rovo, I need help with order {{code}}."
+  },
+  "company": {
+    "title": "Company details",
+    "legalName": "Legal name",
+    "address": "Registered address",
+    "cin": "Company number (CIN)",
+    "gstin": "GSTIN",
+    "fssai": "FSSAI licence number",
+    "carePhone": "Customer care phone",
+    "careEmail": "Customer care email",
+    "missing": "Not published yet"
+  },
+  "grievance": {
+    "title": "Grievance officer",
+    "body": "If customer care did not solve your problem, write to our grievance officer. We confirm that we got your complaint within 48 hours and answer it within one month.",
+    "name": "Name",
+    "designation": "Designation",
+    "phone": "Phone",
+    "email": "Email"
+  },
+  "legal": {
+    "title": "Policies",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "contact": "Company details and complaints"
+  },
+  "help": {
+    "title": "Help",
+    "orderCode": "Your order code",
+    "orderCodeHint": "Tell us this code when you call or message."
+  },
+  "faq": {
+    "title": "Common questions",
+    "order": {
+      "where": {
+        "q": "Where is my order?",
+        "a": "The order page shows each step: accepted, being prepared, ready, and on the way. If the arrival time has passed and nothing has changed, message or call us."
+      },
+      "cancel": {
+        "q": "Can I cancel this order?",
+        "a": "You can cancel on the order page until the restaurant accepts it, and for 60 seconds after you place it. After that the food is being cooked, so contact us and we will see what we can do."
+      },
+      "missing": {
+        "q": "An item is missing, wrong or spoiled",
+        "a": "Contact us as soon as you can, with a photo if possible. We check with the restaurant. If you paid for something you did not get, we return that money to your UPI ID or bank account."
+      },
+      "address": {
+        "q": "My address or phone number is wrong",
+        "a": "Contact us right away. We can pass the correction to the rider. We cannot send the order to a place outside the restaurant's delivery area."
+      },
+      "pay": {
+        "q": "How do I pay?",
+        "a": "Pay the exact total in cash when the food arrives. Please keep change ready. Do not pay the rider to a personal UPI ID."
+      }
+    },
+    "customer": {
+      "area": {
+        "q": "Where does rovo deliver?",
+        "a": "We deliver in Mahabubnagar. Set your location to see the restaurants that deliver to you. If we are not in your area yet, you can leave your number and we will tell you when we start."
+      },
+      "fees": {
+        "q": "What fees do I pay?",
+        "a": "The bill shows every charge before you order: food, packaging, GST, a delivery fee that depends on distance, and a small cart fee on small orders."
+      },
+      "code": {
+        "q": "I did not get my login code",
+        "a": "The code comes on WhatsApp. Check that the number is right and that WhatsApp works on this phone, then ask for a new code."
+      },
+      "order": {
+        "q": "I have a problem with an order",
+        "a": "Open the order from Your orders and tap Help. Your order code is then filled in for you."
+      }
+    },
+    "restaurant": {
+      "accept": {
+        "q": "What happens if I do not accept an order in time?",
+        "a": "An order that is not accepted within 3 minutes is cancelled, and the outlet is paused for a while so that customers are not kept waiting."
+      },
+      "cannot": {
+        "q": "I accepted an order but cannot make it",
+        "a": "Call us at once with the order code. We cancel the order, tell the customer and stop the rider. You are not paid for an order your outlet cannot make."
+      },
+      "paid": {
+        "q": "When am I paid?",
+        "a": "rovo works out what it owes each outlet from its delivered orders, and from orders that failed after cooking started when the outlet was not at fault. It pays each week."
+      },
+      "details": {
+        "q": "My licence, address or bank details changed",
+        "a": "Contact us. We check the new document before we change it."
+      }
+    },
+    "rider": {
+      "reach": {
+        "q": "I cannot reach the customer",
+        "a": "Call the customer at least twice from the delivery page and wait 10 minutes at the address. If there is still no answer, tap Can't deliver and choose the reason. Stay near the address until our answer shows on that page."
+      },
+      "cash": {
+        "q": "What do I do with the cash?",
+        "a": "Collect the exact amount on the delivery page. The Cash page shows how much you hold. Hand it to the rovo team when you are asked."
+      },
+      "accident": {
+        "q": "I had an accident or I do not feel safe",
+        "a": "Get to a safe place first. Call 112 in an emergency. Then call us and we take over the delivery."
+      },
+      "details": {
+        "q": "My vehicle or phone number changed",
+        "a": "Contact us. We check the new document before you ride with it."
+      }
+    }
+  },
+  "partner": {
+    "title": "Your account",
+    "phone": "Mobile number"
+  }
+}

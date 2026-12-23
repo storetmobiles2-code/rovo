@@ -91,10 +91,12 @@ type Config struct {
 	OTPStrictMode bool
 	// OTPBreakerFloor is the minimum hourly send baseline the breaker compares against, so a quiet
 	// system does not enter strict mode on a handful of sends.
-	OTPBreakerFloor        int
-	PushVAPIDPublicKey     string
-	PushVAPIDPrivateKey    string
-	S3                     S3
+	OTPBreakerFloor     int
+	PushVAPIDPublicKey  string
+	PushVAPIDPrivateKey string
+	S3                  S3
+	// Business is the public company identity shown on legal, contact and help pages.
+	Business               Business
 	SMTPAddr               string
 	SMTPFrom               string
 	LogLevel               slog.Level
@@ -165,6 +167,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		errs = append(errs, fmt.Errorf("ROVO_ENV must be one of dev|test|staging|prod, got %q", c.Env))
 	}
 	devLike := c.Env == EnvDev || c.Env == EnvTest
+	business, businessErrs := loadBusiness(get)
+	c.Business = business
+	errs = append(errs, businessErrs...)
 
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("ROVO_DATABASE_URL is required"))
@@ -484,6 +489,7 @@ func summaryAttrs(c *Config) []slog.Attr {
 		slog.String("log_level", c.LogLevel.String()),
 		slog.String("otlp_endpoint", c.OTLPEndpoint),
 		slog.String("testhooks_addr", c.TesthooksAddr),
+		slog.String("business_missing", strings.Join(c.Business.Missing(), ",")),
 		slog.String("generated_keys", strings.Join(c.Generated, ",")),
 	}
 }

@@ -4223,18 +4223,26 @@ export interface components {
         };
         ClientConfig: {
             cities: components["schemas"]["City"][];
+            company: components["schemas"]["CompanyDetails"];
             features: {
                 [key: string]: boolean;
             };
-            legalLinks?: {
-                [key: string]: string;
-            };
+            grievanceOfficer: components["schemas"]["GrievanceOfficer"];
+            legalLinks: components["schemas"]["LegalLinks"];
             minVersions: {
                 [key: string]: string;
             };
             pushVapidPublicKey?: string | null;
-            supportPhone?: string | null;
+            support: components["schemas"]["SupportContact"];
             tileStyleUrl?: string | null;
+        };
+        /** @description Seller identity shown on legal pages (Consumer Protection (E-Commerce) Rules 2020). Null means not published yet. */
+        CompanyDetails: {
+            address: string | null;
+            cin: string | null;
+            fssaiLicenseNo: string | null;
+            gstin: string | null;
+            legalName: string | null;
         };
         CreateAddressRequest: {
             areaText?: string | null;
@@ -4344,6 +4352,13 @@ export interface components {
             /** @example lines[0].quantity */
             field: string;
         };
+        GrievanceOfficer: {
+            designation: string | null;
+            email: string | null;
+            name: string | null;
+            /** @description E.164 */
+            phone: string | null;
+        };
         /** @description Translations keyed by BCP-47 language; the canonical text is the sibling field. */
         I18nText: {
             [key: string]: string;
@@ -4392,6 +4407,13 @@ export interface components {
             accuracyM?: number;
             lat: number;
             lng: number;
+        };
+        /** @description Absolute links to the public legal pages, for the partner apps and store listings. Null when the customer site address is not configured. */
+        LegalLinks: {
+            contact: string | null;
+            privacy: string | null;
+            refunds: string | null;
+            terms: string | null;
         };
         Locale: string;
         Locality: {
@@ -5005,6 +5027,16 @@ export interface components {
             /** Format: uuid */
             zoneId?: string | null;
         };
+        /** @description Customer care contact. A null field has not been published yet; never show a stand-in value. */
+        SupportContact: {
+            email: string | null;
+            /** @description Free text such as opening hours */
+            hours: string | null;
+            /** @description E.164 */
+            phone: string | null;
+            /** @description E.164 */
+            whatsapp: string | null;
+        };
         Ticket: {
             category: string;
             code: string;
@@ -5220,6 +5252,7 @@ export type SchemaBillComponent = components['schemas']['BillComponent'];
 export type SchemaBillLine = components['schemas']['BillLine'];
 export type SchemaCity = components['schemas']['City'];
 export type SchemaClientConfig = components['schemas']['ClientConfig'];
+export type SchemaCompanyDetails = components['schemas']['CompanyDetails'];
 export type SchemaCreateAddressRequest = components['schemas']['CreateAddressRequest'];
 export type SchemaCreateOrderRequest = components['schemas']['CreateOrderRequest'];
 export type SchemaCreateOrderResponse = components['schemas']['CreateOrderResponse'];
@@ -5233,12 +5266,14 @@ export type SchemaDeliveryOfferStatus = components['schemas']['DeliveryOfferStat
 export type SchemaDeliveryStatus = components['schemas']['DeliveryStatus'];
 export type SchemaFaultParty = components['schemas']['FaultParty'];
 export type SchemaFieldError = components['schemas']['FieldError'];
+export type SchemaGrievanceOfficer = components['schemas']['GrievanceOfficer'];
 export type SchemaI18nText = components['schemas']['I18nText'];
 export type SchemaImage = components['schemas']['Image'];
 export type SchemaItemVariant = components['schemas']['ItemVariant'];
 export type SchemaKycDocType = components['schemas']['KycDocType'];
 export type SchemaKycDocument = components['schemas']['KycDocument'];
 export type SchemaLatLng = components['schemas']['LatLng'];
+export type SchemaLegalLinks = components['schemas']['LegalLinks'];
 export type SchemaLocale = components['schemas']['Locale'];
 export type SchemaLocality = components['schemas']['Locality'];
 export type SchemaMe = components['schemas']['Me'];
@@ -5288,6 +5323,7 @@ export type SchemaRiderHistoryPage = components['schemas']['RiderHistoryPage'];
 export type SchemaRiderProfile = components['schemas']['RiderProfile'];
 export type SchemaRole = components['schemas']['Role'];
 export type SchemaServiceability = components['schemas']['Serviceability'];
+export type SchemaSupportContact = components['schemas']['SupportContact'];
 export type SchemaTicket = components['schemas']['Ticket'];
 export type SchemaTimestamp = components['schemas']['Timestamp'];
 export type SchemaUndeliverableRequest = components['schemas']['UndeliverableRequest'];

@@ -1,5 +1,5 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
-import { Banknote, MapPin } from 'lucide-react';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Banknote, CircleHelp, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import type { Order } from '@rovo/api-client';
 import { useIdempotencyKey } from '@rovo/api-client/react';
@@ -167,6 +167,12 @@ function OrderView({ order }: { order: Order }) {
           {t('orders.yourNote', { note: order.customerNote })}
         </p>
       )}
+      <Button asChild variant="secondary">
+        <Link to="/orders/$orderId/help" params={{ orderId: order.id }} data-testid="order-help">
+          <CircleHelp aria-hidden className="size-5" />
+          {t('orders.help')}
+        </Link>
+      </Button>
     </>
   );
 }

@@ -16,7 +16,9 @@ import {
   ADDR_HOME,
   ADDR_WORK,
   address,
+  city,
   item,
+  locality,
   problem,
   quote,
   R1,
@@ -110,6 +112,12 @@ describe('cart delivery address', () => {
     state.session = fixtures.customer();
     savedLocation();
     fillCart();
+    // The new-address form this ends on looks up the area around the pin.
+    server.use(
+      http.get(`${API}/public/cities`, () => HttpResponse.json([city()])),
+      http.get(`${API}/public/localities`, () => HttpResponse.json([locality()])),
+      http.get(`${API}/public/serviceability`, () => HttpResponse.json({ status: 'SERVICEABLE' })),
+    );
     const router = renderAt('/cart');
     expect(await screen.findByTestId('cart-add-address')).toBeVisible();
     await screen.findByText('Item total');

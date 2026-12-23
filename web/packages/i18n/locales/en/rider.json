@@ -33,6 +33,9 @@
     },
     "help": {
       "title": "Help"
+    },
+    "settings": {
+      "title": "Account and privacy"
     }
   },
   "steps": {

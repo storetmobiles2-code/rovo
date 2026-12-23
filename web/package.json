@@ -14,7 +14,7 @@
     "dev": "pnpm -r --parallel --filter \"./apps/*\" dev",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "gen:api": "pnpm --filter @rovo/api-client gen:api",

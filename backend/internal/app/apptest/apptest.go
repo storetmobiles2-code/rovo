@@ -42,6 +42,12 @@ type Env struct {
 // skipped when ROVO_TEST_DATABASE_URL is unset.
 func New(t testing.TB) *Env {
 	t.Helper()
+	return NewWith(t, nil)
+}
+
+// NewWith is New with extra ROVO_* settings.
+func NewWith(t testing.TB, vars map[string]string) *Env {
+	t.Helper()
 	d := testutil.NewDB(t)
 	cfg, err := config.Load(func(k string) string {
 		switch k {
@@ -50,7 +56,7 @@ func New(t testing.TB) *Env {
 		case "ROVO_DATABASE_URL":
 			return d.URL
 		}
-		return ""
+		return vars[k]
 	})
 	if err != nil {
 		t.Fatalf("apptest: config: %v", err)

@@ -1,12 +1,19 @@
 /**
  * Shared Vitest setup (jsdom): jest-dom matchers, Testing Library cleanup, browser API
- * polyfills Radix needs, and English i18n with every namespace loaded.
+ * polyfills Radix needs, English i18n with every namespace loaded, and the time limits below.
  * Use via `test.setupFiles: ['@rovo/testing/setup']`.
  */
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { cleanup, configure } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 import { i18n, initI18n, NAMESPACES } from '@rovo/i18n';
+
+// These suites render whole routes, type with user-event and run axe. That is CPU work, so it takes
+// several times longer on a busy CI runner than on a laptop. The limits exist to stop a hung test,
+// not to measure speed: a wait that succeeds still returns at once. `testTimeout` must stay above
+// `asyncUtilTimeout`, or a missing element is reported as a bare timeout without the DOM.
+configure({ asyncUtilTimeout: 5_000 });
+vi.setConfig({ testTimeout: 20_000, hookTimeout: 20_000 });
 
 if (typeof window !== 'undefined') {
   if (!window.matchMedia) {

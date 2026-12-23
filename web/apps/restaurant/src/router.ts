@@ -20,6 +20,7 @@ type OutletExport = 'HoursScreen' | 'MenuScreen' | 'NewItemRoute' | 'EditItemRou
 const outletScreen = (name: OutletExport) => lazyRouteComponent(() => import('./outlet/routes'), name);
 const menu = createRoute({ getParentRoute: () => layoutRoute, path: '/menu', component: outletScreen('MenuScreen') });
 const hours = createRoute({ getParentRoute: () => layoutRoute, path: '/hours', component: outletScreen('HoursScreen') });
+const accountScreen = (name: 'AccountScreen' | 'HelpScreen') => lazyRouteComponent(() => import('./account'), name);
 const analytics = tab('/analytics', 'screens.analytics.title', 'analytics-screen');
 const payouts = tab('/payouts', 'screens.payouts.title', 'payouts-screen');
 
@@ -67,9 +68,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/menu/items/$itemId', component: outletScreen('EditItemRoute') }),
   full('/devices', 'screens.devices.title', 'devices-screen'),
   full('/payouts/$payoutId', 'screens.payoutDetail.title', 'payout-detail-screen'),
-  full('/profile', 'screens.payouts.title', 'profile-screen'),
+  createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: accountScreen('AccountScreen') }),
   full('/settings/alerts', 'screens.alerts.title', 'alerts-screen'),
-  full('/help', 'screens.help.title', 'help-screen'),
+  createRoute({ getParentRoute: () => rootRoute, path: '/help', component: accountScreen('HelpScreen') }),
 ]);
 
 /** `history` is injectable so tests can drive the app with a memory history. */
