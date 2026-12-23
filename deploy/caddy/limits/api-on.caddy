@@ -1,0 +1,30 @@
+# ROVO_EDGE_RATE_LIMITS=on: per-address flood limits at the edge (doc 19 §6.11). They are a
+# backstop: the per-phone, per-IP and bot-check rules for login codes live in the API (doc 12).
+# Counters are in memory and shared by all app hosts, because zones are shared by name.
+rate_limit {
+	# W2 asks for 30 in 5 minutes with a challenge above that. Caddy can only refuse, and mobile
+	# networks here put many customers behind one address, so the hard stop is 60.
+	zone api_otp {
+		match {
+			path /api/v1/auth/otp/*
+		}
+		key {remote_host}
+		events 60
+		window 5m
+	}
+	# W3
+	zone api_admin_auth {
+		match {
+			path /api/v1/auth/admin/*
+		}
+		key {remote_host}
+		events 20
+		window 5m
+	}
+	# W4
+	zone api_all {
+		key {remote_host}
+		events 3000
+		window 5m
+	}
+}

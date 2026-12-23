@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The real server: one Linux host, the public domain, no fakes. Used on top of
+# compose.prod.yaml, normally through scripts/server.sh:
+#
+#   docker compose -f deploy/compose/compose.prod.yaml -f deploy/compose/compose.server.yaml \
+#     --env-file /etc/rovo/rovo.env ...
+#
+# Setup, first deploy, upgrade and rollback: docs/runbooks/server-setup.md.
+#
+# Sized for 2 vCPU / 4 GB RAM / 80 GB disk (x86-64: the PostGIS image has no arm64
+# build). The memory limits add up to 2.5 GB; the rest is for Linux, the page
+# cache Postgres relies on, and the nightly backup.
+#
+# What it changes: images by tag instead of a local build, ROVO_ENV=prod (the
+# API then refuses to start with a fake provider or a missing key), HTTPS from
+# Let's Encrypt, edge rate limits, no published ports besides 80 and 443,
+# tighter containers, and logs in journald (kept 180 days, doc 24).
+
+x-server-logging: &server-logging
+  driver: journald
+  options:
+    tag: "rovo/{{.Name}}"
+
+x-server-env: &server-env
+  ROVO_ENV: prod
+  ROVO_COOKIE_SECURE: "true"
+  ROVO_CUSTOMER_BASE_URL: https://app.${ROVO_DOMAIN:?set ROVO_DOMAIN}
+  ROVO_S3_PRESIGN_ENDPOINT: https://uploads.${ROVO_DOMAIN}
+  # Cash on delivery only, login codes by WhatsApp (doc 34 §1).
+  ROVO_PAYMENT_PROVIDER: ${ROVO_PAYMENT_PROVIDER:-none}
+  ROVO_SMS_PROVIDER: ${ROVO_SMS_PROVIDER:-none}
+  ROVO_WHATSAPP_PROVIDER: ${ROVO_WHATSAPP_PROVIDER:-cloud}
+  ROVO_WHATSAPP_API_VERSION: ${ROVO_WHATSAPP_API_VERSION:-v21.0}
+  ROVO_BOTCHALLENGE: ${ROVO_BOTCHALLENGE:-turnstile}
+  ROVO_OTP_STRICT_MODE: ${ROVO_OTP_STRICT_MODE:-false}
+  ROVO_OTP_BREAKER_FLOOR: ${ROVO_OTP_BREAKER_FLOOR:-60}
+  ROVO_SMTP_ADDR: ${ROVO_SMTP_ADDR:-}
+  ROVO_SMTP_FROM: ${ROVO_SMTP_FROM:-}
+  ROVO_SMTP_USERNAME: ${ROVO_SMTP_USERNAME:-}
+  ROVO_SMTP_PASSWORD: ${ROVO_SMTP_PASSWORD:-}
+  ROVO_TESTHOOKS_ADDR: ""
+  ROVO_TESTHOOKS_SECRET: ""
+  GOMEMLIMIT: 320MiB
+
+services:
+  postgis:
+    image: postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=1m
+    cap_drop: [ALL]
+    # The entrypoint fixes the owner of the data directory, then drops to the postgres user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_PASSWORD: ${ROVO_PROD_DB_PASSWORD:?set ROVO_PROD_DB_PASSWORD}
+    command: !override
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - log_min_duration_statement=500
+      # Values of slow or failed statements can be personal data; keep them out of the logs.
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      - -c
+      - idle_in_transaction_session_timeout=60s
+      - -c
+      - max_connections=100
+    # A clean stop writes everything out; 10 s (the default) can be too short.
+    stop_grace_period: 60s
+    logging: *server-logging
+    deploy:
+      resources:
+        limits: { cpus: "1.5", memory: 1g }
+
+  migrate:
+    image: ${ROVO_IMAGE:?set by scripts/server.sh}
+    build: !reset null
+    environment: *server-env
+    logging: *server-logging
+
+  api:
+    image: ${ROVO_IMAGE}
+    build: !reset null
+    environment: *server-env
+    ports: !reset []
+    logging: *server-logging
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 384m }
+
+  worker:
+    image: ${ROVO_IMAGE}
+    build: !reset null
+    environment: *server-env
+    logging: *server-logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 384m }
+
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    environment:
+      MINIO_ROOT_USER: ${ROVO_MINIO_ROOT_USER:?set ROVO_MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${ROVO_MINIO_ROOT_PASSWORD:?set ROVO_MINIO_ROOT_PASSWORD}
+      GOMEMLIMIT: 400MiB
+    logging: *server-logging
+
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
+    logging: *server-logging
+
+  # Test mail catcher: not on the real server.
+  mailpit:
+    profiles: ["local-only"]
+
+  caddy:
+    image: ${ROVO_WEB_IMAGE:?set by scripts/server.sh}
+    build: !reset null
+    environment:
+      ROVO_SITE_SCHEME: https
+      ROVO_CADDY_TLS: ${ROVO_CADDY_TLS:-acme}
+      ROVO_ACME_EMAIL: ${ROVO_ACME_EMAIL:?set ROVO_ACME_EMAIL}
+      ROVO_UPLOADS_ORIGIN: https://uploads.${ROVO_DOMAIN}
+      ROVO_EDGE_RATE_LIMITS: ${ROVO_EDGE_RATE_LIMITS:-on}
+      GOMEMLIMIT: 160MiB
+    # The Caddyfile inside the image, which was built from the same commit.
+    volumes: !override
+      - caddy_data:/data
+      - caddy_config:/config
+    # IPv4 only, on purpose: Docker hides the visitor's address on IPv6, and the
+    # rate limits need it. Do not add AAAA records for the domain.
+    ports: !override
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    logging: *server-logging
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 192m }

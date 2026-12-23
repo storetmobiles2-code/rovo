@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Starts the real server's setup (compose.prod.yaml + compose.server.yaml,
+# ROVO_ENV=prod, no fakes) on a throwaway runner with throwaway keys. ci.yml's
+# e2e job covers the same stack in its test configuration.
+name: server-stack
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "!deploy/terraform/**"
+      - "scripts/**"
+      - "backend/internal/platform/config/**"
+      - ".github/workflows/server-stack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Production setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ROVO_IMAGE: rovo-backend:check
+      ROVO_WEB_IMAGE: rovo-web:check
+      ENV_FILE: /tmp/rovo-server.env
+      COMPOSE: docker compose -f deploy/compose/compose.prod.yaml -f deploy/compose/compose.server.yaml --env-file /tmp/rovo-server.env
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/backend.Dockerfile
+          load: true
+          tags: ${{ env.ROVO_IMAGE }}
+          cache-from: type=gha,scope=images-backend
+
+      - name: Build web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/web.Dockerfile
+          load: true
+          tags: ${{ env.ROVO_WEB_IMAGE }}
+          cache-from: type=gha,scope=images-web
+
+      - name: Throwaway settings
+        run: |
+          umask 077
+          hex() { openssl rand -hex 24; }
+          key() { openssl rand -base64 32; }
+          {
+            echo "ROVO_DOMAIN=rovo.test"
+            echo "ROVO_ACME_EMAIL=ops@rovo.test"
+            echo "ROVO_CADDY_TLS=internal"
+            echo "ROVO_PROD_DB_PASSWORD=$(hex)"
+            echo "ROVO_JWT_SIGNING_KEY=$(key)"
+            echo "ROVO_QUOTE_SIGNING_KEY=$(key)"
+            echo "ROVO_FIELD_ENCRYPTION_KEY=$(key)"
+            echo "ROVO_TRUSTED_ORIGIN_SECRET=$(hex)"
+            echo "ROVO_MINIO_ROOT_USER=root-$(openssl rand -hex 4)"
+            echo "ROVO_MINIO_ROOT_PASSWORD=$(hex)"
+            echo "ROVO_S3_ACCESS_KEY=app-$(openssl rand -hex 4)"
+            echo "ROVO_S3_SECRET_KEY=$(hex)"
+            echo "ROVO_WHATSAPP_PHONE_NUMBER_ID=0"
+            echo "ROVO_WHATSAPP_ACCESS_TOKEN=not-a-token"
+            echo "ROVO_TURNSTILE_SITE_KEY=not-a-key"
+            echo "ROVO_TURNSTILE_SECRET_KEY=not-a-key"
+          } >"$ENV_FILE"
+
+      - name: Start
+        run: $COMPOSE up -d --no-build --wait --wait-timeout 300
+
+      - name: Only ports 80 and 443 are published
+        run: |
+          ports="$(docker ps --format '{{.Ports}}' | grep -o '0\.0\.0\.0:[0-9]*\|\[::\]:[0-9]*\|127\.0\.0\.1:[0-9]*' | sort -u | xargs)"
+          echo "$ports"
+          test "$ports" = "0.0.0.0:443 0.0.0.0:80"
+
+      - name: Smoke test
+        env:
+          ROVO_SITE_SCHEME: https
+          SMOKE_CURL_OPTS: "-k"
+          SMOKE_RESOLVE_IP: 127.0.0.1
+          SMOKE_STRICT_API: "1"
+        run: scripts/smoke.sh rovo.test
+
+      - name: Upload route
+        run: |
+          set -a
+          # shellcheck source=/dev/null
+          . "$ENV_FILE"
+          set +a
+          ROVO_SITE_SCHEME=https python3 deploy/tests/uploads_check.py
+
+      - name: Fakes and test hooks are refused
+        run: |
+          # shellcheck disable=SC2086  # COMPOSE is a command with its arguments
+          for setting in ROVO_PAYMENT_PROVIDER=fake ROVO_SMS_PROVIDER=fake ROVO_WHATSAPP_PROVIDER=fake \
+            ROVO_BOTCHALLENGE=fake ROVO_TESTHOOKS_ADDR=:9191; do
+            if timeout 20 $COMPOSE run --rm --no-deps -T -e "$setting" api >/tmp/out 2>&1; then
+              echo "::error::the API started with $setting"; exit 1
+            fi
+            grep -q "${setting%%=*}" /tmp/out || { cat /tmp/out; echo "::error::no clear reason given for $setting"; exit 1; }
+            echo "refused: $setting"
+          done
+
+      - name: Restart keeps the data and stops cleanly
+        run: |
+          $COMPOSE stop worker
+          test "$(docker inspect -f '{{.State.ExitCode}}' rovo-worker-1)" = 0
+          $COMPOSE down
+          $COMPOSE up -d --no-build --wait --wait-timeout 300
+
+      - name: Logs and memory
+        if: always()
+        run: |
+          $COMPOSE ps -a || true
+          docker stats --no-stream || true
+          $COMPOSE logs --no-color --tail=60 || true

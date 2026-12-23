@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/smtp"
 	"strings"
 	"time"
@@ -101,5 +102,14 @@ func sendSetupEmail(cfg *config.Config, to, link string, expires time.Time) erro
 		"If you weren't expecting this, you can ignore this email.",
 		"",
 	}, "\r\n")
-	return smtp.SendMail(cfg.SMTPAddr, nil, envelopeFrom, []string{to}, []byte(msg))
+	var login smtp.Auth
+	if cfg.SMTPUsername != "" {
+		server, _, err := net.SplitHostPort(cfg.SMTPAddr)
+		if err != nil {
+			return fmt.Errorf("ROVO_SMTP_ADDR must be host:port: %w", err)
+		}
+		// PlainAuth refuses to send the password unless the connection is encrypted.
+		login = smtp.PlainAuth("", cfg.SMTPUsername, cfg.SMTPPassword, server)
+	}
+	return smtp.SendMail(cfg.SMTPAddr, login, envelopeFrom, []string{to}, []byte(msg))
 }

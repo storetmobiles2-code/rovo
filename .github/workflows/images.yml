@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publishes the two images the server runs, after CI has passed on main:
+#
+#   ghcr.io/<owner>/<repo>/backend:sha-<commit>   API, worker, migrations
+#   ghcr.io/<owner>/<repo>/web:sha-<commit>       the four web apps behind Caddy
+#
+# `sha-<commit>` never moves, and is what scripts/server.sh deploys and rolls
+# back to. `main` is the newest one. amd64 only, like the PostGIS image.
+name: images
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  # Build the head of main by hand, e.g. after a registry problem.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: images-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.image }}
+    # Only commits pushed to main, never a pull request (whose branch may also be called main).
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [backend, web]
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/${{ matrix.image }}.Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ env.COMMIT }}
+            ${{ env.IMAGE }}:main
+          build-args: |
+            VERSION=sha-${{ env.COMMIT }}
+            COMMIT=${{ env.COMMIT }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.COMMIT }}
+          cache-from: type=gha,scope=images-${{ matrix.image }}
+          cache-to: type=gha,scope=images-${{ matrix.image }},mode=max
+
+      - name: Scan for known vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:sha-${{ env.COMMIT }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          # Reported, not blocking: the image is already the one CI tested.
+          exit-code: "0"

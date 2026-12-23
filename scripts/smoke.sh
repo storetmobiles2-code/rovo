@@ -16,7 +16,7 @@
 # Options via env:
 #   ROVO_SITE_SCHEME   http (default) | https
 #   SMOKE_PORT         edge port (default: $ROVO_PROD_HTTP_PORT / _HTTPS_PORT, else 80 / 443)
-#   SMOKE_RESOLVE_IP   pin all five hosts to this IP with curl --resolve, bypassing
+#   SMOKE_RESOLVE_IP   pin all six hosts to this IP with curl --resolve, bypassing
 #                      DNS, /etc/hosts and proxies. Default 127.0.0.1 for
 #                      *.localhost domains; unset for real domains.
 #   SMOKE_CURL_OPTS    extra curl options (e.g. -k for the internal CA)
@@ -30,7 +30,8 @@
 # Exits non-zero if any check fails. Every host must answer GET /healthz from
 # the API through the edge; each app host must serve its SPA index, proxy /api
 # same-origin, carry the security headers and refuse a foreign CORS origin; the
-# api. host must serve only webhooks.
+# api. host must serve only webhooks; the uploads. host must let only a signed
+# PUT through to object storage.
 set -euo pipefail
 SCRIPT_NAME=smoke
 # shellcheck source=scripts/lib.sh
@@ -118,7 +119,7 @@ if [[ -z "${SMOKE_RESOLVE_IP+set}" && ( "$domain" == "localhost" || "$domain" ==
   resolve_ip=127.0.0.1
 fi
 if [[ -n "$resolve_ip" ]]; then
-  for h in app restaurant rider admin api; do
+  for h in app restaurant rider admin api uploads; do
     curl_opts+=(--resolve "$h.$domain:$port:$resolve_ip")
   done
   curl_opts+=(--noproxy "*")
@@ -283,6 +284,28 @@ req GET "$apihost/"
 want_status "api. host: non-webhook path refused" 404
 req GET "$apihost$api_path"
 want_status "api. host: browser API path refused" 404
+
+# --- uploads. host: presigned PUTs only --------------------------------------
+# Nothing is uploaded: a made-up signature must reach object storage and be
+# refused there (403), and everything else must stop at the edge (404).
+uploads="$scheme://uploads.$domain$hostport"
+req PUT "$uploads/media/smoke.jpg?X-Amz-Signature=made-up" -H "Content-Type: image/jpeg" --data-binary "x"
+want_status "uploads. host: signed PUT reaches object storage, which refuses a bad signature" 403
+req PUT "$uploads/media/smoke.jpg" -H "Content-Type: image/jpeg" --data-binary "x"
+want_status "uploads. host: unsigned PUT refused" 404
+req GET "$uploads/kyc/staging/smoke.jpg"
+want_status "uploads. host: nothing can be read" 404
+req GET "$uploads/"
+want_status "uploads. host: buckets cannot be listed" 404
+req OPTIONS "$uploads/media/smoke.jpg" -H "Origin: $scheme://restaurant.$domain$hostport" \
+  -H "Access-Control-Request-Method: PUT" -H "Access-Control-Request-Headers: content-type"
+want_header "uploads. host: restaurant app may upload" access-control-allow-origin "://restaurant.$domain"
+req OPTIONS "$uploads/media/smoke.jpg" -H "Origin: https://evil.example" -H "Access-Control-Request-Method: PUT"
+if [[ -n "$REPLY_STATUS" && -z "$(hdr access-control-allow-origin)" ]]; then
+  checkpass "uploads. host: CORS not granted to a foreign origin"
+else
+  checkfail "uploads. host: CORS granted to a foreign origin, or no response"
+fi
 
 echo
 log "smoke: $pass passed, $failn failed"
