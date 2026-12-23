@@ -7,6 +7,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -108,15 +109,27 @@ func New(pool *pgxpool.Pool, reg *Registry, cfg Config) (*Client, error) {
 	return &Client{rc: rc, pool: pool}, nil
 }
 
-// Start begins working jobs (worker process only).
-func (c *Client) Start(ctx context.Context) error { return c.rc.Start(ctx) }
+// Start begins working jobs (worker process only). Cancelling ctx does not stop the client: River
+// treats that as a hard stop that cancels running jobs, and Stop would then return before they had
+// finished with the database pool. Call Stop to shut down.
+func (c *Client) Start(ctx context.Context) error { return c.rc.Start(context.WithoutCancel(ctx)) }
 
-// Stop drains and stops the worker gracefully.
+// hardStopWait is how long cancelled jobs get to return once the drain time is used up.
+const hardStopWait = 5 * time.Second
+
+// Stop stops fetching jobs and waits for the running ones until ctx is done, then cancels what is
+// left (River runs those again later). The pool must stay open until Stop returns.
 func (c *Client) Stop(ctx context.Context) error {
 	if c == nil || c.rc == nil {
 		return nil
 	}
-	return c.rc.Stop(ctx)
+	err := c.rc.Stop(ctx)
+	if err == nil {
+		return nil
+	}
+	hard, cancel := context.WithTimeout(context.WithoutCancel(ctx), hardStopWait)
+	defer cancel()
+	return errors.Join(fmt.Errorf("queue: jobs still running at the drain deadline: %w", err), c.rc.StopAndCancel(hard))
 }
 
 // Enqueue inserts a job outside a transaction (timers rescheduled from a worker, best-effort).
