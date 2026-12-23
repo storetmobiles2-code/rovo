@@ -19,7 +19,8 @@ import (
 var reportRoles = []auth.Role{auth.RoleAdminSuper, auth.RoleAdminOps, auth.RoleAdminFinance}
 
 // DailyCash is one city's cash-on-delivery day: what was ordered and delivered, the cash each
-// rider took and handed in, and what each restaurant is owed for its delivered orders. Until the
+// rider took and handed in, and what each restaurant is owed: for its delivered orders, and for food
+// it made that was never delivered. Until the
 // ledger ships (M4) restaurants are paid by hand each week from it (doc 34 §1).
 type DailyCash struct {
 	CityID      uuid.UUID          `json:"cityId"`
@@ -51,13 +52,18 @@ type RiderCashDay struct {
 }
 
 // RestaurantOweDay is what one restaurant is owed for the day's delivered orders: food value
-// (items and packaging less the restaurant's own discount) less commission.
+// (items and packaging less the restaurant's own discount) less commission. Compensation is what it
+// is owed for orders that ended that day without a delivery after the food was made, as decided when
+// they were closed (doc 13 §6.2); FoodValue and Commission cover delivered orders only, so
+// Owed = FoodValue - Commission + Compensation.
 type RestaurantOweDay struct {
 	RestaurantID uuid.UUID   `json:"restaurantId"`
 	Name         string      `json:"name"`
 	Delivered    int         `json:"delivered"`
 	FoodValue    money.Money `json:"foodValue"`
 	Commission   money.Money `json:"commission"`
+	Compensated  int         `json:"compensated"`
+	Compensation money.Money `json:"compensation"`
 	Owed         money.Money `json:"owed"`
 }
 
@@ -67,6 +73,7 @@ type DailyTotals struct {
 	HandedIn          money.Money `json:"handedIn"`
 	OwedToRestaurants money.Money `json:"owedToRestaurants"`
 	Commission        money.Money `json:"commission"`
+	Compensation      money.Money `json:"compensation"`
 }
 
 // DailyCash builds the report for cityID on date (YYYY-MM-DD in the city's timezone; empty is
@@ -128,33 +135,47 @@ func (s *service) DailyCash(ctx context.Context, p *auth.Principal, cityID uuid.
 }
 
 func (s *service) restaurantsOwed(ctx context.Context, rep *DailyCash, cityID uuid.UUID, from, to time.Time) error {
-	rows, err := s.deps.Pool.Query(ctx, `SELECT o.restaurant_id, r.name,
-		  o.item_total_paise + o.packaging_paise - o.discount_restaurant_paise, o.commission_bps
+	rows, err := s.deps.Pool.Query(ctx, `SELECT o.restaurant_id, r.name, o.status = 'DELIVERED',
+		  o.item_total_paise + o.packaging_paise - o.discount_restaurant_paise, o.commission_bps,
+		  COALESCE(o.restaurant_net_paise, 0)
 		FROM orders o JOIN restaurants r ON r.id = o.restaurant_id
-		WHERE o.city_id = $1 AND o.status = 'DELIVERED' AND o.delivered_at >= $2 AND o.delivered_at < $3`, cityID, from, to)
+		WHERE o.city_id = $1 AND (
+		      (o.status = 'DELIVERED' AND o.delivered_at >= $2 AND o.delivered_at < $3)
+		   OR (o.status IN ('CANCELLED','UNDELIVERABLE') AND o.restaurant_net_paise > 0
+		       AND o.closed_at >= $2 AND o.closed_at < $3))`, cityID, from, to)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	byID := map[uuid.UUID]*RestaurantOweDay{}
-	var owed, commission money.Paise
+	var owed, commission, compensation money.Paise
 	for rows.Next() {
 		var (
-			id   uuid.UUID
-			name string
-			food int64
-			bps  int
+			id        uuid.UUID
+			name      string
+			delivered bool
+			food, net int64
+			bps       int
 		)
-		if err := rows.Scan(&id, &name, &food, &bps); err != nil {
+		if err := rows.Scan(&id, &name, &delivered, &food, &bps, &net); err != nil {
 			return err
+		}
+		r := byID[id]
+		if r == nil {
+			r = &RestaurantOweDay{RestaurantID: id, Name: name, FoodValue: money.INR(0), Commission: money.INR(0),
+				Compensation: money.INR(0), Owed: money.INR(0)}
+			byID[id] = r
+		}
+		if !delivered {
+			r.Compensated++
+			r.Compensation = money.INR(r.Compensation.Paise() + money.Paise(net))
+			r.Owed = money.INR(r.Owed.Paise() + money.Paise(net))
+			compensation += money.Paise(net)
+			owed += money.Paise(net)
+			continue
 		}
 		// Per order, as the restaurant app shows it (doc 13 §6.2), so the two always agree.
 		c := money.Paise(food).MulBps(int64(bps))
-		r := byID[id]
-		if r == nil {
-			r = &RestaurantOweDay{RestaurantID: id, Name: name}
-			byID[id] = r
-		}
 		r.Delivered++
 		r.FoodValue = money.INR(r.FoodValue.Paise() + money.Paise(food))
 		r.Commission = money.INR(r.Commission.Paise() + c)
@@ -171,6 +192,7 @@ func (s *service) restaurantsOwed(ctx context.Context, rep *DailyCash, cityID uu
 	sort.Slice(rep.Restaurants, func(i, j int) bool { return rep.Restaurants[i].Name < rep.Restaurants[j].Name })
 	rep.Totals.OwedToRestaurants = money.INR(owed)
 	rep.Totals.Commission = money.INR(commission)
+	rep.Totals.Compensation = money.INR(compensation)
 	return nil
 }
 

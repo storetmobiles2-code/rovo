@@ -51,6 +51,8 @@ type OrderAlertArgs struct {
 	EventType string    `json:"eventType"`
 	OrderID   uuid.UUID `json:"orderId"`
 	ActorRole string    `json:"actorRole,omitempty"`
+	// FromStatus is where a cancelled order stood, when the event says so.
+	FromStatus string `json:"fromStatus,omitempty"`
 }
 
 // Kind implements queue.JobArgs.
@@ -68,6 +70,7 @@ func (SendWhatsAppArgs) Kind() string { return "notifications.send_whatsapp" }
 var alertEvents = []string{
 	ordering.EventOrderPlaced, ordering.EventOrderAccepted, ordering.EventOrderRejected,
 	ordering.EventOrderCancelled, ordering.EventOrderPickedUp, ordering.EventOrderDelivered,
+	ordering.EventOrderUndeliverable,
 }
 
 func (s *service) subscribe(reg *events.Registry) {
@@ -75,8 +78,13 @@ func (s *service) subscribe(reg *events.Registry) {
 		reg.Subscribe(t, events.Subscriber{
 			Handler: alertHandler,
 			Queue:   queue.QueueDefault,
-			Build: func(env events.Envelope, _ []byte) queue.JobArgs {
-				return OrderAlertArgs{EventID: env.ID, EventType: env.Type, OrderID: env.AggregateID, ActorRole: env.Actor.Role}
+			Build: func(env events.Envelope, payload []byte) queue.JobArgs {
+				var p struct {
+					FromStatus string `json:"fromStatus"`
+				}
+				_ = json.Unmarshal(payload, &p) // an event without it is an order that was never cancelled
+				return OrderAlertArgs{EventID: env.ID, EventType: env.Type, OrderID: env.AggregateID,
+					ActorRole: env.Actor.Role, FromStatus: p.FromStatus}
 			},
 		})
 	}
@@ -120,7 +128,7 @@ func plan(a OrderAlertArgs, o ordering.DeliveryOrder) []planned {
 		return []planned{{recipientCustomer, TemplateOnTheWay, []string{name, code}}}
 	case ordering.EventOrderDelivered:
 		return []planned{{recipientCustomer, TemplateDelivered, []string{name, code}}}
-	case ordering.EventOrderRejected:
+	case ordering.EventOrderRejected, ordering.EventOrderUndeliverable:
 		return []planned{{recipientCustomer, TemplateCancelled, []string{name, code, o.RestaurantName}}}
 	case ordering.EventOrderCancelled:
 		var out []planned
@@ -128,7 +136,9 @@ func plan(a OrderAlertArgs, o ordering.DeliveryOrder) []planned {
 		if a.ActorRole != "CUSTOMER" {
 			out = append(out, planned{recipientCustomer, TemplateCancelled, []string{name, code, o.RestaurantName}})
 		}
-		if a.ActorRole != "RESTAURANT_STAFF" && a.ActorRole != "RESTAURANT_OWNER" {
+		// The shop's message says not to prepare the order, which is wrong once the rider has it.
+		if a.ActorRole != "RESTAURANT_STAFF" && a.ActorRole != "RESTAURANT_OWNER" &&
+			a.FromStatus != string(ordering.StatusPickedUp) {
 			out = append(out, planned{recipientRestaurant, TemplateOrderCancelledShop, []string{code}})
 		}
 		return out

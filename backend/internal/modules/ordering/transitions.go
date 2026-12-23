@@ -22,7 +22,7 @@ import (
 
 // actor is who caused a transition.
 type actor struct {
-	kind string // CUSTOMER | RESTAURANT | SYSTEM
+	kind string // CUSTOMER | RESTAURANT | RIDER | ADMIN | SYSTEM
 	id   *uuid.UUID
 	role string
 }
@@ -35,7 +35,9 @@ type change struct {
 	command   string
 	actor     actor
 	reason    string
+	note      string // reason_text on the history row
 	commandID uuid.UUID
+	meta      map[string]any // metadata on the history row
 	sets      [][2]any
 }
 
@@ -60,35 +62,28 @@ func (s *service) apply(ctx context.Context, tx pgx.Tx, r orderRow, c change, no
 	if tag.RowsAffected() != 1 {
 		return r, apperr.Conflict(apperr.CodeOrderStateConflict, "The order changed. Please refresh.")
 	}
-	if err := s.history(ctx, tx, r, r.Status, c.to, c.command, c.actor, c.reason, c.commandID, now); err != nil {
+	if err := s.history(ctx, tx, r, r.Status, c, now); err != nil {
 		return r, err
 	}
 	return loadOrder(ctx, tx, r.ID, false)
 }
 
-func (s *service) history(ctx context.Context, tx pgx.Tx, r orderRow, from, to Status, command string, a actor,
-	reason string, commandID uuid.UUID, now time.Time) error {
-	var fromStatus, reasonCode *string
-	if from != "" {
-		f := string(from)
-		fromStatus = &f
-	}
-	if reason != "" {
-		reasonCode = &reason
-	}
+// history appends c to the order's status history. from is empty when the order is created.
+func (s *service) history(ctx context.Context, tx pgx.Tx, r orderRow, from Status, c change, now time.Time) error {
 	var cmd *uuid.UUID
-	if commandID != uuid.Nil {
-		cmd = &commandID
+	if c.commandID != uuid.Nil {
+		cmd = &c.commandID
 	}
-	var role *string
-	if a.role != "" {
-		role = &a.role
+	meta := c.meta
+	if meta == nil {
+		meta = map[string]any{}
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO order_status_history (id, order_id, seq, from_status, to_status, command,
-		  actor_type, actor_user_id, actor_role, reason_code, command_id, occurred_at)
+		  actor_type, actor_user_id, actor_role, reason_code, reason_text, command_id, metadata, occurred_at)
 		VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM order_status_history WHERE order_id = $2),
-		        $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		s.deps.IDs.NewID(), r.ID, fromStatus, string(to), command, a.kind, a.id, role, reasonCode, cmd, now)
+		        NULLIF($3, ''), $4, $5, $6, $7, NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), $11, $12, $13)`,
+		s.deps.IDs.NewID(), r.ID, string(from), string(c.to), c.command, c.actor.kind, c.actor.id, c.actor.role,
+		c.reason, c.note, cmd, meta, now)
 	return err
 }
 
@@ -143,6 +138,10 @@ func (s *service) timerOpts(at time.Time) queue.InsertOpts {
 type DeliveryHooks interface {
 	OrderAccepted(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 	OrderClosed(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
+	// LockDelivery takes the row lock on the order's delivery, if it has one. A cancel calls it
+	// before it locks the order: a rider's milestone locks the delivery first and the order second,
+	// so taking them in the same order keeps the two from deadlocking (doc 13 §7.1).
+	LockDelivery(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error
 }
 
 func (s *service) deliveries() (DeliveryHooks, error) {
@@ -216,9 +215,16 @@ func (s *service) Cancel(ctx context.Context, req CancelRequest) (Order, error) 
 		return Order{}, apperr.Unprocessable(apperr.CodeReasonCodeInvalid, "Choose a reason from the list.").
 			With("reasonCodes", CustomerCancelReasons)
 	}
+	hooks, err := s.deliveries()
+	if err != nil {
+		return Order{}, err
+	}
 	var r orderRow
-	err := db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
+	err = db.WithTx(ctx, s.deps.Pool, func(tx pgx.Tx) error {
 		var err error
+		if err = hooks.LockDelivery(ctx, tx, req.OrderID); err != nil {
+			return err
+		}
 		if r, err = loadOrder(ctx, tx, req.OrderID, true); err != nil {
 			return err
 		}
@@ -253,10 +259,6 @@ func (s *service) Cancel(ctx context.Context, req CancelRequest) (Order, error) 
 		}
 		if from != StatusPlaced {
 			// SM: D-15 — an accepted order has a delivery; cancel it and free its rider.
-			hooks, err := s.deliveries()
-			if err != nil {
-				return err
-			}
 			if err := hooks.OrderClosed(ctx, tx, r.ID); err != nil {
 				return err
 			}
@@ -393,43 +395,49 @@ func (s *service) Accept(ctx context.Context, cmd Command, prep int) (PartnerOrd
 			Detail: "must be 5 to 90 minutes"})
 	}
 	return s.partnerCommand(ctx, cmd, func(tx pgx.Tx, r orderRow, a actor, now time.Time) (orderRow, error) {
-		if r.Status != StatusPlaced {
-			return r, invalidTransition(r.Status, "accepted")
-		}
-		if !now.Before(r.PlacedAt.Add(AcceptWindow)) {
-			return r, apperr.Conflict(apperr.CodeAcceptWindowClosed, "The time to accept this order has passed.")
-		}
-		eta := now.Add(time.Duration(prep)*time.Minute + travelAllowance)
-		if r.ETAAt != nil && r.ETAAt.After(eta) {
-			eta = *r.ETAAt
-		}
-		r, err := s.apply(ctx, tx, r, change{to: StatusAccepted, command: "Accept", actor: a, commandID: cmd.CommandID,
-			sets: [][2]any{{"accepted_at", now}, {"prep_time_min", prep}, {"eta_at", eta}}}, now)
-		if err != nil {
-			return r, err
-		}
-		cat, err := s.catalog()
-		if err != nil {
-			return r, err
-		}
-		if err := cat.OrderAccepted(ctx, tx, r.RestaurantID); err != nil {
-			return r, err
-		}
-		// SM: D-01 — the delivery is created when the order is accepted.
-		hooks, err := s.deliveries()
-		if err != nil {
-			return r, err
-		}
-		if err := hooks.OrderAccepted(ctx, tx, r.ID); err != nil {
-			return r, err
-		}
-		if err := s.deps.Queue.EnqueueTx(ctx, tx, AutoPreparingArgs{OrderID: r.ID}, s.timerOpts(now.Add(AutoPreparingAfter))); err != nil {
-			return r, err
-		}
-		return r, s.publish(ctx, tx, r, EventOrderAccepted, "OrderAccepted", a, map[string]any{
-			"orderId": r.ID, "restaurantId": r.RestaurantID, "prepTimeMin": prep, "acceptedAt": now, "etaAt": eta,
-		}, "")
+		return s.accept(ctx, tx, r, prep, change{actor: a, commandID: cmd.CommandID}, now)
 	})
+}
+
+// accept moves a new order to ACCEPTED (SM: O-06). c carries who did it and why.
+func (s *service) accept(ctx context.Context, tx pgx.Tx, r orderRow, prep int, c change, now time.Time) (orderRow, error) {
+	if r.Status != StatusPlaced {
+		return r, invalidTransition(r.Status, "accepted")
+	}
+	if !now.Before(r.PlacedAt.Add(AcceptWindow)) {
+		return r, apperr.Conflict(apperr.CodeAcceptWindowClosed, "The time to accept this order has passed.")
+	}
+	eta := now.Add(time.Duration(prep)*time.Minute + travelAllowance)
+	if r.ETAAt != nil && r.ETAAt.After(eta) {
+		eta = *r.ETAAt
+	}
+	c.to, c.command = StatusAccepted, "Accept"
+	c.sets = [][2]any{{"accepted_at", now}, {"prep_time_min", prep}, {"eta_at", eta}}
+	r, err := s.apply(ctx, tx, r, c, now)
+	if err != nil {
+		return r, err
+	}
+	cat, err := s.catalog()
+	if err != nil {
+		return r, err
+	}
+	if err := cat.OrderAccepted(ctx, tx, r.RestaurantID); err != nil {
+		return r, err
+	}
+	// SM: D-01 — the delivery is created when the order is accepted.
+	hooks, err := s.deliveries()
+	if err != nil {
+		return r, err
+	}
+	if err := hooks.OrderAccepted(ctx, tx, r.ID); err != nil {
+		return r, err
+	}
+	if err := s.deps.Queue.EnqueueTx(ctx, tx, AutoPreparingArgs{OrderID: r.ID}, s.timerOpts(now.Add(AutoPreparingAfter))); err != nil {
+		return r, err
+	}
+	return r, s.publish(ctx, tx, r, EventOrderAccepted, "OrderAccepted", c.actor, map[string]any{
+		"orderId": r.ID, "restaurantId": r.RestaurantID, "prepTimeMin": prep, "acceptedAt": now, "etaAt": eta,
+	}, "")
 }
 
 // travelAllowance is the pickup-to-door time added to the preparation time for the ETA until
@@ -508,27 +516,32 @@ func (s *service) prepare(ctx context.Context, tx pgx.Tx, r orderRow, a actor, c
 
 func (s *service) MarkReady(ctx context.Context, cmd Command) (PartnerOrder, error) {
 	return s.partnerCommand(ctx, cmd, func(tx pgx.Tx, r orderRow, a actor, now time.Time) (orderRow, error) {
-		implicit := false
-		switch r.Status {
-		case StatusPreparing:
-		case StatusAccepted:
-			// SM: O-12 from ACCEPTED writes the implicit PREPARING row first.
-			var err error
-			if r, err = s.prepare(ctx, tx, r, a, uuid.Nil, now, false); err != nil {
-				return r, err
-			}
-			implicit = true
-		default:
-			return r, invalidTransition(r.Status, "marked ready")
-		}
-		r, err := s.apply(ctx, tx, r, change{to: StatusReadyForPickup, command: "MarkReady", actor: a,
-			commandID: cmd.CommandID, sets: [][2]any{{"ready_at", now}}}, now)
-		if err != nil {
+		return s.markReady(ctx, tx, r, change{actor: a, commandID: cmd.CommandID}, now)
+	})
+}
+
+// markReady moves an order to READY_FOR_PICKUP (SM: O-12). c carries who did it and why.
+func (s *service) markReady(ctx context.Context, tx pgx.Tx, r orderRow, c change, now time.Time) (orderRow, error) {
+	implicit := false
+	switch r.Status {
+	case StatusPreparing:
+	case StatusAccepted:
+		// SM: O-12 from ACCEPTED writes the implicit PREPARING row first.
+		var err error
+		if r, err = s.prepare(ctx, tx, r, c.actor, uuid.Nil, now, false); err != nil {
 			return r, err
 		}
-		return r, s.publish(ctx, tx, r, EventOrderReady, "OrderReadyForPickup", a,
-			map[string]any{"orderId": r.ID, "readyAt": now, "implicit": implicit}, "")
-	})
+		implicit = true
+	default:
+		return r, invalidTransition(r.Status, "marked ready")
+	}
+	c.to, c.command, c.sets = StatusReadyForPickup, "MarkReady", [][2]any{{"ready_at", now}}
+	r, err := s.apply(ctx, tx, r, c, now)
+	if err != nil {
+		return r, err
+	}
+	return r, s.publish(ctx, tx, r, EventOrderReady, "OrderReadyForPickup", c.actor,
+		map[string]any{"orderId": r.ID, "readyAt": now, "implicit": implicit}, "")
 }
 
 // ---- timers ----

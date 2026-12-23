@@ -5,7 +5,7 @@
 //
 // V1 launch scope (doc 34 step 2): cash on delivery only. Online payment answers 422
 // FEATURE_DISABLED until the payments module lands. Delivery states (PICKED_UP onwards) are
-// driven by dispatch, which is not built yet.
+// driven by dispatch, which calls ordering inside its own transaction.
 package ordering
 
 import (
@@ -17,6 +17,7 @@ import (
 
 	"github.com/storetmobiles2-code/rovo/backend/internal/modules/pricing"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/app"
+	"github.com/storetmobiles2-code/rovo/backend/internal/platform/auth"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/db"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/money"
 	"github.com/storetmobiles2-code/rovo/backend/internal/platform/queue"
@@ -62,6 +63,16 @@ type Service interface {
 	RiderPickedUp(ctx context.Context, tx pgx.Tx, orderID, riderUserID uuid.UUID, now time.Time) (bool, error)
 	// RiderDelivered mirrors the rider's handover on the order inside tx (doc 13 O-17).
 	RiderDelivered(ctx context.Context, tx pgx.Tx, orderID, riderUserID uuid.UUID, now time.Time) error
+	// Undeliverable closes an order that ops agree could not be delivered, inside tx (doc 13
+	// O-18), and returns what the restaurant is owed.
+	Undeliverable(ctx context.Context, tx pgx.Tx, in UndeliverableInput) (money.Money, error)
+
+	// AdminCancel cancels an order for ops or support (doc 13 O-09, O-11, O-13, O-16, O-19).
+	AdminCancel(ctx context.Context, p *auth.Principal, orderID, commandID uuid.UUID, in AdminCancelInput) (AdminOrderResult, error)
+	// AcceptOnBehalf accepts a new order for the restaurant (doc 13 O-06).
+	AcceptOnBehalf(ctx context.Context, p *auth.Principal, orderID, commandID uuid.UUID, prepMinutes int, reason string) (AdminOrderResult, error)
+	// ReadyOnBehalf marks an order ready for the restaurant (doc 13 O-12).
+	ReadyOnBehalf(ctx context.Context, p *auth.Principal, orderID, commandID uuid.UUID, reason string) (AdminOrderResult, error)
 }
 
 // PlaceRequest is the order-placement input (schema CreateOrderRequest).
@@ -218,7 +229,8 @@ type PartnerOrder struct {
 }
 
 // Earnings is the outlet's estimated share of an order: the food value, the commission on it
-// and what is left. The settlement run is the final word.
+// and what is left. The settlement run is the final word. For an order that ended without a
+// delivery, Net is what the outlet is owed for it: nothing unless the food had been made.
 type Earnings struct {
 	FoodValue  money.Money `json:"foodValue"`
 	Commission money.Money `json:"commission"`

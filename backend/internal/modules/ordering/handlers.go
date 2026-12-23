@@ -49,6 +49,7 @@ func (s *service) registerRoutes(mux *httpx.Mux, _ *app.Deps) {
 	mux.Handle("POST "+base+"/{orderId}/reject", p(s.handleReject))
 	mux.Handle("POST "+base+"/{orderId}/start-preparing", p(s.handleStartPreparing))
 	mux.Handle("POST "+base+"/{orderId}/ready", p(s.handleReady))
+	s.registerAdminRoutes(mux)
 }
 
 // audience serves a route on one app's host to a signed-in user. Other hosts get 404 so the

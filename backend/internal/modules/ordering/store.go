@@ -30,7 +30,8 @@ type orderRow struct {
 	PrepMin                              *int
 	ETAAt, PlacedAt, AcceptedAt          *time.Time
 	PreparingAt, ReadyAt                 *time.Time
-	CancelReason                         *string
+	CancelReason, FaultParty             *string
+	RestaurantNet, CommissionKept        *int64 // set when an order ends without a delivery
 	PlacedVia                            string
 	CreatedAt                            time.Time
 }
@@ -38,7 +39,8 @@ type orderRow struct {
 const orderCols = `id, city_id, customer_id, restaurant_id, code, status, version, payment_method, payment_status,
 	item_total_paise, packaging_paise, discount_restaurant_paise, total_paise, commission_bps, restaurant_snapshot,
 	delivery_address_snapshot, customer_note, delivery_instructions, prep_time_min, eta_at, placed_at, accepted_at,
-	preparing_at, ready_at, cancel_reason_code, placed_via, created_at`
+	preparing_at, ready_at, cancel_reason_code, fault_party, restaurant_net_paise, commission_paise,
+	placed_via, created_at`
 
 type scanner interface{ Scan(dest ...any) error }
 
@@ -47,7 +49,8 @@ func scanOrder(row scanner) (orderRow, error) {
 	err := row.Scan(&r.ID, &r.CityID, &r.CustomerID, &r.RestaurantID, &r.Code, &r.Status, &r.Version, &r.PaymentMethod,
 		&r.PaymentStatus, &r.ItemTotal, &r.Packaging, &r.DiscountRest, &r.Total, &r.CommissionBps, &r.RestaurantSnap,
 		&r.AddressSnap, &r.CustomerNote, &r.Instructions, &r.PrepMin, &r.ETAAt, &r.PlacedAt, &r.AcceptedAt,
-		&r.PreparingAt, &r.ReadyAt, &r.CancelReason, &r.PlacedVia, &r.CreatedAt)
+		&r.PreparingAt, &r.ReadyAt, &r.CancelReason, &r.FaultParty, &r.RestaurantNet, &r.CommissionKept,
+		&r.PlacedVia, &r.CreatedAt)
 	return r, err
 }
 
@@ -117,12 +120,41 @@ func (r orderRow) customerFirstName() string {
 	return snap.Name
 }
 
-// earnings estimates the outlet's share: food value less commission (doc 13 §6.2).
+// publicReason is the cancel reason the customer and the outlet may see. A suspicion of fraud is
+// for ops only.
+func (r orderRow) publicReason() *string {
+	if r.CancelReason != nil && *r.CancelReason == "FRAUD_SUSPECTED" {
+		other := "ADMIN_OTHER"
+		return &other
+	}
+	return r.CancelReason
+}
+
+// foodValue is what the outlet charges for the food (doc 13 §6.2).
+func (r orderRow) foodValue() int64 { return r.ItemTotal + r.Packaging - r.DiscountRest }
+
+func (r orderRow) commissionOn(food int64) int64 {
+	return int64(money.Paise(food).MulBps(int64(r.CommissionBps)))
+}
+
+// earnings estimates the outlet's share: food value less commission (doc 13 §6.2). For an order
+// that ended without a delivery it is what was decided then, which is nothing unless the food had
+// been made.
 func (r orderRow) earnings() Earnings {
-	food := r.ItemTotal + r.Packaging - r.DiscountRest
-	commission := int64(money.Paise(food).MulBps(int64(r.CommissionBps)))
+	food := r.foodValue()
+	commission := r.commissionOn(food)
+	net := food - commission
+	if r.Status.failed() {
+		net, commission = 0, 0
+		if r.RestaurantNet != nil {
+			net = *r.RestaurantNet
+		}
+		if r.CommissionKept != nil {
+			commission = *r.CommissionKept
+		}
+	}
 	return Earnings{FoodValue: money.INR(money.Paise(food)), Commission: money.INR(money.Paise(commission)),
-		Net: money.INR(money.Paise(food - commission))}
+		Net: money.INR(money.Paise(net))}
 }
 
 // cancellable applies the customer cancellation rules (doc 13 §6.1) at now.
@@ -271,7 +303,7 @@ func (s *service) customerView(ctx context.Context, q db.Querier, r orderRow, lo
 	o := Order{
 		OrderSummary: r.summary(), Version: r.Version, PaymentStatus: r.PaymentStatus, Items: its[r.ID], Bill: b,
 		DeliveryAddress: addr, ETAAt: r.ETAAt, Timeline: tl, Cancellable: r.cancellable(s.deps.Clock.Now()),
-		CancelReasonCode: r.CancelReason, PlacedVia: r.PlacedVia, CustomerNote: r.CustomerNote,
+		CancelReasonCode: r.publicReason(), PlacedVia: r.PlacedVia, CustomerNote: r.CustomerNote,
 		Instructions: r.Instructions, PrepTimeMinutes: r.PrepMin,
 	}
 	if o.Items == nil {
@@ -299,7 +331,7 @@ func partnerViews(ctx context.Context, q db.Querier, rows []orderRow) ([]Partner
 			ID: r.ID, Code: r.Code, Status: r.Status, Version: r.Version, PrepTimeMinutes: r.PrepMin,
 			Items: its[r.ID], CustomerFirstName: r.customerFirstName(), CustomerNote: r.CustomerNote,
 			PaymentMethod: r.PaymentMethod, Total: money.INR(money.Paise(r.Total)), Earnings: r.earnings(),
-			CancelReasonCode: r.CancelReason,
+			CancelReasonCode: r.publicReason(),
 		}
 		if p.Items == nil {
 			p.Items = []pricing.QuoteLine{}
@@ -337,6 +369,15 @@ func statusList(ss []Status) string {
 		parts[i] = "'" + string(s) + "'"
 	}
 	return strings.Join(parts, ",")
+}
+
+// failed reports whether an order in this status ended without a delivery.
+func (s Status) failed() bool {
+	switch s {
+	case StatusCancelled, StatusRejected, StatusUndeliverable, StatusPaymentFailed:
+		return true
+	}
+	return false
 }
 
 // live reports whether an order in this status is still running.

@@ -276,8 +276,18 @@ func (s *service) FlagEnabled(context.Context, string) (bool, error) {
 	return false, apperr.NotImplemented("adminaudit.FlagEnabled")
 }
 
-func (s *service) ReasonCodes(context.Context, string, string) ([]ReasonCode, error) {
-	return nil, apperr.NotImplemented("adminaudit.ReasonCodes")
+func (s *service) ReasonCodes(ctx context.Context, category, actorType string) ([]ReasonCode, error) {
+	rows, err := s.deps.Pool.Query(ctx, `SELECT category, code, label, requires_note, COALESCE(default_fault_party, '')
+		FROM reason_codes WHERE category = $1 AND $2 = ANY(allowed_actor_types) AND is_active
+		ORDER BY sort_order, code`, category, actorType)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ReasonCode, error) {
+		var c ReasonCode
+		err := row.Scan(&c.Category, &c.Code, &c.Label, &c.RequiresNote, &c.FaultParty)
+		return c, err
+	})
 }
 
 func (s *service) registerRoutes(_ *httpx.Mux, _ *app.Deps)    {}
