@@ -3,6 +3,7 @@ import { ChevronRight, Store } from 'lucide-react';
 import { useTranslation } from '@rovo/i18n';
 import { Button, EmptyState, LanguageSwitcher } from '@rovo/ui';
 import { SignedIn } from '../guard';
+import { AccountLink } from '../lib/account-link';
 import { QueryState, Screen, StatusBadge } from '../lib/screen';
 import { useMyRestaurants } from './api';
 
@@ -15,7 +16,12 @@ export function ApplicationsScreen() {
       <Screen
         title={t('onboarding.title')}
         testId="onboarding-screen"
-        actions={<LanguageSwitcher variant="icon" />}
+        actions={
+          <>
+            <LanguageSwitcher variant="icon" />
+            <AccountLink />
+          </>
+        }
       >
         {!query.data ? (
           <QueryState

@@ -80,10 +80,12 @@ you add each restaurant's or rider's Google account as a tester and they install
 
 These are app features, not store steps; they are not built yet.
 
+The **privacy policy page** is built: `https://app.<your domain>/legal/privacy`, and customer
+support is at `/help`. The text is a draft. Have a lawyer approve it and fill in the company details
+first (`docs/runbooks/legal-pages.md`).
+
 - **Delete my account inside the app.** Both stores require it for apps where people create an
   account. Play also asks for a web page where people can ask for deletion.
-- **A privacy policy page** on rovo's site (the stores link to it). The `/legal/privacy`
-  screen is still a placeholder.
 - **A sign-in that store reviewers can use.** rovo signs in with a WhatsApp code, which a
   reviewer cannot receive. The usual answer is one review phone number with a fixed code that
   only works for that number.

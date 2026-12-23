@@ -15,6 +15,7 @@ import {
 } from '@rovo/ui';
 import { formatTime } from '@rovo/utils';
 import { Protected } from '../guard';
+import { AccountLink } from '../lib/account-link';
 import { errorMessage } from '../lib/errors';
 import { QueryState, Screen } from '../lib/screen';
 import { WithOutlet } from '../outlet/current';
@@ -43,7 +44,7 @@ export function InboxScreen() {
   const { t } = useTranslation('restaurant');
   return (
     <Protected>
-      <Screen title={t('screens.inbox.title')} testId="inbox-screen">
+      <Screen title={t('screens.inbox.title')} testId="inbox-screen" actions={<AccountLink />}>
         <WithOutlet>{(outlet) => <Inbox outlet={outlet} />}</WithOutlet>
       </Screen>
     </Protected>

@@ -1,5 +1,5 @@
-import { useNavigate } from '@tanstack/react-router';
-import { LogOut } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CircleHelp, LogOut, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useSession } from '@rovo/auth';
 import { useFormatters, useTranslation } from '@rovo/i18n';
@@ -81,6 +81,18 @@ function ProfileScreen() {
             </>
           )
         )}
+        <Button asChild variant="secondary">
+          <Link to="/settings" data-testid="open-settings">
+            <ShieldCheck aria-hidden className="size-5" />
+            {t('rider:screens.settings.title')}
+          </Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link to="/help" data-testid="open-help">
+            <CircleHelp aria-hidden className="size-5" />
+            {t('rider:screens.help.title')}
+          </Link>
+        </Button>
         <Button
           variant="secondary"
           onClick={signOut}

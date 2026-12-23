@@ -18,11 +18,3 @@ export function guarded(title: string, note?: string, testId?: string) {
     );
   };
 }
-
-/** A public screen (home, discovery, restaurant, search, cart, legal). */
-export function publicScreen(title: string, testId?: string) {
-  return function PublicScreen() {
-    const { t } = useTranslation('customer');
-    return <PlaceholderScreen title={t(title)} testId={testId} />;
-  };
-}
